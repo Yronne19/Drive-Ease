@@ -216,6 +216,7 @@ Let's build DriveEase together!
 
 **Project:** DriveEase – Car Rental Management System  
 **Frontend:** Python + Flet  
+**Flet Documentation:** https://flet.dev/docs/
 **Backend:** Python + FastAPI  
 **Database:** MySQL  
 **Collaboration:** Git + GitHub
