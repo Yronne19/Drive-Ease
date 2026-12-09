@@ -2,3 +2,9 @@
 
 # For environment data
 .env
+# Python cache folders
+__pycache__/
+*.pyc
+
+# Local SQLite database (created on first run)
+*.db

@@ -1,0 +1,60 @@
+# datetime lets the response include the created_at timestamp.
+import datetime
+
+# BaseModel is the parent of every schema; Field adds validation rules.
+from pydantic import BaseModel, ConfigDict, Field
+
+
+# CarBase holds the fields that are the same for input and output.
+# Pydantic validates incoming JSON against these types before our code runs.
+class CarBase(BaseModel):
+    # "..." means the field is required. min_length/max_length protect the DB.
+    brand: str = Field(..., min_length=2, max_length=50, examples=["Toyota"])
+    # Car model, required, 1 to 50 characters.
+    model: str = Field(..., min_length=1, max_length=50, examples=["Vios"])
+    # ge = greater or equal, le = less or equal. Keeps years realistic.
+    year: int = Field(..., ge=1990, le=2100, examples=[2022])
+    # Plate number, required, at least 3 characters.
+    plate_number: str = Field(
+        ..., min_length=3, max_length=20, examples=["ABC-1234"]
+    )
+    # gt = greater than. A price of 0 or a negative price is rejected.
+    price_per_day: float = Field(..., gt=0, examples=[2500.0])
+    # Optional on input: if the client does not send it, it stays True.
+    is_available: bool = True
+
+
+# CarCreate is the body of POST /cars. It adds nothing, but having its own
+# class means later changes to CarBase do not need a second schema.
+class CarCreate(CarBase):
+    # No extra fields, so the body stays empty.
+    pass
+
+
+# CarUpdate is the body of PUT /cars/{id}.
+# Every field is optional so the client can send only what changed.
+class CarUpdate(BaseModel):
+    # "| None" plus default=None means: this field may be missing or null.
+    brand: str | None = Field(default=None, min_length=2, max_length=50)
+    # Model of the car, optional.
+    model: str | None = Field(default=None, min_length=1, max_length=50)
+    # Year of the car, optional, same limits as before.
+    year: int | None = Field(default=None, ge=1990, le=2100)
+    # Plate number, optional.
+    plate_number: str | None = Field(default=None, min_length=3, max_length=20)
+    # Price, optional, still must be greater than 0 when provided.
+    price_per_day: float | None = Field(default=None, gt=0)
+    # Availability flag, optional.
+    is_available: bool | None = None
+
+
+# CarRead is what the API sends BACK to the client.
+# It inherits the car fields and adds the ones only the database knows.
+class CarRead(CarBase):
+    # The database id, needed to call GET/PUT/DELETE /cars/{id}.
+    id: int
+    # When the row was created. It comes from the database, so it may be None.
+    created_at: datetime.datetime | None = None
+    # from_attributes=True lets Pydantic read attributes of a SQLAlchemy object
+    # (car.brand, car.id, ...) instead of only dictionaries.
+    model_config = ConfigDict(from_attributes=True)

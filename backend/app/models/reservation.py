@@ -1,0 +1,68 @@
+# datetime gives us the "date" type (a day) and the "datetime" type (day+time).
+import datetime
+
+# Date stores a calendar day without a time part.
+# Float stores money with decimals.
+# ForeignKey makes a column point at the primary key of another table.
+from sqlalchemy import Date, DateTime, Float, ForeignKey, Integer, func
+# relationship() lets us read reservation.car and reservation.customer directly.
+from sqlalchemy.orm import Mapped, mapped_column, relationship
+
+# The two tables a reservation points at.
+from app.models.car import Car
+from app.models.user import User
+# Every model must inherit from Base.
+from app.database.base import Base
+
+
+# A reservation is ONE booking: a CUSTOMER rents a CAR from start_date to
+# end_date and pays total_price for it.
+class Reservation(Base):
+    # The real table name inside the database file.
+    __tablename__ = "reservations"
+
+    # Primary key of the reservation.
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
+
+    # Which car is rented. ForeignKey("cars.id") means this value must be the
+    # id of a row in the cars table. index=True keeps lookups by car fast.
+    car_id: Mapped[int] = mapped_column(
+        Integer, ForeignKey("cars.id"), nullable=False, index=True
+    )
+
+    # Which customer rents it. It points at users.id, so the column is named
+    # customer_id to read nicely in the API ("who is the customer?").
+    customer_id: Mapped[int] = mapped_column(
+        Integer, ForeignKey("users.id"), nullable=False, index=True
+    )
+
+    # First day of the rental, for example 2026-12-10. A date has no time part.
+    start_date: Mapped[datetime.date] = mapped_column(Date, nullable=False)
+
+    # Last day of the rental. The service refuses an end before the start.
+    end_date: Mapped[datetime.date] = mapped_column(Date, nullable=False)
+
+    # Money for the whole rental, for example 12500.0 for five days.
+    total_price: Mapped[float] = mapped_column(Float, nullable=False)
+
+    # When the booking was created; the database fills in the time.
+    created_at: Mapped[datetime.datetime] = mapped_column(
+        DateTime, server_default=func.now()
+    )
+
+    # car and customer are NOT columns. They are Python shortcuts that
+    # SQLAlchemy fills in from the two ids above, so reservation.car.brand and
+    # reservation.customer.full_name work.
+    # lazy="selectin" loads them in the same round trip as the reservation, so
+    # the API response can still use them after the database session closes.
+    car: Mapped[Car] = relationship(lazy="selectin")
+    customer: Mapped[User] = relationship(lazy="selectin")
+
+    # Nicer debug printing, e.g. <Reservation id=1 car=2 customer=3 ...>.
+    def __repr__(self) -> str:
+        # f-string built from the cheap columns only.
+        return (
+            f"<Reservation id={self.id} car={self.car_id} "
+            f"customer={self.customer_id} "
+            f"{self.start_date}->{self.end_date}>"
+        )

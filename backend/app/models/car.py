@@ -1,13 +1,58 @@
-class Car:
-    
-    def __init__(self, brand, model, year, price_per_day):
-        self.brand = brand
-        self.model = model
-        self.year = year
-        self.price = price_per_day
-        
-    def display_information(self):
-        print(f"Brand: {self.brand}")
-        print(f"Model: {self.model}")
-        print(f"Year: {self.year}")
-        print(f"Price: {self.price}")
+# datetime is used for the "created_at" column type.
+import datetime
+
+# The column types we need, plus func for the database-side "now()" default.
+from sqlalchemy import Boolean, DateTime, Float, Integer, String, func
+# Mapped / mapped_column give us typed columns (SQLAlchemy 2.0 style).
+from sqlalchemy.orm import Mapped, mapped_column
+
+# Every model must inherit from Base, else SQLAlchemy will not create its table.
+from app.database.base import Base
+
+
+# This Python class represents the "cars" table of the database.
+class Car(Base):
+    # The real table name inside the database file.
+    __tablename__ = "cars"
+
+    # Primary key: a unique number the database gives to every row.
+    # index=True makes lookups by id fast.
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
+
+    # Car brand, for example "Toyota". It cannot be NULL (empty) in the database.
+    brand: Mapped[str] = mapped_column(String(50), nullable=False)
+
+    # Car model, for example "Vios". Maximum 50 characters.
+    model: Mapped[str] = mapped_column(String(50), nullable=False)
+
+    # Year the car was made, for example 2022.
+    year: Mapped[int] = mapped_column(Integer, nullable=False)
+
+    # Plate number. unique=True makes the database itself reject duplicates.
+    # index=True makes searching by plate fast (the service searches on create).
+    plate_number: Mapped[str] = mapped_column(
+        String(20), unique=True, index=True, nullable=False
+    )
+
+    # Rental price for one day. Float = a number with decimals.
+    price_per_day: Mapped[float] = mapped_column(Float, nullable=False)
+
+    # Whether the car can be rented right now. New rows default to True.
+    is_available: Mapped[bool] = mapped_column(
+        Boolean, default=True, nullable=False
+    )
+
+    # When the row was created. server_default=func.now() lets the DATABASE
+    # fill in the current time, so Python never has to send it.
+    created_at: Mapped[datetime.datetime] = mapped_column(
+        DateTime, server_default=func.now()
+    )
+
+    # __repr__ is not required by the database; it only makes debug printing
+    # nicer, e.g. <Car id=1 Toyota Vios plate=ABC-1234>.
+    def __repr__(self) -> str:
+        # f-string that shows the most useful fields.
+        return (
+            f"<Car id={self.id} {self.brand} {self.model} "
+            f"plate={self.plate_number}>"
+        )
