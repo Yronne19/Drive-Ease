@@ -1,0 +1,8 @@
+# FastAPI: the web framework that gives us routes, validation and auto docs.
+fastapi==0.165.0
+# Uvicorn: the server that actually runs our FastAPI app.
+uvicorn==0.55.0
+# SQLAlchemy: the ORM. It lets us use Python classes instead of raw SQL.
+SQLAlchemy>=2.0,<3
+# pydantic-settings: reads settings such as DATABASE_URL from the .env file.
+pydantic-settings==2.16.3

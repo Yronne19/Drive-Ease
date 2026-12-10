@@ -1,0 +1,91 @@
+# HTTPException lets us stop a request and send a proper error status.
+# "status" holds readable names such as 404_NOT_FOUND.
+from fastapi import HTTPException, status
+# Session is the database conversation type for the hints below.
+from sqlalchemy.orm import Session
+
+# The model, repository and schemas this service works with.
+from app.models.car import Car
+from app.repositories.car_repositories import CarRepository
+from app.schemas.car import CarCreate, CarUpdate
+
+# One repository object is enough for the whole application.
+car_repository = CarRepository()
+
+
+# The service layer holds the BUSINESS RULES:
+# "a plate number must be unique", "return 404 when the car is missing", ...
+# The route stays short because all of that lives here.
+class CarService:
+    # Simple pass-through: no rule to check when listing cars.
+    def list_cars(
+        self,
+        db: Session,
+        skip: int,
+        limit: int,
+        available_only: bool,
+    ) -> list[Car]:
+        # Ask the repository for the rows.
+        return car_repository.get_all(db, skip, limit, available_only)
+
+    # Find one car and fail with 404 when it does not exist.
+    def get_car(self, db: Session, car_id: int) -> Car:
+        # Ask the repository for the row.
+        car = car_repository.get_by_id(db, car_id)
+        # If nothing was found, stop the request with a 404 error.
+        if car is None:
+            # detail is the message the client sees in the JSON response.
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail=f"Car with id {car_id} was not found",
+            )
+        # Otherwise hand the car back.
+        return car
+
+    # Create a car, but refuse a plate number that is already used.
+    def create_car(self, db: Session, data: CarCreate) -> Car:
+        # Look for a car with the same plate.
+        existing = car_repository.get_by_plate(db, data.plate_number)
+        # A plate number identifies a real vehicle, so duplicates are an error.
+        if existing is not None:
+            # 409 Conflict = "the request is valid but clashes with current data".
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail=f"Plate number {data.plate_number} is already registered",
+            )
+        # No clash, so let the repository insert the row.
+        return car_repository.create(db, data)
+
+    # Update a car, checking the new plate number when it changes.
+    def update_car(self, db: Session, car_id: int, data: CarUpdate) -> Car:
+        # Reuse get_car so a missing id gives a 404 before anything else.
+        car = self.get_car(db, car_id)
+        # Only re-check uniqueness if the client sends a DIFFERENT plate.
+        if (
+            data.plate_number is not None
+            and data.plate_number != car.plate_number
+        ):
+            # Is the new plate already taken by another car?
+            other = car_repository.get_by_plate(db, data.plate_number)
+            # If yes, reject the update with the same 409 error.
+            if other is not None:
+                raise HTTPException(
+                    status_code=status.HTTP_409_CONFLICT,
+                    detail=(
+                        f"Plate number {data.plate_number} "
+                        "belongs to another car"
+                    ),
+                )
+        # All rules passed, so apply the changes.
+        return car_repository.update(db, car, data)
+
+    # Delete a car after making sure it exists.
+    def delete_car(self, db: Session, car_id: int) -> None:
+        # get_car raises 404 for an unknown id, so a wrong id is not silent.
+        car = self.get_car(db, car_id)
+        # Remove the row.
+        car_repository.delete(db, car)
+
+
+# One service object that the routes import and call.
+car_service = CarService()
