@@ -85,27 +85,37 @@ The application should now launch on your computer.
 ```text
 frontend/
 │
-├── assets/             # Images, icons, and styles
+├── assets/                    # Images, icons, and styles
+│   └── styles.py              # Colour palettes and the light/dark theme
 │
-├── components/         # Reusable UI components
+├── components/                # Reusable UI components
+│   ├── base.py                # Component base class
+│   ├── inputs.py              # Styled text field, dropdown, checkbox, slider
+│   ├── nav_item.py            # One sidebar link
+│   ├── sidebar.py             # Sidebar with the dark mode switch
+│   ├── page_header.py         # Page title row
+│   ├── reservation_form.py    # Reservation form
+│   └── summary_card.py        # Live booking summary
 │
-├── pages/              # Application pages
-│   ├── dashboard/
-│   ├── cars/
-│   ├── bookings/
-│   ├── customers/
-│   └── payments/
+├── pages/                     # Application pages
+│   └── reservation_page.py    # "New Reservation" screen
 │
-├── services/           # Backend API communication
+├── services/                  # Backend API communication
 │
-├── models/             # Frontend data models
+├── utils/                     # Helper functions
+│   ├── models.py              # Vehicle, add-on and reservation data models
+│   ├── pricing.py             # Price calculation
+│   └── formatters.py          # Money and day text helpers
 │
-├── utils/              # Helper functions
-│
+├── app.py              # DriveEaseApp class
 ├── main.py             # Application entry point
 ├── requirements.txt    # Python dependencies
 └── README.md           # Project documentation
 ```
+
+Each screen is a class. Each reusable widget is a class in `components/`.
+The theme is one object (`AppTheme`). The switch in the sidebar changes the theme
+and redraws the screen with the new colours.
 
 ## 👥 Development Guidelines
 
