@@ -1,6 +1,4 @@
 import flet as ft
-from AdminDashboard import AdminDashboard
-from StaffDashboard import StaffDashboard
 
 # ---------- Theme palettes ----------
 LIGHT = {
@@ -39,7 +37,7 @@ DARK = {
 
 
 class DriveEaseApp:
-    """Main application class. Admin and Staff dashboards are separate classes."""
+    """Main customer-facing DriveEase application."""
 
     def __init__(self, page: ft.Page):
         self.page = page
@@ -47,9 +45,6 @@ class DriveEaseApp:
         self.page.padding = 0
         self.page.theme_mode = ft.ThemeMode.LIGHT
         self.current_screen = "customer"
-
-        self.admin_dashboard = AdminDashboard(page)
-        self.staff_dashboard = StaffDashboard(page)
 
         self.content_area = ft.Container(expand=True, padding=28)
         self.status_message = ft.Text("", size=13)
@@ -86,8 +81,6 @@ class DriveEaseApp:
 
     def refresh_screen(self):
         screens = {
-            "admin": self.show_admin,
-            "staff": self.show_staff,
             "cars": self.show_cars,
         }
         screens.get(self.current_screen, self.show_customer_dashboard)()
@@ -144,9 +137,6 @@ class DriveEaseApp:
                             self.nav_item("Browse cars", ft.Icons.DIRECTIONS_CAR_FILLED, self.show_cars, "cars"),
                             self.nav_item("My bookings", ft.Icons.BOOKMARK_BORDER, lambda e: self.show_message("My bookings selected")),
                             self.nav_item("Settings", ft.Icons.SETTINGS, lambda e: self.show_message("Settings selected")),
-                            ft.Divider(color=c["border"]),
-                            self.nav_item("Admin Dashboard", ft.Icons.ADMIN_PANEL_SETTINGS, self.show_admin, "admin"),
-                            self.nav_item("Staff Dashboard", ft.Icons.BADGE, self.show_staff, "staff"),
                         ],
                     ),
                     ft.Container(expand=True),
@@ -284,16 +274,6 @@ class DriveEaseApp:
                 self.status_message,
             ],
         )
-        self.page.update()
-
-    def show_admin(self, e=None):
-        self.set_screen("admin")
-        self.content_area.content = self.admin_dashboard.build()
-        self.page.update()
-
-    def show_staff(self, e=None):
-        self.set_screen("staff")
-        self.content_area.content = self.staff_dashboard.build()
         self.page.update()
 
     def show_message(self, message):
