@@ -25,8 +25,7 @@ class UserBase(BaseModel):
 # UserCreate is the body of POST /users. It adds nothing today, but having its
 # own class means later changes to UserBase need no second schema.
 class UserCreate(UserBase):
-    # No extra fields, so the body stays empty.
-    pass
+    password: str = Field(..., min_length=8, max_length=128)
 
 
 # UserUpdate is the body of PUT /users/{id}.
@@ -47,6 +46,8 @@ class UserRead(UserBase):
     id: int
     # When the row was created; it may be None right after an insert.
     created_at: datetime.datetime | None = None
+    role: str
+    is_active: bool
     # from_attributes=True lets Pydantic read attributes of a SQLAlchemy object
     # (user.full_name, user.id, ...) instead of only dictionaries.
     model_config = ConfigDict(from_attributes=True)

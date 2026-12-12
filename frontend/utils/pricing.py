@@ -6,7 +6,7 @@ from dataclasses import dataclass
 
 from utils.models import ADD_ONS, Vehicle
 
-TAX_RATE = 0.12
+TAX_RATE = 0.10
 
 
 @dataclass(frozen=True)

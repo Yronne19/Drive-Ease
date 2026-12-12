@@ -12,9 +12,16 @@ class StyledTextField(ft.TextField):
 
     def __init__(self, palette: Palette, **kwargs) -> None:
         super().__init__(
-            border_radius=12,
-            border_color=palette.border,
-            focused_border_color=palette.primary,
+            border={
+                ft.ControlState.DEFAULT: ft.OutlineInputBorder(
+                    border_radius=12,
+                    side=ft.BorderSide(color=palette.border),
+                ),
+                ft.ControlState.FOCUSED: ft.OutlineInputBorder(
+                    border_radius=12,
+                    side=ft.BorderSide(color=palette.primary),
+                ),
+            },
             bgcolor=palette.card_bg,
             color=palette.text,
             label_style=ft.TextStyle(color=palette.muted, size=13),
@@ -29,9 +36,16 @@ class StyledDropdown(ft.Dropdown):
 
     def __init__(self, palette: Palette, **kwargs) -> None:
         super().__init__(
-            border_radius=12,
-            border_color=palette.border,
-            focused_border_color=palette.primary,
+            border={
+                ft.ControlState.DEFAULT: ft.OutlineInputBorder(
+                    border_radius=12,
+                    side=ft.BorderSide(color=palette.border),
+                ),
+                ft.ControlState.FOCUSED: ft.OutlineInputBorder(
+                    border_radius=12,
+                    side=ft.BorderSide(color=palette.primary),
+                ),
+            },
             bgcolor=palette.card_bg,
             color=palette.text,
             label_style=ft.TextStyle(color=palette.muted, size=13),
@@ -45,7 +59,7 @@ class StyledCheckbox(ft.Checkbox):
 
     def __init__(self, palette: Palette, **kwargs) -> None:
         super().__init__(
-            active_color=palette.primary,
+            active_color=palette.accent,
             label_style=ft.TextStyle(color=palette.text, size=13),
             **kwargs,
         )
@@ -55,4 +69,4 @@ class StyledSlider(ft.Slider):
     """A slider with the DriveEase accent colour."""
 
     def __init__(self, palette: Palette, **kwargs) -> None:
-        super().__init__(active_color=palette.primary, **kwargs)
+        super().__init__(active_color=palette.accent, **kwargs)

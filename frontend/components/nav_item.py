@@ -20,11 +20,11 @@ class NavItem(ft.Container):
         selected: bool = False,
         on_click: Callable[[ft.ControlEvent], None] | None = None,
     ) -> None:
-        colour = palette.primary if selected else palette.muted
+        colour = palette.accent if selected else palette.sidebar_muted
         super().__init__(
             padding=ft.Padding.symmetric(horizontal=14, vertical=12),
             border_radius=12,
-            bgcolor=palette.soft if selected else None,
+            bgcolor=palette.sidebar_selected if selected else None,
             on_click=on_click,
             content=ft.Row(
                 spacing=12,

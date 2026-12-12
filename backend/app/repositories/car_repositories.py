@@ -1,5 +1,7 @@
 # select() builds the SQL SELECT statement in Python style.
-from sqlalchemy import select
+import datetime
+
+from sqlalchemy import exists, select
 # Session is the type of the database conversation we receive from FastAPI.
 from sqlalchemy.orm import Session
 
@@ -19,6 +21,9 @@ class CarRepository:
         skip: int = 0,
         limit: int = 100,
         available_only: bool = False,
+        available_from: datetime.date | None = None,
+        available_to: datetime.date | None = None,
+        search: str | None = None,
     ) -> list[Car]:
         # Start with "SELECT * FROM cars".
         statement = select(Car)
@@ -26,6 +31,23 @@ class CarRepository:
         if available_only:
             # .is_(True) writes "is_available IS 1" in SQL.
             statement = statement.where(Car.is_available.is_(True))
+        if search:
+            term = f"%{search.strip()}%"
+            statement = statement.where(
+                Car.brand.ilike(term)
+                | Car.model.ilike(term)
+                | Car.category.ilike(term)
+            )
+        if available_from and available_to:
+            from app.models.reservation import Reservation
+
+            booked = select(Reservation.id).where(
+                Reservation.car_id == Car.id,
+                Reservation.status != "cancelled",
+                Reservation.start_date <= available_to,
+                Reservation.end_date >= available_from,
+            )
+            statement = statement.where(~exists(booked))
         # offset/limit implement paging: skip the first N, return at most M.
         statement = statement.offset(skip).limit(limit)
         # scalars() unwraps the rows into Car objects; list() makes a plain list.

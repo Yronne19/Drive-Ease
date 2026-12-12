@@ -27,6 +27,13 @@ class Palette:
     summary_bg: str
     avatar_bg: str
     on_primary: str
+    accent: str = "#C8F34A"
+    on_accent: str = "#17352D"
+    sidebar_bg: str = "#102F2A"
+    sidebar_text: str = "#FFFFFF"
+    sidebar_muted: str = "#8EA8A0"
+    sidebar_selected: str = "#214A40"
+    sidebar_border: str = "#285149"
 
 
 LIGHT = Palette(
@@ -41,6 +48,13 @@ LIGHT = Palette(
     summary_bg="#F0F5F2",
     avatar_bg="#E4EFE9",
     on_primary="#FFFFFF",
+    accent="#C8F34A",
+    on_accent="#17352D",
+    sidebar_bg="#102F2A",
+    sidebar_text="#FFFFFF",
+    sidebar_muted="#8EA8A0",
+    sidebar_selected="#214A40",
+    sidebar_border="#285149",
 )
 
 DARK = Palette(
@@ -55,6 +69,13 @@ DARK = Palette(
     summary_bg="#1D2A24",
     avatar_bg="#213A31",
     on_primary="#0F1714",
+    accent="#C8F34A",
+    on_accent="#17352D",
+    sidebar_bg="#0B2521",
+    sidebar_text="#FFFFFF",
+    sidebar_muted="#7F9A91",
+    sidebar_selected="#1B4038",
+    sidebar_border="#23483F",
 )
 
 

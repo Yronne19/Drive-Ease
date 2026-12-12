@@ -4,7 +4,7 @@ import datetime
 # Date stores a calendar day without a time part.
 # Float stores money with decimals.
 # ForeignKey makes a column point at the primary key of another table.
-from sqlalchemy import Date, DateTime, Float, ForeignKey, Integer, func
+from sqlalchemy import JSON, Date, DateTime, Float, ForeignKey, Integer, String, func
 # relationship() lets us read reservation.car and reservation.customer directly.
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
@@ -44,6 +44,17 @@ class Reservation(Base):
 
     # Money for the whole rental, for example 12500.0 for five days.
     total_price: Mapped[float] = mapped_column(Float, nullable=False)
+
+    pickup_location: Mapped[str] = mapped_column(String(100), nullable=False)
+    dropoff_location: Mapped[str] = mapped_column(String(100), nullable=False)
+    pickup_time: Mapped[str | None] = mapped_column(String(20), nullable=True)
+    dropoff_time: Mapped[str | None] = mapped_column(String(20), nullable=True)
+    addons: Mapped[list[str]] = mapped_column(JSON, default=list, nullable=False)
+    internal_note: Mapped[str | None] = mapped_column(String(500), nullable=True)
+    driver_name: Mapped[str | None] = mapped_column(String(100), nullable=True)
+    driver_phone: Mapped[str | None] = mapped_column(String(30), nullable=True)
+    status: Mapped[str] = mapped_column(String(20), default="confirmed", nullable=False)
+    reference: Mapped[str] = mapped_column(String(30), unique=True, index=True, nullable=False)
 
     # When the booking was created; the database fills in the time.
     created_at: Mapped[datetime.datetime] = mapped_column(

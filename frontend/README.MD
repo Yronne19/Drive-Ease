@@ -102,10 +102,13 @@ frontend/
 │
 ├── pages/                     # Application pages
 │   ├── landing_page.py        # Landing screen: nav, hero, toolkit, steps, FAQ
-│   ├── login_page.py          # Login screen (UI only)
-│   └── reservation_page.py    # "New Reservation" screen
+│   ├── login_page.py          # Backend-connected login screen
+│   ├── register_page.py       # Backend-connected registration screen
+│   ├── user_dashboard_page.py # Client dashboard: overview and reservations
+│   └── reservation_page.py    # Reusable reservation content and standalone page
 │
 ├── services/                  # Backend API communication
+│   └── api_client.py          # Login and registration requests
 │
 ├── utils/                     # Helper functions
 │   ├── models.py              # Vehicle, add-on and reservation data models
@@ -118,14 +121,15 @@ frontend/
 └── README.md           # Project documentation
 ```
 
-The app opens on the landing page. It uses the dark green and lime brand
-colours: a dark hero with an app preview, then light sections for the toolkit,
-how it works and FAQ. The navigation bar has links that scroll the page down
-to Features, How it works and FAQ. "Sign in" opens the login screen, and
-"Create an account" opens the reservation screen. "Back to home page" returns
-to the landing page. The light sections follow the app theme; the hero, the
-navigation bar and the footer keep the brand colours. The login screen checks
-only that both fields have text; it sends nothing to the backend.
+The app opens on the landing page. Login and registration now call the FastAPI
+backend at `API_BASE_URL` (default: `http://127.0.0.1:8000`). After successful
+authentication, the app enters
+`UserDashboard`, which owns the client navigation and exposes the
+`overview()` personal summary, the client's reservations list, and the
+create-reservation flow. The reservation form and summary still live in
+`components/`, so the reservation screen can also be mounted standalone when
+needed. Registration logs the new customer in immediately using the token
+returned by `/auth/register`.
 
 Each screen is a class. Each reusable widget is a class in `components/`.
 

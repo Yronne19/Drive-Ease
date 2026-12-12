@@ -19,7 +19,11 @@ CONNECT_ARGS = (
 )
 
 # The engine holds the connection settings. It is created once per process.
-engine = create_engine(settings.DATABASE_URL, connect_args=CONNECT_ARGS)
+engine = create_engine(
+    settings.DATABASE_URL,
+    connect_args=CONNECT_ARGS,
+    pool_pre_ping=True,
+)
 
 # sessionmaker is a factory: calling SessionLocal() gives us a new session.
 # autoflush=False and autocommit=False keep our data changes explicit.

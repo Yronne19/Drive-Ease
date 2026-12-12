@@ -6,3 +6,5 @@ uvicorn==0.55.0
 SQLAlchemy>=2.0,<3
 # pydantic-settings: reads settings such as DATABASE_URL from the .env file.
 pydantic-settings==2.16.3
+# MySQL driver used by Laragon.
+pymysql==1.1.2

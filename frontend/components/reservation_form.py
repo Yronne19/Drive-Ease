@@ -1,111 +1,78 @@
-"""The reservation form."""
+"""Reservation details form for the create-reservation workspace."""
 
 from __future__ import annotations
 
+from datetime import datetime
 from typing import Callable
 
 import flet as ft
 
 from assets.styles import Palette
 from components.base import Component
-from components.inputs import StyledCheckbox, StyledDropdown, StyledSlider, StyledTextField
-from utils.formatters import plural_days
+from components.inputs import StyledCheckbox, StyledDropdown, StyledTextField
 from utils.models import ADD_ONS, LOCATIONS, VEHICLES, ReservationDraft
 
 
 class ReservationForm(Component):
-    """Vehicle, schedule, extras and driver fields."""
+    """Customer, schedule, vehicle and extras fields."""
 
     def __init__(
         self,
         palette: Palette,
         draft: ReservationDraft,
         on_change: Callable[[], None],
+        vehicles: tuple | None = None,
+        profile_email: str = "",
     ) -> None:
         super().__init__(palette)
         self.on_change = on_change
         self.draft = draft
+        self.vehicles = vehicles or VEHICLES
+        if self.vehicles and not any(v.name == draft.vehicle_name for v in self.vehicles):
+            self.draft.vehicle_name = self.vehicles[0].name
         self.addon_boxes: dict[str, StyledCheckbox] = {}
+
+        self.profile_name = StyledTextField(
+            palette,
+            label="Name",
+            value=draft.driver_name,
+            prefix_icon=ft.Icons.PERSON_OUTLINE,
+            read_only=True,
+            expand=True,
+        )
+        self.profile_email = ft.Text(profile_email, size=10, color=palette.muted)
+        self.pickup_location = self._location_dropdown("Pick-up location", draft.pickup_location)
+        self.dropoff_location = self._location_dropdown("Return location", draft.dropoff_location)
+
+        self.pickup_date = self._text_field("Pick-up date", draft.pickup_date, ft.Icons.CALENDAR_TODAY)
+        self.pickup_time = self._text_field("Pick-up time", draft.pickup_time, ft.Icons.ACCESS_TIME)
+        self.dropoff_date = self._text_field("Return date", draft.dropoff_date, ft.Icons.CALENDAR_TODAY)
+        self.dropoff_time = self._text_field("Return time", draft.dropoff_time, ft.Icons.ACCESS_TIME)
 
         self.vehicle = StyledDropdown(
             palette,
-            label="Select Vehicle",
+            label="Vehicle",
             value=draft.vehicle_name,
-            options=[ft.dropdown.Option(v.name, v.label) for v in VEHICLES],
+            options=[ft.dropdown.Option(v.name, v.label) for v in self.vehicles],
             on_select=self._handle_vehicle_change,
         )
-        self.pickup_location = self._location_dropdown("Pick-up Location", draft.pickup_location)
-        self.dropoff_location = self._location_dropdown("Drop-off Location", draft.dropoff_location)
-
-        self.pickup_date = StyledTextField(
+        self.internal_note = StyledTextField(
             palette,
-            label="Pick-up Date",
-            value=draft.pickup_date,
-            prefix_icon=ft.Icons.CALENDAR_TODAY,
-            expand=True,
-            on_change=self._handle_change,
-        )
-        self.pickup_time = StyledTextField(
-            palette,
-            label="Pick-up Time",
-            value=draft.pickup_time,
-            prefix_icon=ft.Icons.ACCESS_TIME,
-            expand=True,
-            on_change=self._handle_change,
-        )
-        self.dropoff_date = StyledTextField(
-            palette,
-            label="Return Date",
-            value=draft.dropoff_date,
-            prefix_icon=ft.Icons.CALENDAR_TODAY,
-            expand=True,
-            on_change=self._handle_change,
-        )
-        self.dropoff_time = StyledTextField(
-            palette,
-            label="Return Time",
-            value=draft.dropoff_time,
-            prefix_icon=ft.Icons.ACCESS_TIME,
+            label="Internal note",
+            value=draft.internal_note,
             expand=True,
             on_change=self._handle_change,
         )
 
-        self.days_slider = StyledSlider(
-            palette,
-            min=1,
-            max=14,
-            divisions=13,
-            value=draft.days,
-            label="{value} days",
-            on_change=self._handle_days_change,
-        )
-        self.days_label = ft.Text(
-            f"Rental Duration: {plural_days(draft.days)}",
-            size=13,
-            weight=ft.FontWeight.W_600,
-            color=palette.text,
-        )
-
-        self.driver_name = StyledTextField(
-            palette,
-            label="Full Name",
-            hint_text="e.g., John Doe",
-            value=draft.driver_name,
-            prefix_icon=ft.Icons.PERSON_OUTLINE,
+    def _text_field(self, label: str, value: str, icon: str) -> StyledTextField:
+        return StyledTextField(
+            self.palette,
+            label=label,
+            value=value,
+            prefix_icon=icon,
             expand=True,
             on_change=self._handle_change,
         )
-        self.driver_phone = StyledTextField(
-            palette,
-            label="Phone Number",
-            hint_text="+1 (555) 234-5678",
-            value=draft.driver_phone,
-            prefix_icon=ft.Icons.PHONE_OUTLINED,
-            expand=True,
-            on_change=self._handle_change,
-        )
-
-    # ----- controls -----
 
     def _location_dropdown(self, label: str, value: str) -> StyledDropdown:
         return StyledDropdown(
@@ -117,15 +84,44 @@ class ReservationForm(Component):
             on_select=self._handle_change,
         )
 
-    def _addon_boxes(self, selected: set[str]) -> ft.Column:
+    def _label(self, text: str) -> ft.Text:
+        return ft.Text(
+            text.upper(),
+            size=9,
+            weight=ft.FontWeight.W_600,
+            color=self.palette.muted,
+        )
+
+    def _addon_cards(self, selected: set[str]) -> ft.Row:
+        cards: list[ft.Container] = []
         for addon in ADD_ONS:
-            self.addon_boxes[addon.key] = StyledCheckbox(
+            checkbox = StyledCheckbox(
                 self.palette,
                 label=addon.label,
                 value=addon.key in selected,
                 on_change=self._handle_change,
             )
-        return ft.Column(spacing=4, controls=list(self.addon_boxes.values()))
+            self.addon_boxes[addon.key] = checkbox
+            cards.append(
+                ft.Container(
+                    col={"xs": 12, "sm": 4},
+                    padding=10,
+                    bgcolor=self.palette.summary_bg,
+                    border_radius=8,
+                    content=ft.Column(
+                        spacing=2,
+                        controls=[
+                            checkbox,
+                            ft.Text(
+                                f"+${addon.daily_price}/day",
+                                size=10,
+                                color=self.palette.muted,
+                            ),
+                        ],
+                    ),
+                )
+            )
+        return ft.ResponsiveRow(spacing=10, run_spacing=10, controls=cards)
 
     # ----- events -----
 
@@ -133,66 +129,114 @@ class ReservationForm(Component):
         self.on_change()
 
     def _handle_vehicle_change(self, event: ft.ControlEvent | None = None) -> None:
-        """Keep the vehicle value when the dropdown sends the picked key."""
         picked = getattr(event, "data", None)
         if isinstance(picked, str) and picked:
             self.vehicle.value = picked
         self.on_change()
 
-    def _handle_days_change(self, event: ft.ControlEvent) -> None:
-        self.days_label.value = f"Rental Duration: {plural_days(int(self.days_slider.value))}"
-        self.days_label.update()
-        self.on_change()
-
     # ----- data -----
 
+    def _rental_days(self) -> int:
+        formats = ("%b %d, %Y", "%Y-%m-%d")
+        for date_format in formats:
+            try:
+                pickup = datetime.strptime(self.pickup_date.value or "", date_format)
+                dropoff = datetime.strptime(self.dropoff_date.value or "", date_format)
+            except ValueError:
+                continue
+            return max(1, (dropoff - pickup).days)
+        return self.draft.days
+
+    def _selected_vehicle(self):
+        for vehicle in self.vehicles:
+            if vehicle.name == self.vehicle.value:
+                return vehicle
+        return self.vehicles[0]
+
     def read(self) -> ReservationDraft:
-        """Return the current values of the form."""
         return ReservationDraft(
             vehicle_name=self.vehicle.value or VEHICLES[0].name,
+            vehicle_id=self._selected_vehicle().vehicle_id,
+            vehicle_data=self._selected_vehicle(),
             pickup_location=self.pickup_location.value or LOCATIONS[0],
             dropoff_location=self.dropoff_location.value or LOCATIONS[1],
             pickup_date=self.pickup_date.value or "",
             pickup_time=self.pickup_time.value or "",
             dropoff_date=self.dropoff_date.value or "",
             dropoff_time=self.dropoff_time.value or "",
-            days=int(self.days_slider.value or 1),
+            days=self._rental_days(),
             addons={key for key, box in self.addon_boxes.items() if box.value},
-            driver_name=self.driver_name.value or "",
-            driver_phone=self.driver_phone.value or "",
+            driver_name=self.profile_name.value or "",
+            driver_phone=self.draft.driver_phone,
+            internal_note=self.internal_note.value or "",
         )
 
     def set_name_error(self, message: str | None) -> None:
-        """Show or clear the message under the driver name field."""
-        self.driver_name.error_text = message
+        self.profile_name.error_text = message
 
     # ----- layout -----
-
-    def _section_title(self, text: str) -> ft.Text:
-        return ft.Text(text, size=17, weight=ft.FontWeight.BOLD, color=self.palette.text)
 
     def build(self) -> ft.Container:
         p = self.palette
         return ft.Container(
-            expand=2,
-            padding=24,
+            padding=18,
             bgcolor=p.card_bg,
-            border_radius=18,
+            border_radius=12,
             content=ft.Column(
-                spacing=20,
+                spacing=14,
                 controls=[
-                    self._section_title("1. Vehicle & Schedule"),
+                    ft.Text("Reservation details", size=17, weight=ft.FontWeight.BOLD, color=p.text),
+                    self._label("Your details"),
+                    ft.ResponsiveRow(
+                        spacing=12,
+                        controls=[
+                            ft.Container(col={"xs": 12, "sm": 7}, content=self.profile_name),
+                            ft.Container(
+                                col={"xs": 12, "sm": 5},
+                                padding=ft.Padding.symmetric(horizontal=12, vertical=10),
+                                bgcolor=p.summary_bg,
+                                border_radius=8,
+                                content=ft.Column(
+                                    spacing=3,
+                                    controls=[
+                                        ft.Text("Email", size=9, color=p.muted),
+                                        self.profile_email,
+                                    ],
+                                ),
+                            ),
+                        ],
+                    ),
+                    ft.Divider(height=1, color=p.border),
+                    self._label("Rental schedule"),
+                    # ft.ResponsiveRow(spacing=12, controls=[
+                    #     ft.Container(col={"xs": 12, "sm": 6}, content=self.pickup_location),
+                    #     ft.Container(col={"xs": 12, "sm": 6}, content=self.dropoff_location),
+                    # ]),
+                    ft.ResponsiveRow(spacing=12, controls=[
+                        ft.Container(col={"xs": 12, "sm": 6}, content=self.pickup_date),
+                        ft.Container(col={"xs": 12, "sm": 6}, content=self.dropoff_date),
+                    ]),
+                    ft.ResponsiveRow(spacing=12, controls=[
+                        ft.Container(col={"xs": 12, "sm": 6}, content=self.pickup_time),
+                        ft.Container(col={"xs": 12, "sm": 6}, content=self.dropoff_time),
+                    ]),
+                    ft.Divider(height=1, color=p.border),
+                    self._label("Vehicle & extras"),
                     self.vehicle,
-                    ft.Row(spacing=14, controls=[self.pickup_location, self.dropoff_location]),
-                    ft.Row(spacing=14, controls=[self.pickup_date, self.pickup_time]),
-                    ft.Row(spacing=14, controls=[self.dropoff_date, self.dropoff_time]),
-                    ft.Column(spacing=2, controls=[self.days_label, self.days_slider]),
-                    ft.Divider(height=1, color=p.border),
-                    self._section_title("2. Optional Extras"),
-                    self._addon_boxes(self.draft.addons),
-                    ft.Divider(height=1, color=p.border),
-                    self._section_title("3. Driver Information"),
-                    ft.Row(spacing=14, controls=[self.driver_name, self.driver_phone]),
+                    ft.Text(
+                        "✓ Available for your selected dates",
+                        size=10,
+                        color=p.primary,
+                    ),
+                    self._addon_cards(self.draft.addons),
+                    ft.Row(
+                        spacing=14,
+                        vertical_alignment=ft.CrossAxisAlignment.CENTER,
+                        controls=[
+                            ft.Text("Internal note", size=11, color=p.muted, width=82),
+                            self.internal_note,
+                        ],
+                    ),
                 ],
             ),
         )

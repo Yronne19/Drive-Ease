@@ -1,0 +1,288 @@
+"""Staff workspace for the DriveEase car rental system.
+
+Daily operations: hand over keys, receive returns and keep fleet availability
+correct. Every row comes from the FastAPI backend, not from sample data.
+"""
+
+from __future__ import annotations
+
+import datetime
+from typing import Any
+
+import flet as ft
+
+from pages.console_page import ConsoleShell
+
+
+class StaffDashboard(ConsoleShell):
+    """Workspace for the staff who run the rental desk."""
+
+    TITLE = "DriveEase | Staff Dashboard"
+    NAV = (
+        ("overview", "Overview", ft.Icons.GRID_VIEW),
+        ("reservations", "Reservations", ft.Icons.CALENDAR_MONTH),
+        ("checkin", "Check-in & returns", ft.Icons.LOGIN),
+        ("fleet", "Fleet availability", ft.Icons.DIRECTIONS_CAR_FILLED),
+        ("settings", "Settings", ft.Icons.SETTINGS_OUTLINED),
+    )
+
+    def screen_builders(self):
+        return {
+            "overview": self.overview,
+            "reservations": self.reservations_screen,
+            "checkin": self.checkin,
+            "fleet": self.fleet_screen,
+            "settings": self.settings,
+        }
+
+    # ---------- overview ----------
+
+    def _pickups(self) -> list[dict[str, Any]]:
+        today = datetime.date.today().isoformat()
+        return [
+            item for item in self.reservations
+            if item.get("status") == "confirmed" and str(item.get("start_date", "")) <= today
+        ]
+
+    def _returns(self) -> list[dict[str, Any]]:
+        today = datetime.date.today().isoformat()
+        return [
+            item for item in self.reservations
+            if item.get("status") == "on_rent" and str(item.get("end_date", "")) <= today
+        ]
+
+    def overview(self) -> None:
+        c = self.c
+        self.load_reservations(force=True)
+        self.load_cars(force=True)
+        today = datetime.date.today().isoformat()
+        pickups_today = [
+            item for item in self.reservations
+            if item.get("status") == "confirmed" and str(item.get("start_date")) == today
+        ]
+        returns_today = [
+            item for item in self.reservations
+            if item.get("status") == "on_rent" and str(item.get("end_date")) == today
+        ]
+        on_rent = [item for item in self.reservations if item.get("status") == "on_rent"]
+        available = [car for car in self.cars if car.get("is_available")]
+
+        self._mount(self._screen("Overview", [
+            self._heading(
+                "Front desk",
+                f"Today at a glance · {datetime.date.today().strftime('%B %d, %Y')}.",
+                "Open check-in",
+                lambda _e: self.navigate("checkin"),
+            ),
+            self._metric_cards([
+                ("Pickups today", str(len(pickups_today)), "Keys to hand over", c["warning_text"]),
+                ("Returns today", str(len(returns_today)), "Vehicles due back", c["warning_text"]),
+                ("Available cars", f"{len(available)} / {len(self.cars)}", "Ready to rent", c["positive_text"]),
+                ("On rent", str(len(on_rent)), "Currently with customers", None),
+            ]),
+            self._columns(
+                self._surface(ft.Column(spacing=10, controls=[
+                    self._card_title(
+                        "Today's schedule",
+                        action=ft.TextButton("All reservations", on_click=lambda _e: self.navigate("reservations")),
+                        subtitle="Handovers, returns and active rentals.",
+                    ),
+                    self._schedule_table(pickups_today, returns_today),
+                ])),
+                self._surface(ft.Column(spacing=12, controls=[
+                    self._card_title("Desk checklist", subtitle="Before the next customer arrives."),
+                    self._check_line("Confirm vehicle is clean and fuelled"),
+                    self._check_line("Check the licence and deposit"),
+                    self._check_line("Record the odometer and fuel level"),
+                    self._check_line("Hand over the keys and walk the car"),
+                    ft.Divider(height=1, color=c["border"]),
+                    ft.Text(
+                        "Availability updates from the fleet screen as soon as a car is returned.",
+                        size=9,
+                        color=c["muted"],
+                    ),
+                ])),
+                8,
+                4,
+            ),
+            self._surface(ft.Column(spacing=10, controls=[
+                self._card_title(
+                    "Needs attention",
+                    subtitle="Pickups that are due or overdue.",
+                ),
+                self._reservations_table(self._pickups(), empty_text="No pickups are waiting."),
+            ])),
+        ]))
+
+    def _check_line(self, text: str) -> ft.Row:
+        return ft.Row(spacing=8, vertical_alignment=ft.CrossAxisAlignment.CENTER, controls=[
+            ft.Icon(ft.Icons.CHECK_CIRCLE_OUTLINE, size=13, color=self.c["primary"]),
+            ft.Text(text, size=9.5, color=self.c["text"]),
+        ])
+
+    def _schedule_table(
+        self,
+        pickups: list[dict[str, Any]],
+        returns: list[dict[str, Any]],
+    ) -> ft.Column:
+        rows: list[list[ft.Control]] = []
+        for item in pickups:
+            rows.append([
+                self._text(item.get("pickup_time") or "—"),
+                self._customer_cell(item),
+                self._text(self._car_name(item)),
+                self._text("Pickup", color=self.c["primary"]),
+                self._reservation_action(item),
+            ])
+        for item in returns:
+            rows.append([
+                self._text(item.get("dropoff_time") or "—"),
+                self._customer_cell(item),
+                self._text(self._car_name(item)),
+                self._text("Return", color=self.c["warning_text"]),
+                self._reservation_action(item),
+            ])
+        return self._table(
+            ("Time", "Customer", "Vehicle", "Activity", "Actions"),
+            rows,
+            (6, 16, 13, 8, 14),
+            empty_text="No pickups or returns are scheduled for today.",
+        )
+
+    def _reservation_action(self, reservation: dict[str, Any]) -> ft.Row:
+        c = self.c
+        status = str(reservation.get("status", ""))
+        if status == "confirmed":
+            label, target, color = "Hand over keys", "on_rent", c["primary"]
+        elif status == "on_rent":
+            label, target, color = "Receive return", "completed", c["primary"]
+        else:
+            return ft.Row(controls=[ft.Text("—", size=9, color=c["muted"])])
+        return ft.Row(controls=[ft.TextButton(
+            label,
+            height=24,
+            on_click=lambda _e, item=reservation, goal=target: self._change_status(item, goal),
+            style=ft.ButtonStyle(color=color, padding=ft.Padding.symmetric(horizontal=4)),
+        )])
+
+    # ---------- reservations ----------
+
+    def reservations_screen(self) -> None:
+        self.load_reservations(force=True)
+        options = (
+            ("all", "All reservations"),
+            ("confirmed", "Confirmed"),
+            ("on_rent", "On rent"),
+            ("completed", "Completed"),
+            ("cancelled", "Cancelled"),
+        )
+        selected = self.reservation_filter
+        items = self.reservations
+        if selected != "all":
+            items = [item for item in items if item.get("status") == selected]
+
+        self._mount(self._screen("Reservations", [
+            self._heading(
+                "Reservations",
+                "Front desk view of every booking.",
+            ),
+            self._surface(ft.Column(spacing=12, controls=[
+                self._tabs(options, selected, self._set_reservation_filter),
+                ft.Row(controls=[self._search_box("Search by reference, customer or vehicle", self._set_search)]),
+                self._reservations_table(items),
+            ])),
+        ]))
+
+    def _set_reservation_filter(self, key: str) -> None:
+        self.reservation_filter = key
+        self.refresh()
+
+    def _set_search(self, event: ft.ControlEvent) -> None:
+        self.search_text = (getattr(event, "data", None) or getattr(event.control, "value", "") or "").strip()
+        self.refresh()
+
+    # ---------- check-in and returns ----------
+
+    def checkin(self) -> None:
+        c = self.c
+        self.load_reservations(force=True)
+        pickups = self._pickups()
+        returns = self._returns()
+        self._mount(self._screen("Check-in & returns", [
+            self._heading(
+                "Check-in & returns",
+                "Hand over the keys and receive every vehicle back.",
+            ),
+            self._metric_cards([
+                ("Pickups waiting", str(len(pickups)), "Confirmed reservations at or past pickup", c["warning_text"]),
+                ("Returns waiting", str(len(returns)), "Rentals at or past the return date", c["warning_text"]),
+                ("On rent", str(sum(1 for item in self.reservations if item.get("status") == "on_rent")), "Cars with customers", None),
+                ("Completed", str(sum(1 for item in self.reservations if item.get("status") == "completed")), "Closed rentals", c["positive_text"]),
+            ]),
+            self._surface(ft.Column(spacing=10, controls=[
+                self._card_title("Pickups to hand over", subtitle="The customer signs, then the rental starts."),
+                self._reservations_table(pickups, empty_text="No pickups are waiting."),
+            ])),
+            self._surface(ft.Column(spacing=10, controls=[
+                self._card_title("Returns to process", subtitle="Check the car, then close the rental."),
+                self._reservations_table(returns, empty_text="No returns are waiting."),
+            ])),
+        ]))
+
+    # ---------- fleet ----------
+
+    def fleet_screen(self) -> None:
+        c = self.c
+        self.load_cars(force=True)
+        query = self.search_text.strip().lower()
+        cars = [
+            car for car in self.cars
+            if not query
+            or query in str(car.get("brand", "")).lower()
+            or query in str(car.get("model", "")).lower()
+            or query in str(car.get("plate_number", "")).lower()
+        ]
+        rows = []
+        for car in cars:
+            available = bool(car.get("is_available", True))
+            rows.append([
+                ft.Column(spacing=1, controls=[
+                    self._text(f"{car.get('brand', '')} {car.get('model', '')}".strip(), bold=True),
+                    self._text(f"{car.get('category', '—')} · {car.get('transmission', '—')}", size=8.5, muted=True),
+                ]),
+                self._text(car.get("plate_number", "—")),
+                self._text(f"{self._money(car.get('price_per_day'))} / day"),
+                self._status_pill("available" if available else "rented"),
+                ft.Switch(
+                    value=available,
+                    active_color=c["primary"],
+                    on_change=lambda e, item=car: self._toggle_car(item, e),
+                ),
+            ])
+        self._mount(self._screen("Fleet availability", [
+            self._heading(
+                "Fleet availability",
+                "Switch a car off when it is in the shop or already out.",
+            ),
+            self._surface(ft.Column(spacing=12, controls=[
+                self._card_title("Vehicles", subtitle="Every change is saved to the backend."),
+                ft.Row(controls=[self._search_box("Search by brand, model or plate", self._set_search)]),
+                self._table(
+                    ("Vehicle", "Plate", "Price / day", "Status", "Available for booking"),
+                    rows,
+                    (16, 10, 10, 9, 12),
+                    empty_text="No vehicles match this search.",
+                ),
+            ])),
+        ]))
+
+
+def main(page: ft.Page) -> None:
+    """Run the full application; the role of the account picks the workspace."""
+    from app import DriveEaseApp
+
+    DriveEaseApp().start(page)
+
+
+if __name__ == "__main__":
+    ft.run(main)

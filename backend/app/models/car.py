@@ -37,6 +37,12 @@ class Car(Base):
     # Rental price for one day. Float = a number with decimals.
     price_per_day: Mapped[float] = mapped_column(Float, nullable=False)
 
+    category: Mapped[str] = mapped_column(String(30), default="Sedan", nullable=False)
+    transmission: Mapped[str] = mapped_column(String(30), default="Automatic", nullable=False)
+    seats: Mapped[int] = mapped_column(Integer, default=5, nullable=False)
+    rating: Mapped[float] = mapped_column(Float, default=0, nullable=False)
+    image_url: Mapped[str | None] = mapped_column(String(500), nullable=True)
+
     # Whether the car can be rented right now. New rows default to True.
     is_available: Mapped[bool] = mapped_column(
         Boolean, default=True, nullable=False
