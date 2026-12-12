@@ -10,10 +10,11 @@ import flet as ft
 from assets.styles import AppTheme
 from components.sidebar import Sidebar
 from pages.reservation_page import ReservationPage
+from pages.settings_panel import SettingsPanel
 from services.api_client import ApiClient, ApiError
 
 
-class UserDashboard:
+class UserDashboard(SettingsPanel):
     TITLE = "DriveEase | Client Dashboard"
 
     def __init__(
@@ -42,6 +43,7 @@ class UserDashboard:
         self.overview_data: dict[str, Any] = {}
         self.compact = (self.page.width or 1200) < 920
         self.car_search: ft.TextField | None = None
+        self._init_settings()
 
         self.root = ft.Row(
             expand=True,
@@ -582,39 +584,7 @@ class UserDashboard:
 
     def settings(self, _event: ft.ControlEvent | None = None) -> None:
         self.set_screen("settings")
-        user = self.current_user
-        profile = self._surface(ft.Column(spacing=10, controls=[
-            ft.Text("Account profile", size=16, weight=ft.FontWeight.BOLD, color=self.c["text"]),
-            ft.Text("Name", size=10, color=self.c["muted"]),
-            ft.Text(user.get("full_name", "—"), size=13, color=self.c["text"]),
-            ft.Text("Email", size=10, color=self.c["muted"]),
-            ft.Text(user.get("email", "—"), size=13, color=self.c["text"]),
-            ft.Text("Phone", size=10, color=self.c["muted"]),
-            ft.Text(user.get("phone") or "Not provided", size=13, color=self.c["text"]),
-            ft.Text("Account status", size=10, color=self.c["muted"]),
-            ft.Text("Active", size=13, color=self.c["positive_text"]),
-        ]))
-        security = self._surface(ft.Column(spacing=10, controls=[
-            ft.Text("Session", size=16, weight=ft.FontWeight.BOLD, color=self.c["text"]),
-            ft.Text("Sign out from this DriveEase account on this device.", size=11, color=self.c["muted"]),
-            ft.FilledButton(
-                "Log out",
-                icon=ft.Icons.LOGOUT,
-                on_click=lambda _e: self.on_logout() if self.on_logout else self.api.logout(),
-                style=ft.ButtonStyle(bgcolor=self.c["danger_text"], color="#FFFFFF"),
-            ),
-        ]))
-        self._mount_content(self._screen(
-            "Settings",
-            [
-                self._heading("Settings", "Manage your account and current session."),
-                ft.ResponsiveRow(spacing=12, run_spacing=12, controls=[
-                    ft.Container(col={"xs": 12, "md": 7}, content=profile),
-                    ft.Container(col={"xs": 12, "md": 5}, content=security),
-                ]),
-            ],
-        ))
-        self.page.update()
+        SettingsPanel.settings(self, _event)
 
     # ---------- helpers ----------
 
