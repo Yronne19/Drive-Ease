@@ -1,7 +1,8 @@
-"""Small HTTP client used by the authentication screens."""
+"""HTTP client used by the DriveEase desktop frontend."""
 
 from __future__ import annotations
 
+import base64
 import os
 from typing import Any
 
@@ -67,6 +68,13 @@ class ApiClient:
         self.access_token = data["access_token"]
         return data["user"]
 
+    def change_password(self, current_password: str, new_password: str) -> None:
+        self._request(
+            "POST",
+            "/auth/change-password",
+            {"current_password": current_password, "new_password": new_password},
+        )
+
     def get_overview(self) -> dict[str, Any]:
         return self._request("GET", "/dashboard/overview")
 
@@ -77,6 +85,10 @@ class ApiClient:
     def list_users(self) -> list[dict[str, Any]]:
         """Return every account. Staff and admins only."""
         return self._request("GET", "/users")
+
+    def create_user(self, payload: dict[str, Any]) -> dict[str, Any]:
+        """Create a customer or team member account. Staff and admins only."""
+        return self._request("POST", "/users", payload)
 
     def update_user(self, user_id: int, payload: dict[str, Any]) -> dict[str, Any]:
         return self._request("PUT", f"/users/{user_id}", payload)
@@ -106,8 +118,36 @@ class ApiClient:
         """Change the status or the details of one reservation."""
         return self._request("PUT", f"/reservations/{reservation_id}", payload)
 
+    def checkout_reservation(self, reservation_id: int, payload: dict[str, Any]) -> dict[str, Any]:
+        """Hand over a vehicle to the customer and record deposit/initial payment."""
+        return self._request("POST", f"/reservations/{reservation_id}/checkout", payload)
+
+    def return_reservation(self, reservation_id: int, payload: dict[str, Any]) -> dict[str, Any]:
+        """Complete a rental return with odometer/fuel inspection, late fees, and settlement."""
+        return self._request("POST", f"/reservations/{reservation_id}/return", payload)
+
     def cancel_reservation(self, reservation_id: int) -> None:
         self._request("DELETE", f"/reservations/{reservation_id}")
+
+    def list_payments(self, reservation_id: int | None = None) -> list[dict[str, Any]]:
+        params = {"reservation_id": reservation_id} if reservation_id is not None else None
+        return self._request("GET", "/payments", params=params)
+
+    def get_payment_summary(self) -> dict[str, Any]:
+        return self._request("GET", "/payments/summary")
+
+    def create_payment(self, payload: dict[str, Any]) -> dict[str, Any]:
+        return self._request("POST", "/payments", payload)
+
+    def list_maintenance(self, car_id: int | None = None) -> list[dict[str, Any]]:
+        params = {"car_id": car_id} if car_id is not None else None
+        return self._request("GET", "/maintenance", params=params)
+
+    def create_maintenance(self, payload: dict[str, Any]) -> dict[str, Any]:
+        return self._request("POST", "/maintenance", payload)
+
+    def update_maintenance(self, record_id: int, payload: dict[str, Any]) -> dict[str, Any]:
+        return self._request("PUT", f"/maintenance/{record_id}", payload)
 
     def create_car(self, payload: dict[str, Any]) -> dict[str, Any]:
         return self._request("POST", "/cars", payload)
@@ -117,6 +157,23 @@ class ApiClient:
 
     def delete_car(self, car_id: int) -> None:
         self._request("DELETE", f"/cars/{car_id}")
+
+    def upload_car_image(self, car_id: int, filename: str, content: bytes) -> dict[str, Any]:
+        encoded = base64.b64encode(content).decode("ascii")
+        return self._request(
+            "POST",
+            f"/cars/{car_id}/image",
+            {"filename": filename, "data_base64": encoded},
+        )
+
+    def resolve_image_url(self, image_url: str | None) -> str | None:
+        if not image_url:
+            return None
+        if image_url.startswith(("http://", "https://", "data:")):
+            return image_url
+        if image_url.startswith("/uploads/"):
+            return f"{self.base_url}{image_url}"
+        return image_url
 
     def logout(self) -> None:
         """Clear the in-memory bearer token for the next signed-in user."""

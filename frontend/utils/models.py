@@ -1,4 +1,4 @@
-"""Data models and sample data for the reservation screen."""
+"""Data models and Philippine sample data for the reservation screen."""
 
 from __future__ import annotations
 
@@ -20,7 +20,7 @@ class Vehicle:
 
     @property
     def label(self) -> str:
-        return f"{self.name} ({self.category} - ${self.price}/day)"
+        return f"{self.name} (₱{self.price:,}.00/day)"
 
     @property
     def meta(self) -> str:
@@ -37,30 +37,35 @@ class AddOn:
 
 
 VEHICLES: tuple[Vehicle, ...] = (
-    Vehicle("Toyota Corolla", "Sedan", "Automatic", "5 seats", 65, "4.9"),
-    Vehicle("Honda CR-V", "SUV", "Automatic", "5 seats", 78, "4.8"),
-    Vehicle("Hyundai Tucson", "SUV", "Automatic", "5 seats", 82, "5.0"),
+    Vehicle("Toyota Vios 1.3 XLE", "Sedan", "Automatic", "5 seats", 2200, "4.9"),
+    Vehicle("Mitsubishi Xpander GLS", "SUV", "Automatic", "7 seats", 3200, "4.8"),
+    Vehicle("Toyota Innova 2.8 E", "Van", "Automatic", "7 seats", 3800, "4.9"),
 )
 
 LOCATIONS: tuple[str, ...] = (
-    "Downtown branch",
-    "Airport terminal 1",
-    "Central train station",
-    "Northside plaza",
+    "Makati CBD Branch",
+    "NAIA Terminal 3 (Manila)",
+    "BGC Taguig Hub",
+    "Quezon City North",
+    "Cebu Mactan Airport",
 )
 
 ADD_ONS: tuple[AddOn, ...] = (
-    AddOn("insurance", "Full protection", 15),
-    AddOn("child_seat", "Child seat", 8),
-    AddOn("additional_driver", "Additional driver", 10),
+    AddOn("insurance", "Comprehensive insurance", 450),
+    AddOn("child_seat", "Child safety seat", 250),
+    AddOn("additional_driver", "Additional driver", 350),
+    AddOn("rfid_easytrip", "Autosweep / Easytrip RFID", 150),
 )
 
-CUSTOMERS: tuple[tuple[str, str], ...] = (
-    ("Olivia Bennett", "olivia.b@email.com"),
-    ("James Wilson", "james.w@email.com"),
-    ("Sophie Chen", "sophie.c@email.com"),
-    ("Daniel Kim", "daniel.k@email.com"),
+PAYMENT_METHODS: tuple[tuple[str, str], ...] = (
+    ("cash", "Cash"),
+    ("gcash", "GCash"),
+    ("maya", "Maya"),
+    ("bank_transfer", "Bank transfer (InstaPay / PESONet)"),
+    ("card", "Credit / Debit card"),
 )
+
+FUEL_LEVELS: tuple[str, ...] = ("Full", "3/4", "1/2", "1/4", "Empty")
 
 
 def find_vehicle(name: str | None) -> Vehicle:
@@ -92,7 +97,7 @@ class ReservationDraft:
     addons: set[str] = field(default_factory=lambda: {"insurance"})
     driver_name: str = ""
     driver_phone: str = ""
-    internal_note: str = "Customer requested a contactless pickup."
+    internal_note: str = ""
 
     @property
     def vehicle(self) -> Vehicle:

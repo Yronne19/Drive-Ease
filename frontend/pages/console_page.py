@@ -13,22 +13,16 @@ from typing import Any, Callable
 import flet as ft
 
 from assets.styles import AppTheme
+from pages.settings_panel import SettingsPanel
 from services.api_client import ApiClient, ApiError
-from utils.models import LOCATIONS
+from utils.formatters import money_value, parse_money_input
 
 
-class ConsoleShell:
+class ConsoleShell(SettingsPanel):
     """Sidebar, top bar and shared pieces of an operations workspace."""
 
     TITLE = "DriveEase | Workspace"
     NAV: tuple[tuple[str, str, str], ...] = ()
-    SETTINGS_TABS = (
-        ("profile", "My profile"),
-        ("workspace", "Workspace"),
-        ("notifications", "Notifications"),
-        ("security", "Security"),
-        ("billing", "Billing & plan"),
-    )
 
     RESERVATION_HEADERS = (
         "Reservation",
@@ -56,31 +50,24 @@ class ConsoleShell:
         self.theme = theme or AppTheme()
         self.on_logout = on_logout
         self.current_screen = initial_screen or (self.NAV[0][0] if self.NAV else "settings")
-        self.compact = (self.page.width or 1200) < 920
+        self.compact = self._available_width() < 860
 
         self.reservations: list[dict[str, Any]] = []
         self.cars: list[dict[str, Any]] = []
         self.users: list[dict[str, Any]] = []
+        self.payments: list[dict[str, Any]] = []
+        self.payment_summary: dict[str, Any] = {}
+        self.maintenance_records: list[dict[str, Any]] = []
 
-        self.settings_tab = "profile"
-        self.settings_values: dict[str, str] | None = None
-        self.profile_fields: dict[str, ft.TextField] = {}
-        self.notification_prefs = {
-            "Reservation updates": True,
-            "Payment alerts": True,
-            "Daily activity digest": False,
-            "Product news": False,
-        }
-        self.home_branch = LOCATIONS[0]
+        self._init_settings()
 
         self.reservation_filter = "all"
         self.history_filter = "all"
         self.transaction_filter = "all"
         self.search_text = ""
 
-        self.compact = (self.page.width or 1200) < 920
         self.content_area = ft.Container(
-            width=self._content_width(),
+            expand=True,
             bgcolor=self.theme.palette.page_bg,
         )
         self.root = ft.Row(
@@ -128,7 +115,7 @@ class ConsoleShell:
         self.refresh()
 
     def _handle_resize(self, _event: ft.ControlEvent | None = None) -> None:
-        compact = (self.page.width or 1200) < 920
+        compact = self._available_width() < 860
         if compact != self.compact:
             self.compact = compact
             self.refresh()
@@ -161,13 +148,13 @@ class ConsoleShell:
                 return label
         return key.title()
 
-    def _content_width(self) -> int:
-        """Width of the workspace beside the fixed 220 px sidebar."""
+    def _available_width(self) -> int:
+        """Width left beside the fixed 220 px sidebar."""
         return max(320, int((self.page.width or 1200) - 220))
 
     def _mount(self, content: ft.Control) -> None:
         self.content_area = ft.Container(
-            width=self._content_width(),
+            expand=True,
             padding=0,
             bgcolor=self.c["page"],
             content=content,
@@ -452,27 +439,12 @@ class ConsoleShell:
         if self.compact:
             for card in controls:
                 card.expand = None
-            return ft.Column(spacing=10, controls=controls)
+            return ft.Column(
+                spacing=10,
+                horizontal_alignment=ft.CrossAxisAlignment.STRETCH,
+                controls=controls,
+            )
         return ft.Row(spacing=10, controls=controls)
-
-    def _columns(
-        self,
-        left: ft.Control,
-        right: ft.Control,
-        left_flex: int = 7,
-        right_flex: int = 5,
-    ) -> ft.Control:
-        """Two side-by-side cards that stack on a narrow window."""
-        if self.compact:
-            return ft.Column(spacing=12, controls=[left, right])
-        return ft.Row(
-            spacing=12,
-            vertical_alignment=ft.CrossAxisAlignment.START,
-            controls=[
-                ft.Container(expand=left_flex, content=left),
-                ft.Container(expand=right_flex, content=right),
-            ],
-        )
 
     def _surface(self, content: ft.Control, padding: int = 16) -> ft.Container:
         return ft.Container(
@@ -482,22 +454,6 @@ class ConsoleShell:
             border_radius=10,
             content=content,
         )
-
-    def _card_title(self, title: str, action: ft.Control | None = None, subtitle: str = "") -> ft.Row:
-        c = self.c
-        controls: list[ft.Control] = [
-            ft.Column(
-                spacing=2,
-                expand=True,
-                controls=[
-                    ft.Text(title, size=13, weight=ft.FontWeight.BOLD, color=c["text"]),
-                    *([ft.Text(subtitle, size=9, color=c["muted"])] if subtitle else []),
-                ],
-            )
-        ]
-        if action is not None:
-            controls.append(action)
-        return ft.Row(alignment=ft.MainAxisAlignment.SPACE_BETWEEN, vertical_alignment=ft.CrossAxisAlignment.CENTER, controls=controls)
 
     def _text(
         self,
@@ -524,6 +480,8 @@ class ConsoleShell:
         empty_text: str = "Nothing to show yet.",
     ) -> ft.Column:
         c = self.c
+        if self.compact:
+            return self._compact_table(headers, rows, flexes, empty_text)
 
         def cell(content: ft.Control, flex: float) -> ft.Container:
             return ft.Container(expand=flex, content=content)
@@ -559,30 +517,58 @@ class ConsoleShell:
             ]
         return ft.Column(spacing=0, controls=[header, *body])
 
-    def _tabs(
+    def _compact_table(
         self,
-        options: tuple[tuple[str, str], ...],
-        selected: str,
-        on_select: Callable[[str], None],
-    ) -> ft.Container:
+        headers: tuple[str, ...],
+        rows: list[list[ft.Control]],
+        flexes: tuple[float, ...],
+        empty_text: str,
+    ) -> ft.Column:
+        """Keep every column readable on a narrow window; the card scrolls."""
         c = self.c
-        items = []
-        for key, label in options:
-            active = key == selected
-            items.append(ft.Container(
-                padding=ft.Padding.only(top=4, bottom=6),
-                border=ft.Border.only(bottom=ft.BorderSide(2, c["primary"] if active else ft.Colors.TRANSPARENT)),
-                on_click=lambda _e, item=key: on_select(item),
-                content=ft.Text(
-                    label,
-                    size=10,
-                    weight=ft.FontWeight.W_600 if active else ft.FontWeight.NORMAL,
-                    color=c["text"] if active else c["muted"],
-                ),
-            ))
-        return ft.Container(
+        total = sum(flexes) or 1
+        widths = [max(58, int(920 * flex / total)) for flex in flexes]
+        table_width = sum(widths) + 10 * (len(widths) - 1)
+
+        def cells(values: list[ft.Control]) -> list[ft.Control]:
+            return [
+                ft.Container(width=width, content=value)
+                for value, width in zip(values, widths)
+            ]
+
+        header = ft.Container(
+            padding=ft.Padding.symmetric(vertical=8, horizontal=4),
             border=ft.Border.only(bottom=ft.BorderSide(1, c["border"])),
-            content=ft.Row(spacing=20, controls=items),
+            content=ft.Row(
+                spacing=10,
+                controls=cells([
+                    ft.Text(text.upper(), size=8, weight=ft.FontWeight.W_600, color=c["muted"], no_wrap=True)
+                    for text in headers
+                ]),
+            ),
+        )
+        if not rows:
+            body: list[ft.Control] = [ft.Container(
+                padding=ft.Padding.symmetric(vertical=24),
+                content=ft.Text(empty_text, size=10.5, color=c["muted"]),
+            )]
+        else:
+            body = [
+                ft.Container(
+                    padding=ft.Padding.symmetric(vertical=9, horizontal=4),
+                    border=ft.Border.only(bottom=ft.BorderSide(1, c["border"])),
+                    content=ft.Row(
+                        spacing=10,
+                        vertical_alignment=ft.CrossAxisAlignment.CENTER,
+                        controls=cells(row),
+                    ),
+                )
+                for row in rows
+            ]
+        table = ft.Column(spacing=0, width=table_width, controls=[header, *body])
+        return ft.Column(
+            spacing=0,
+            controls=[ft.Row(scroll=ft.ScrollMode.AUTO, controls=[table])],
         )
 
     def _search_box(self, hint: str, on_submit: Callable | None = None, width: int | None = 230) -> ft.TextField:
@@ -611,8 +597,17 @@ class ConsoleShell:
             "completed": (c["positive"], c["positive_text"], "Completed"),
             "cancelled": (c["danger_soft"], c["danger_text"], "Cancelled"),
             "paid": (c["positive"], c["positive_text"], "Paid"),
+            "partial": (c["warning"], c["warning_text"], "Partial"),
+            "unpaid": (c["danger_soft"], c["danger_text"], "Unpaid"),
             "pending": (c["warning"], c["warning_text"], "Pending"),
-            "refunded": (c["danger_soft"], c["danger_text"], "Refunded"),
+            "refunded": (c["blue_soft"], c["blue_text"], "Refunded"),
+            "rental": (c["blue_soft"], c["blue_text"], "Rental"),
+            "deposit": (c["warning"], c["warning_text"], "Deposit"),
+            "late_fee": (c["danger_soft"], c["danger_text"], "Late fee"),
+            "damage_fee": (c["danger_soft"], c["danger_text"], "Damage fee"),
+            "refund": (c["danger_soft"], c["danger_text"], "Refund"),
+            "open": (c["warning"], c["warning_text"], "Open"),
+            "in_progress": (c["blue_soft"], c["blue_text"], "In progress"),
             "active": (c["positive"], c["positive_text"], "Active"),
             "inactive": (c["danger_soft"], c["danger_text"], "Inactive"),
             "late": (c["danger_soft"], c["danger_text"], "Late return"),
@@ -647,14 +642,22 @@ class ConsoleShell:
             self.users = self.api.list_users() or []
         return self.users
 
-    # ---------- formatting ----------
+    def load_payments(self, force: bool = False) -> list[dict[str, Any]]:
+        if force or not self.payments:
+            self.payments = self.api.list_payments() or []
+        return self.payments
 
-    @staticmethod
-    def _money(value: Any) -> str:
-        try:
-            return f"${float(value):,.2f}"
-        except (TypeError, ValueError):
-            return "$0.00"
+    def load_payment_summary(self, force: bool = False) -> dict[str, Any]:
+        if force or not self.payment_summary:
+            self.payment_summary = self.api.get_payment_summary() or {}
+        return self.payment_summary
+
+    def load_maintenance(self, force: bool = False) -> list[dict[str, Any]]:
+        if force or not self.maintenance_records:
+            self.maintenance_records = self.api.list_maintenance() or []
+        return self.maintenance_records
+
+    # ---------- formatting ----------
 
     @staticmethod
     def _date_text(value: Any) -> str:
@@ -728,9 +731,10 @@ class ConsoleShell:
         buttons: list[ft.Control] = []
         if status == "confirmed":
             buttons.append(ft.TextButton(
-                "Start rental",
+                "Check-out" if self.compact else "Hand over",
                 height=24,
-                on_click=lambda _e, item=reservation: self._change_status(item, "on_rent"),
+                tooltip="Vehicle handover & check-out",
+                on_click=lambda _e, item=reservation: self._checkout_dialog(item),
                 style=ft.ButtonStyle(color=c["primary"], padding=ft.Padding.symmetric(horizontal=4)),
             ))
             if allow_cancel:
@@ -742,9 +746,10 @@ class ConsoleShell:
                 ))
         elif status == "on_rent":
             buttons.append(ft.TextButton(
-                "Mark returned",
+                "Return" if self.compact else "Receive return",
                 height=24,
-                on_click=lambda _e, item=reservation: self._change_status(item, "completed"),
+                tooltip="Return inspection & settlement",
+                on_click=lambda _e, item=reservation: self._return_dialog(item),
                 style=ft.ButtonStyle(color=c["primary"], padding=ft.Padding.symmetric(horizontal=4)),
             ))
         if not buttons:
@@ -756,18 +761,23 @@ class ConsoleShell:
         reservations: list[dict[str, Any]],
         allow_cancel: bool = True,
     ) -> list[list[ft.Control]]:
-        return [
-            [
+        rows: list[list[ft.Control]] = []
+        for item in reservations:
+            grand_total = money_value(item.get("grand_total") or item.get("total_price") or 0)
+            pay_status = str(item.get("payment_status", "unpaid")).replace("_", " ").title()
+            rows.append([
                 self._text(item.get("reference", "—"), bold=True, color=self.c["primary"]),
                 self._customer_cell(item),
                 self._text(self._car_name(item)),
                 self._text(self._period(item), muted=True),
-                self._text(self._money(item.get("total_price")), bold=True),
+                ft.Column(spacing=1, controls=[
+                    self._text(self._money(grand_total), bold=True),
+                    self._text(pay_status, size=8.5, muted=True),
+                ]),
                 self._status_pill(str(item.get("status", ""))),
                 self._action_buttons(item, allow_cancel=allow_cancel),
-            ]
-            for item in reservations
-        ]
+            ])
+        return rows
 
     def _reservations_table(
         self,
@@ -819,6 +829,207 @@ class ConsoleShell:
         self.page.pop_dialog()
         self._change_status(reservation, status)
 
+    def _checkout_dialog(self, reservation: dict[str, Any]) -> None:
+        from utils.models import FUEL_LEVELS, PAYMENT_METHODS
+
+        c = self.c
+        grand_total = money_value(reservation.get("grand_total") or reservation.get("total_price") or 0)
+        already_paid = money_value(reservation.get("amount_paid") or 0)
+        remaining = max(0, grand_total - already_paid)
+
+        license_field = self._field("Driver's license no. (LTO)", str(reservation.get("driver_license_no") or ""))
+        odo_field = self._field("Odometer out (km)", "0")
+        fuel_drop = ft.Dropdown(
+            label="Fuel level out",
+            value="Full",
+            options=[ft.dropdown.Option(level) for level in FUEL_LEVELS],
+            text_size=12, height=52, border=ft.InputBorder.NONE, border_radius=8, filled=True, fill_color=c["soft"],
+        )
+        deposit_field = self._field("Security deposit (PHP)", "5000.00")
+        deposit_method = ft.Dropdown(
+            label="Deposit method",
+            value="cash",
+            options=[ft.dropdown.Option(k, lbl) for k, lbl in PAYMENT_METHODS],
+            text_size=12, height=52, border=ft.InputBorder.NONE, border_radius=8, filled=True, fill_color=c["soft"],
+        )
+        pay_field = self._field("Collect rental payment (PHP)", str(remaining) if remaining > 0 else "0")
+        pay_method = ft.Dropdown(
+            label="Payment method",
+            value="gcash",
+            options=[ft.dropdown.Option(k, lbl) for k, lbl in PAYMENT_METHODS],
+            text_size=12, height=52, border=ft.InputBorder.NONE, border_radius=8, filled=True, fill_color=c["soft"],
+        )
+        note_field = self._field("Handover notes (optional)", str(reservation.get("internal_note") or ""))
+
+        def submit(_e: ft.ControlEvent) -> None:
+            lic = (license_field.value or "").strip()
+            if len(lic) < 4:
+                self.show_message("Enter the driver's LTO license number (min 4 characters).")
+                return
+            try:
+                odo_out = int(odo_field.value or 0)
+                dep_amt = parse_money_input(deposit_field.value)
+                pay_amt = parse_money_input(pay_field.value)
+                if dep_amt is None or pay_amt is None:
+                    raise ValueError
+            except ValueError:
+                self.show_message("Odometer, deposit, and payment must be numbers.")
+                return
+            try:
+                self.api.checkout_reservation(
+                    int(reservation["id"]),
+                    {
+                        "driver_license_no": lic,
+                        "odometer_out": odo_out,
+                        "fuel_out": fuel_drop.value or "Full",
+                        "deposit_amount": dep_amt,
+                        "deposit_method": deposit_method.value or "cash",
+                        "initial_payment_amount": pay_amt,
+                        "initial_payment_method": pay_method.value or "cash",
+                        "internal_note": (note_field.value or "").strip() or None,
+                    },
+                )
+            except ApiError as exc:
+                self.show_message(str(exc))
+                return
+            self.page.pop_dialog()
+            self.load_reservations(force=True)
+            self.load_cars(force=True)
+            self.show_message(f"{reservation.get('reference', 'Reservation')} checked out. Vehicle handed over.")
+            self.refresh()
+
+        self.page.show_dialog(ft.AlertDialog(
+            modal=True,
+            bgcolor=c["card"],
+            title=ft.Text(f"Vehicle handover · {reservation.get('reference', '')}", color=c["text"]),
+            content=ft.Container(
+                width=520,
+                content=ft.Column(tight=True, spacing=10, controls=[
+                    ft.Text(f"{self._customer_name(reservation)} · {self._car_name(reservation)}", size=11, weight=ft.FontWeight.W_600, color=c["primary"]),
+                    ft.Text(f"Balance due: {self._money(remaining)}", size=10, color=c["muted"]),
+                    ft.ResponsiveRow(spacing=10, controls=[
+                        ft.Container(col={"xs": 12, "sm": 6}, content=license_field),
+                        ft.Container(col={"xs": 12, "sm": 3}, content=odo_field),
+                        ft.Container(col={"xs": 12, "sm": 3}, content=fuel_drop),
+                        ft.Container(col={"xs": 12, "sm": 6}, content=deposit_field),
+                        ft.Container(col={"xs": 12, "sm": 6}, content=deposit_method),
+                        ft.Container(col={"xs": 12, "sm": 6}, content=pay_field),
+                        ft.Container(col={"xs": 12, "sm": 6}, content=pay_method),
+                        ft.Container(col={"xs": 12}, content=note_field),
+                    ]),
+                ]),
+            ),
+            actions=[
+                ft.TextButton("Cancel", on_click=lambda _e: self.page.pop_dialog()),
+                ft.FilledButton("Confirm handover", on_click=submit, style=ft.ButtonStyle(bgcolor=c["accent"], color=c["on_accent"])),
+            ],
+        ))
+
+    def _return_dialog(self, reservation: dict[str, Any]) -> None:
+        from utils.models import FUEL_LEVELS, PAYMENT_METHODS
+
+        c = self.c
+        today_iso = datetime.date.today().isoformat()
+        car = reservation.get("car") or {}
+        daily_rate = money_value(car.get("price_per_day") or 0)
+        end_str = str(reservation.get("end_date") or today_iso)[:10]
+        try:
+            overdue_days = max(0, (datetime.date.today() - datetime.date.fromisoformat(end_str)).days)
+        except ValueError:
+            overdue_days = 0
+        est_late = overdue_days * daily_rate
+        grand_total = money_value(reservation.get("grand_total") or reservation.get("total_price") or 0) + est_late
+        paid = money_value(reservation.get("amount_paid") or 0)
+        est_balance = max(0, grand_total - paid)
+
+        odo_out = int(reservation.get("odometer_out") or 0)
+        date_field = self._field("Actual return date (YYYY-MM-DD)", today_iso)
+        odo_field = self._field(f"Odometer in (out: {odo_out} km)", str(odo_out))
+        fuel_drop = ft.Dropdown(
+            label="Fuel level in",
+            value=str(reservation.get("fuel_out") or "Full"),
+            options=[ft.dropdown.Option(level) for level in FUEL_LEVELS],
+            text_size=12, height=52, border=ft.InputBorder.NONE, border_radius=8, filled=True, fill_color=c["soft"],
+        )
+        damage_field = self._field("Damage fee (PHP)", "0.00")
+        fuel_fee_field = self._field("Fuel surcharge (PHP)", "0.00")
+        settle_field = self._field("Collect settlement (PHP)", str(est_balance))
+        settle_method = ft.Dropdown(
+            label="Settlement method",
+            value="cash",
+            options=[ft.dropdown.Option(k, lbl) for k, lbl in PAYMENT_METHODS],
+            text_size=12, height=52, border=ft.InputBorder.NONE, border_radius=8, filled=True, fill_color=c["soft"],
+        )
+        refund_dep = ft.Checkbox(label="Refund held security deposit upon return", value=True)
+        note_field = self._field("Return inspection notes", "")
+
+        def submit(_e: ft.ControlEvent) -> None:
+            try:
+                odo_in = int(odo_field.value or 0)
+                dmg = parse_money_input(damage_field.value)
+                fuel_fee = parse_money_input(fuel_fee_field.value)
+                settle = parse_money_input(settle_field.value)
+                if dmg is None or fuel_fee is None or settle is None:
+                    raise ValueError
+            except ValueError:
+                self.show_message("Odometer and fee/payment fields must be valid numbers.")
+                return
+            try:
+                self.api.return_reservation(
+                    int(reservation["id"]),
+                    {
+                        "actual_return_date": (date_field.value or "").strip() or today_iso,
+                        "odometer_in": odo_in,
+                        "fuel_in": fuel_drop.value or "Full",
+                        "damage_fee": dmg,
+                        "fuel_fee": fuel_fee,
+                        "settlement_amount": settle,
+                        "settlement_method": settle_method.value or "cash",
+                        "refund_deposit": bool(refund_dep.value),
+                        "internal_note": (note_field.value or "").strip() or None,
+                    },
+                )
+            except ApiError as exc:
+                self.show_message(str(exc))
+                return
+            self.page.pop_dialog()
+            self.load_reservations(force=True)
+            self.load_cars(force=True)
+            self.show_message(f"{reservation.get('reference', 'Reservation')} returned and settled.")
+            self.refresh()
+
+        self.page.show_dialog(ft.AlertDialog(
+            modal=True,
+            bgcolor=c["card"],
+            title=ft.Text(f"Return & settlement · {reservation.get('reference', '')}", color=c["text"]),
+            content=ft.Container(
+                width=540,
+                content=ft.Column(tight=True, spacing=10, controls=[
+                    ft.Text(
+                        f"Overdue days: {overdue_days} (est. late fee: {self._money(est_late)}) · Est. balance due: {self._money(est_balance)}",
+                        size=10.5,
+                        weight=ft.FontWeight.W_600,
+                        color=c["warning_text"] if overdue_days else c["primary"],
+                    ),
+                    ft.ResponsiveRow(spacing=10, controls=[
+                        ft.Container(col={"xs": 12, "sm": 4}, content=date_field),
+                        ft.Container(col={"xs": 12, "sm": 4}, content=odo_field),
+                        ft.Container(col={"xs": 12, "sm": 4}, content=fuel_drop),
+                        ft.Container(col={"xs": 12, "sm": 6}, content=damage_field),
+                        ft.Container(col={"xs": 12, "sm": 6}, content=fuel_fee_field),
+                        ft.Container(col={"xs": 12, "sm": 6}, content=settle_field),
+                        ft.Container(col={"xs": 12, "sm": 6}, content=settle_method),
+                        ft.Container(col={"xs": 12}, content=refund_dep),
+                        ft.Container(col={"xs": 12}, content=note_field),
+                    ]),
+                ]),
+            ),
+            actions=[
+                ft.TextButton("Cancel", on_click=lambda _e: self.page.pop_dialog()),
+                ft.FilledButton("Complete return", on_click=submit, style=ft.ButtonStyle(bgcolor=c["accent"], color=c["on_accent"])),
+            ],
+        ))
+
     def _toggle_car(self, car: dict[str, Any], event: ft.ControlEvent) -> None:
         """Switch a vehicle between available and unavailable."""
         available = bool(getattr(event, "data", False) in (True, "true", "True"))
@@ -845,296 +1056,3 @@ class ConsoleShell:
             self.on_logout()
         else:
             self.api.logout()
-
-    # ---------- settings ----------
-
-    def _field(self, label: str, value: str, read_only: bool = False, **kwargs) -> ft.TextField:
-        c = self.c
-        return ft.TextField(
-            label=label,
-            value=value,
-            read_only=read_only,
-            height=52,
-            text_size=12,
-            content_padding=ft.Padding.symmetric(horizontal=12, vertical=10),
-            label_style=ft.TextStyle(size=10, color=c["muted"]),
-            text_style=ft.TextStyle(size=12, color=c["text"]),
-            border=ft.InputBorder.NONE,
-            border_radius=8,
-            filled=True,
-            fill_color=c["soft"],
-            **kwargs,
-        )
-
-    def _settings_field(self, key: str, label: str, value: str, read_only: bool = False) -> ft.TextField:
-        field = self._field(label, value, read_only=read_only)
-        self.profile_fields[key] = field
-        return field
-
-    def _read_profile_fields(self) -> dict[str, str]:
-        return {
-            key: (field.value or "").strip()
-            for key, field in self.profile_fields.items()
-        }
-
-    def _settings_tab_click(self, key: str) -> None:
-        if self.profile_fields:
-            self.settings_values = self._read_profile_fields()
-        self.settings_tab = key
-        self.refresh()
-
-    def _settings_header(self) -> ft.Row:
-        c = self.c
-        return ft.Row(
-            spacing=12,
-            alignment=ft.MainAxisAlignment.SPACE_BETWEEN,
-            vertical_alignment=ft.CrossAxisAlignment.CENTER,
-            controls=[
-                ft.Column(spacing=3, expand=True, controls=[
-                    ft.Text("Settings", size=24, weight=ft.FontWeight.BOLD, color=c["text"]),
-                    ft.Text("Make DriveEase work the way you do.", size=10, color=c["muted"]),
-                ]),
-                ft.FilledButton(
-                    "Save changes",
-                    on_click=self._save_settings,
-                    height=33,
-                    style=ft.ButtonStyle(
-                        bgcolor=c["accent"],
-                        color=c["on_accent"],
-                        shape=ft.RoundedRectangleBorder(radius=7),
-                        padding=ft.Padding.symmetric(horizontal=14),
-                    ),
-                ),
-            ],
-        )
-
-    def settings(self) -> None:
-        user = self.current_user
-        values = self.settings_values or {
-            "first": (user.get("full_name", "").split(" ") or [""])[0],
-            "last": " ".join(user.get("full_name", "").split(" ")[1:]),
-            "email": user.get("email", ""),
-            "phone": user.get("phone") or "",
-        }
-        self.profile_fields = {}
-        role = self._role_label()
-
-        first_last = ft.ResponsiveRow(spacing=12, controls=[
-            ft.Container(col={"xs": 12, "sm": 6}, content=self._settings_field("first", "First name", values["first"])),
-            ft.Container(col={"xs": 12, "sm": 6}, content=self._settings_field("last", "Last name", values["last"])),
-        ])
-        contact = ft.ResponsiveRow(spacing=12, controls=[
-            ft.Container(col={"xs": 12, "sm": 6}, content=self._settings_field("email", "Email address", values["email"])),
-            ft.Container(col={"xs": 12, "sm": 6}, content=self._settings_field("phone", "Phone number", values["phone"])),
-        ])
-        role_branch = ft.ResponsiveRow(spacing=12, controls=[
-            ft.Container(col={"xs": 12, "sm": 6}, content=self._field("Role", role, read_only=True)),
-            ft.Container(col={"xs": 12, "sm": 6}, content=ft.Dropdown(
-                label="Home branch",
-                value=self.home_branch,
-                options=[ft.dropdown.Option(item) for item in LOCATIONS],
-                text_size=12,
-                height=52,
-                border=ft.InputBorder.NONE,
-                border_radius=8,
-                filled=True,
-                fill_color=self.c["soft"],
-                on_select=lambda e: setattr(self, "home_branch", e.data or LOCATIONS[0]),
-            )),
-        ])
-
-        personal = self._surface(ft.Column(spacing=12, controls=[
-            self._card_title("Personal information", subtitle="Your details are visible to your team."),
-            first_last,
-            contact,
-            role_branch,
-        ]))
-
-        security = self._surface(ft.Column(spacing=12, controls=[
-            self._card_title("Security", subtitle="Keep your workspace protected."),
-            ft.Column(spacing=3, controls=[
-                ft.Text("Password", size=10, weight=ft.FontWeight.W_600, color=self.c["text"]),
-                ft.Text("Managed by the account service.", size=9, color=self.c["muted"]),
-            ]),
-            ft.OutlinedButton(
-                "Change password",
-                on_click=lambda _e: self.show_message("Password changes are handled by the account service."),
-                style=ft.ButtonStyle(color=self.c["text"]),
-            ),
-            ft.Divider(height=1, color=self.c["border"]),
-            ft.Row(
-                alignment=ft.MainAxisAlignment.SPACE_BETWEEN,
-                controls=[
-                    ft.Column(spacing=2, expand=True, controls=[
-                        ft.Text("Two-factor authentication", size=10, weight=ft.FontWeight.W_600, color=self.c["text"]),
-                        ft.Text("An extra layer of security for your account.", size=9, color=self.c["muted"]),
-                    ]),
-                    ft.Switch(value=True, active_color=self.c["primary"], disabled=True),
-                ],
-            ),
-            ft.Text("Enabled with an authenticator app.", size=9, color=self.c["positive_text"]),
-        ]))
-
-        preferences = self._surface(ft.Column(spacing=12, controls=[
-            self._card_title("Preferences", subtitle="Saved for this workspace session."),
-            ft.ResponsiveRow(spacing=12, controls=[
-                ft.Container(col={"xs": 12, "sm": 6}, content=ft.Dropdown(
-                    label="Language", value="English (US)", options=[ft.dropdown.Option("English (US)")],
-                    text_size=12, height=52, border=ft.InputBorder.NONE, border_radius=8,
-                    filled=True, fill_color=self.c["soft"],
-                )),
-                ft.Container(col={"xs": 12, "sm": 6}, content=ft.Dropdown(
-                    label="Time zone", value="Asia/Manila (UTC+08:00)", options=[ft.dropdown.Option("Asia/Manila (UTC+08:00)")],
-                    text_size=12, height=52, border=ft.InputBorder.NONE, border_radius=8,
-                    filled=True, fill_color=self.c["soft"],
-                )),
-                ft.Container(col={"xs": 12, "sm": 6}, content=ft.Dropdown(
-                    label="Date format", value="MM / DD / YYYY", options=[ft.dropdown.Option("MM / DD / YYYY")],
-                    text_size=12, height=52, border=ft.InputBorder.NONE, border_radius=8,
-                    filled=True, fill_color=self.c["soft"],
-                )),
-                ft.Container(col={"xs": 12, "sm": 6}, content=ft.Dropdown(
-                    label="Currency", value="PHP — Philippine peso", options=[ft.dropdown.Option("PHP — Philippine peso")],
-                    text_size=12, height=52, border=ft.InputBorder.NONE, border_radius=8,
-                    filled=True, fill_color=self.c["soft"],
-                )),
-            ]),
-        ]))
-
-        notifications = self._surface(ft.Column(spacing=12, controls=[
-            self._card_title("Notifications", subtitle="Choose what reaches your desk."),
-            *[
-                ft.Row(
-                    alignment=ft.MainAxisAlignment.SPACE_BETWEEN,
-                    controls=[
-                        ft.Text(label, size=10, color=self.c["text"], expand=True),
-                        ft.Switch(
-                            value=value,
-                            active_color=self.c["primary"],
-                            on_change=lambda e, name=label: self._toggle_notification(name, e),
-                        ),
-                    ],
-                )
-                for label, value in self.notification_prefs.items()
-            ],
-        ]))
-
-        tabs = self._tabs(self.SETTINGS_TABS, self.settings_tab, self._settings_tab_click)
-        self._mount(self._screen("Settings", [
-            self._settings_header(),
-            tabs,
-            self._settings_body(personal, security, preferences, notifications),
-        ]))
-
-    def _settings_body(
-        self,
-        personal: ft.Container,
-        security: ft.Container,
-        preferences: ft.Container,
-        notifications: ft.Container,
-    ) -> ft.Control:
-        if self.settings_tab == "profile":
-            return ft.Column(spacing=12, controls=[
-                self._columns(personal, security),
-                self._columns(preferences, notifications),
-            ])
-        if self.settings_tab == "workspace":
-            return self._workspace_settings()
-        if self.settings_tab == "notifications":
-            return notifications
-        if self.settings_tab == "security":
-            return self._columns(security, self._session_card())
-        return self._billing_settings()
-
-    def _workspace_settings(self) -> ft.Container:
-        try:
-            fleet = len(self.load_cars())
-            team = len(self.load_users())
-        except ApiError:
-            fleet, team = len(self.cars), len(self.users)
-        return self._surface(ft.Column(spacing=12, controls=[
-            self._card_title("Workspace", subtitle="The fleet and team behind this workspace."),
-            ft.ResponsiveRow(spacing=12, controls=[
-                ft.Container(col={"xs": 12, "sm": 6}, content=self._field("Workspace name", "DriveEase Rentals", read_only=True)),
-                ft.Container(col={"xs": 12, "sm": 6}, content=self._field("Home branch", self.home_branch, read_only=True)),
-                ft.Container(col={"xs": 12, "sm": 6}, content=self._field("Vehicles in fleet", str(fleet), read_only=True)),
-                ft.Container(col={"xs": 12, "sm": 6}, content=self._field("Team members", str(team), read_only=True)),
-            ]),
-            ft.Text(
-                "Company profile editing is not part of the current API. Fleet and team counts come from the backend.",
-                size=9,
-                color=self.c["muted"],
-            ),
-        ]))
-
-    def _session_card(self) -> ft.Container:
-        return self._surface(ft.Column(spacing=12, controls=[
-            self._card_title("Session", subtitle="This device is signed in to your account."),
-            ft.Row(spacing=10, controls=[
-                ft.Icon(ft.Icons.VERIFIED_USER_OUTLINED, size=18, color=self.c["positive_text"]),
-                ft.Text(self.current_user.get("email", "—"), size=10, color=self.c["text"], no_wrap=True),
-            ]),
-            ft.OutlinedButton(
-                "Log out",
-                icon=ft.Icons.LOGOUT,
-                on_click=self._logout,
-                style=ft.ButtonStyle(color=self.c["danger_text"]),
-            ),
-        ]))
-
-    def _billing_settings(self) -> ft.Container:
-        completed = [item for item in self.reservations if item.get("status") == "completed"]
-        collected = sum(float(item.get("total_price") or 0) for item in completed)
-        return self._surface(ft.Column(spacing=12, controls=[
-            self._card_title("Billing & plan", subtitle="Payments are recorded offline until the gateway is connected."),
-            ft.Text("Operations plan", size=16, weight=ft.FontWeight.BOLD, color=self.c["text"]),
-            ft.Text("One workspace for the fleet, reservations and people.", size=10, color=self.c["muted"]),
-            ft.Divider(height=1, color=self.c["border"]),
-            ft.Row(alignment=ft.MainAxisAlignment.SPACE_BETWEEN, controls=[
-                ft.Text("Collected from completed rentals", size=10, color=self.c["muted"]),
-                ft.Text(self._money(collected), size=12, weight=ft.FontWeight.BOLD, color=self.c["text"]),
-            ]),
-            ft.Row(alignment=ft.MainAxisAlignment.SPACE_BETWEEN, controls=[
-                ft.Text("Payment gateway", size=10, color=self.c["muted"]),
-                ft.Text("Not connected", size=10, color=self.c["warning_text"]),
-            ]),
-            ft.Text(
-                "The payments API will be added later. Until then, record payments outside the app.",
-                size=9,
-                color=self.c["muted"],
-            ),
-        ]))
-
-    def _toggle_notification(self, label: str, event: ft.ControlEvent) -> None:
-        self.notification_prefs[label] = bool(getattr(event, "data", False) in (True, "true", "True"))
-        self.show_message(f"{label} preference saved for this session.")
-
-    def _save_settings(self, _event: ft.ControlEvent | None = None) -> None:
-        values = self._read_profile_fields()
-        full_name = f"{values.get('first', '')} {values.get('last', '')}".strip()
-        email = values.get("email", "")
-        if len(full_name) < 2:
-            self.show_message("Enter your first and last name.")
-            return
-        if "@" not in email:
-            self.show_message("Enter a valid email address.")
-            return
-        user_id = self.current_user.get("id")
-        if user_id is None:
-            self.show_message("This session has no account id. Sign in again.")
-            return
-        try:
-            updated = self.api.update_user(
-                int(user_id),
-                {"full_name": full_name, "email": email, "phone": values.get("phone") or None},
-            )
-        except ApiError as exc:
-            self.show_message(str(exc))
-            return
-        if isinstance(updated, dict):
-            self.current_user.update(updated)
-        else:
-            self.current_user.update({"full_name": full_name, "email": email, "phone": values.get("phone")})
-        self.settings_values = None
-        self.show_message("Settings saved.")
-        self.refresh()

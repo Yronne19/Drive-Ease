@@ -15,6 +15,7 @@ from components.summary_card import BookingSummaryCard
 from utils.models import ReservationDraft
 from utils.pricing import PricingCalculator
 from utils.models import VEHICLES, Vehicle
+from utils.formatters import money, money_value
 from services.api_client import ApiClient, ApiError
 
 
@@ -121,7 +122,7 @@ class ReservationPage:
                 controls=[
                     ft.Text("Good to know", size=12, weight=ft.FontWeight.BOLD, color=p.text),
                     ft.Text(
-                        "A confirmation email will be sent to you. Payment can be collected at pickup. The security deposit is included in the total.",
+                        "Pay via GCash, Maya, bank transfer, card, or cash at pickup. Standard security deposit applies at handover.",
                         size=10,
                         color=p.muted,
                     ),
@@ -163,7 +164,7 @@ class ReservationPage:
                 category=car.get("category", "Car"),
                 transmission=car.get("transmission", "Automatic"),
                 seats=f"{car.get('seats', 5)} seats",
-                price=round(float(car.get("price_per_day", 0))),
+                price=money_value(car.get("price_per_day", 0)),
                 rating=str(car.get("rating", 0)),
                 vehicle_id=int(car["id"]),
             )
@@ -244,7 +245,7 @@ class ReservationPage:
         if self.on_created is not None:
             self.on_created(reservation)
         self.page.show_dialog(
-            self._confirmation_dialog(draft, float(reservation["total_price"]), reservation["reference"])
+            self._confirmation_dialog(draft, money_value(reservation["total_price"]), reservation["reference"])
         )
 
     @staticmethod
@@ -261,7 +262,7 @@ class ReservationPage:
         self.page.snack_bar.open = True
         self.page.update()
 
-    def _confirmation_dialog(self, draft: ReservationDraft, total: float, reference: str) -> ft.AlertDialog:
+    def _confirmation_dialog(self, draft: ReservationDraft, total: int, reference: str) -> ft.AlertDialog:
         p = self.theme.palette
         dialog = ft.AlertDialog(
             modal=True,
@@ -286,7 +287,7 @@ class ReservationPage:
                     ft.Text(f"Vehicle: {draft.vehicle.name} ({draft.days} days)", color=p.text),
                     ft.Text(f"Route: {draft.route}", size=12, color=p.muted),
                     ft.Text(
-                        f"Total amount: ${total:,.2f}",
+                        f"Total amount: {money(total)}",
                         size=16,
                         weight=ft.FontWeight.BOLD,
                         color=p.text,

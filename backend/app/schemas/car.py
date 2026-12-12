@@ -1,8 +1,13 @@
 # datetime lets the response include the created_at timestamp.
 import datetime
+from typing import Annotated
 
 # BaseModel is the parent of every schema; Field adds validation rules.
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BeforeValidator, BaseModel, ConfigDict, Field
+
+from app.utils.money import to_int_money
+
+Money = Annotated[int, BeforeValidator(to_int_money)]
 
 
 # CarBase holds the fields that are the same for input and output.
@@ -19,7 +24,7 @@ class CarBase(BaseModel):
         ..., min_length=3, max_length=20, examples=["ABC-1234"]
     )
     # gt = greater than. A price of 0 or a negative price is rejected.
-    price_per_day: float = Field(..., gt=0, examples=[2500.0])
+    price_per_day: Money = Field(..., gt=0, examples=[2200])
     category: str = Field(default="Sedan", min_length=2, max_length=30)
     transmission: str = Field(default="Automatic", min_length=2, max_length=30)
     seats: int = Field(default=5, ge=1, le=20)
@@ -48,7 +53,7 @@ class CarUpdate(BaseModel):
     # Plate number, optional.
     plate_number: str | None = Field(default=None, min_length=3, max_length=20)
     # Price, optional, still must be greater than 0 when provided.
-    price_per_day: float | None = Field(default=None, gt=0)
+    price_per_day: Money | None = Field(default=None, gt=0)
     category: str | None = Field(default=None, min_length=2, max_length=30)
     transmission: str | None = Field(default=None, min_length=2, max_length=30)
     seats: int | None = Field(default=None, ge=1, le=20)
@@ -68,3 +73,8 @@ class CarRead(CarBase):
     # from_attributes=True lets Pydantic read attributes of a SQLAlchemy object
     # (car.brand, car.id, ...) instead of only dictionaries.
     model_config = ConfigDict(from_attributes=True)
+
+
+class CarImageUpload(BaseModel):
+    filename: str = Field(..., min_length=3, max_length=200)
+    data_base64: str = Field(..., min_length=8)

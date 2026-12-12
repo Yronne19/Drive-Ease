@@ -1,9 +1,13 @@
 import datetime
+from typing import Annotated
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BeforeValidator, BaseModel, ConfigDict, Field, computed_field
 
 from app.schemas.car import CarRead
 from app.schemas.user import UserRead
+from app.utils.money import to_int_money
+
+Money = Annotated[int, BeforeValidator(to_int_money)]
 
 
 class ReservationCreate(BaseModel):
@@ -18,6 +22,7 @@ class ReservationCreate(BaseModel):
     internal_note: str | None = Field(default=None, max_length=500)
     driver_name: str | None = Field(default=None, max_length=100)
     driver_phone: str | None = Field(default=None, max_length=30)
+    driver_license_no: str | None = Field(default=None, max_length=50)
     customer_id: int | None = Field(default=None, gt=0)
 
 
@@ -33,7 +38,33 @@ class ReservationUpdate(BaseModel):
     internal_note: str | None = Field(default=None, max_length=500)
     driver_name: str | None = Field(default=None, max_length=100)
     driver_phone: str | None = Field(default=None, max_length=30)
+    driver_license_no: str | None = Field(default=None, max_length=50)
     status: str | None = Field(default=None, pattern="^(confirmed|cancelled|on_rent|completed)$")
+
+
+class ReservationCheckout(BaseModel):
+    driver_license_no: str = Field(..., min_length=4, max_length=50)
+    odometer_out: int = Field(..., ge=0)
+    fuel_out: str = Field(default="Full", pattern="^(Full|3/4|1/2|1/4|Empty)$")
+    deposit_amount: Money = Field(default=0, ge=0)
+    deposit_method: str = Field(default="cash", pattern="^(cash|gcash|maya|bank_transfer|card)$")
+    initial_payment_amount: Money = Field(default=0, ge=0)
+    initial_payment_method: str = Field(default="cash", pattern="^(cash|gcash|maya|bank_transfer|card)$")
+    transaction_reference: str | None = Field(default=None, max_length=100)
+    internal_note: str | None = Field(default=None, max_length=500)
+
+
+class ReservationReturn(BaseModel):
+    actual_return_date: datetime.date | None = None
+    odometer_in: int = Field(..., ge=0)
+    fuel_in: str = Field(default="Full", pattern="^(Full|3/4|1/2|1/4|Empty)$")
+    damage_fee: Money = Field(default=0, ge=0)
+    fuel_fee: Money = Field(default=0, ge=0)
+    settlement_amount: Money = Field(default=0, ge=0)
+    settlement_method: str = Field(default="cash", pattern="^(cash|gcash|maya|bank_transfer|card)$")
+    transaction_reference: str | None = Field(default=None, max_length=100)
+    refund_deposit: bool = False
+    internal_note: str | None = Field(default=None, max_length=500)
 
 
 class ReservationRead(BaseModel):
@@ -43,7 +74,11 @@ class ReservationRead(BaseModel):
     customer_id: int
     start_date: datetime.date
     end_date: datetime.date
-    total_price: float
+    total_price: int
+    payment_status: str = "unpaid"
+    amount_paid: int = 0
+    late_fee: int = 0
+    damage_fee: int = 0
     pickup_location: str
     dropoff_location: str
     pickup_time: str | None
@@ -52,11 +87,29 @@ class ReservationRead(BaseModel):
     internal_note: str | None
     driver_name: str | None
     driver_phone: str | None
+    driver_license_no: str | None = None
+    odometer_out: int | None = None
+    odometer_in: int | None = None
+    fuel_out: str | None = None
+    fuel_in: str | None = None
+    checked_out_at: datetime.datetime | None = None
+    returned_at: datetime.datetime | None = None
     status: str
     created_at: datetime.datetime | None = None
     car: CarRead
     customer: UserRead
     model_config = ConfigDict(from_attributes=True)
+
+    @computed_field
+    @property
+    def grand_total(self) -> int:
+        return self.total_price + self.late_fee + self.damage_fee
+
+    @computed_field
+    @property
+    def balance_due(self) -> int:
+        due = self.grand_total - self.amount_paid
+        return max(0, due)
 
 
 class DashboardOverview(BaseModel):

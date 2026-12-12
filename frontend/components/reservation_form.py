@@ -11,6 +11,7 @@ from assets.styles import Palette
 from components.base import Component
 from components.inputs import StyledCheckbox, StyledDropdown, StyledTextField
 from utils.models import ADD_ONS, LOCATIONS, VEHICLES, ReservationDraft
+from utils.formatters import money
 
 
 class ReservationForm(Component):
@@ -104,7 +105,7 @@ class ReservationForm(Component):
             self.addon_boxes[addon.key] = checkbox
             cards.append(
                 ft.Container(
-                    col={"xs": 12, "sm": 4},
+                    col={"xs": 12, "sm": 6},
                     padding=10,
                     bgcolor=self.palette.summary_bg,
                     border_radius=8,
@@ -113,7 +114,7 @@ class ReservationForm(Component):
                         controls=[
                             checkbox,
                             ft.Text(
-                                f"+${addon.daily_price}/day",
+                                f"+{money(addon.daily_price)}/day",
                                 size=10,
                                 color=self.palette.muted,
                             ),
@@ -208,10 +209,10 @@ class ReservationForm(Component):
                     ),
                     ft.Divider(height=1, color=p.border),
                     self._label("Rental schedule"),
-                    # ft.ResponsiveRow(spacing=12, controls=[
-                    #     ft.Container(col={"xs": 12, "sm": 6}, content=self.pickup_location),
-                    #     ft.Container(col={"xs": 12, "sm": 6}, content=self.dropoff_location),
-                    # ]),
+                    ft.ResponsiveRow(spacing=12, controls=[
+                        ft.Container(col={"xs": 12, "sm": 6}, content=self.pickup_location),
+                        ft.Container(col={"xs": 12, "sm": 6}, content=self.dropoff_location),
+                    ]),
                     ft.ResponsiveRow(spacing=12, controls=[
                         ft.Container(col={"xs": 12, "sm": 6}, content=self.pickup_date),
                         ft.Container(col={"xs": 12, "sm": 6}, content=self.dropoff_date),
