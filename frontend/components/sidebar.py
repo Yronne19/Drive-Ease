@@ -113,12 +113,23 @@ class Sidebar(Component):
             width=220,
             padding=22,
             bgcolor=self.palette.card_bg,
+            shadow=[
+                ft.BoxShadow(
+                    blur_radius=18,
+                    spread_radius=-2,
+                    color="#00000024",
+                    offset=ft.Offset(4, 0),
+                )
+            ],
             content=ft.Column(
                 expand=True,
                 spacing=24,
                 controls=[
                     self._brand(),
-                    self._navigation(),
+                    ft.Container(
+                        padding=ft.Padding.only(top=2),
+                        content=self._navigation(),
+                    ),
                     ft.Container(expand=True),
                     self._theme_switch(),
                     self._support_card(),

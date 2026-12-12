@@ -28,6 +28,7 @@ class NavItem(ft.Container):
             on_click=on_click,
             content=ft.Row(
                 spacing=12,
+                vertical_alignment=ft.CrossAxisAlignment.CENTER,
                 controls=[
                     ft.Icon(icon, size=19, color=colour),
                     ft.Text(

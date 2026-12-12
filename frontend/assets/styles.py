@@ -7,6 +7,11 @@ from dataclasses import dataclass
 import flet as ft
 
 
+# The app font is shipped inside the project, so it looks the same on every PC.
+FONT_FAMILY = "Inter"
+FONT_FILES = {FONT_FAMILY: "fonts/InterVariable.ttf"}
+
+
 @dataclass(frozen=True)
 class Palette:
     """The colours of one theme."""
@@ -77,4 +82,6 @@ class AppTheme:
     def apply(self, page: ft.Page) -> None:
         """Copy the active theme to the Flet page."""
         page.theme_mode = self.theme_mode
+        page.fonts = dict(FONT_FILES)
+        page.theme = ft.Theme(font_family=FONT_FAMILY)
         page.bgcolor = self.palette.page_bg

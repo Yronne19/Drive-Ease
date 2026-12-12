@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from typing import Callable
+
 import flet as ft
 
 from assets.styles import AppTheme
@@ -19,9 +21,15 @@ class ReservationPage:
     TITLE = "DriveEase | New Reservation"
     PAGE_NAME = "New Reservation"
 
-    def __init__(self, page: ft.Page, theme: AppTheme) -> None:
+    def __init__(
+        self,
+        page: ft.Page,
+        theme: AppTheme,
+        on_home: Callable[[], None] | None = None,
+    ) -> None:
         self.page = page
         self.theme = theme
+        self.on_home = on_home
         self.pricing = PricingCalculator()
         self.draft = ReservationDraft()
         self.form: ReservationForm | None = None
@@ -49,22 +57,35 @@ class ReservationPage:
             on_toggle_theme=self.toggle_theme,
         )
 
+        header = [
+            PageHeader(
+                palette,
+                title="Book a Reservation",
+                subtitle="Complete your trip details to lock in your vehicle.",
+            ).build(),
+            ft.Row(
+                spacing=20,
+                vertical_alignment=ft.CrossAxisAlignment.START,
+                controls=[self.form.build(), self.summary.build()],
+            ),
+        ]
+
+        if self.on_home is not None:
+            header.insert(
+                0,
+                ft.TextButton(
+                    "Back to home page",
+                    icon=ft.Icons.ARROW_BACK,
+                    on_click=lambda _event: self.on_home(),
+                    style=ft.ButtonStyle(color=palette.muted),
+                ),
+            )
+
         content = ft.Column(
             expand=True,
             scroll=ft.ScrollMode.AUTO,
             spacing=22,
-            controls=[
-                PageHeader(
-                    palette,
-                    title="Book a Reservation",
-                    subtitle="Complete your trip details to lock in your vehicle.",
-                ).build(),
-                ft.Row(
-                    spacing=20,
-                    vertical_alignment=ft.CrossAxisAlignment.START,
-                    controls=[self.form.build(), self.summary.build()],
-                ),
-            ],
+            controls=header,
         )
 
         return ft.Row(
