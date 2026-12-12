@@ -34,6 +34,8 @@ The API documentation is available at `http://127.0.0.1:8000/docs`.
 - `POST/PUT/DELETE /cars` — staff/admin only.
 - `GET /reservations` — signed-in user's reservations; staff/admin see all.
 - `POST /reservations` — create a reservation. The server calculates `total_price` from the selected car and add-ons.
+
+Monetary values are integer Philippine pesos inside the application and API. The SQLAlchemy money type converts them at the database boundary to the existing `DECIMAL(..., 2)` columns, keeping storage/reporting compatible without using floating-point money arithmetic in the system.
 - `PUT/DELETE /reservations/{id}` — update or cancel an owned reservation; staff/admin can manage any reservation. DELETE marks a reservation as `cancelled` so rental history is preserved.
 - `GET /users` — staff/admin only. `GET/PUT /users/{id}` — the signed-in user or staff/admin. `DELETE /users/{id}` — staff/admin only and deactivates the account instead of removing rental history.
 

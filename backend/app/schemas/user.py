@@ -22,10 +22,13 @@ class UserBase(BaseModel):
     )
 
 
-# UserCreate is the body of POST /users. It adds nothing today, but having its
-# own class means later changes to UserBase need no second schema.
+# UserCreate is the body of POST /users and /auth/register.
 class UserCreate(UserBase):
     password: str = Field(..., min_length=8, max_length=128)
+
+
+class AdminUserCreate(UserCreate):
+    role: str = Field(default="customer", pattern="^(customer|staff|admin)$")
 
 
 # UserUpdate is the body of PUT /users/{id}.
@@ -37,6 +40,8 @@ class UserUpdate(BaseModel):
     email: str | None = Field(default=None, min_length=5, max_length=120)
     # Phone, optional.
     phone: str | None = Field(default=None, max_length=30)
+    role: str | None = Field(default=None, pattern="^(customer|staff|admin)$")
+    is_active: bool | None = None
 
 
 # UserRead is what the API sends BACK to the client.

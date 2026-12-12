@@ -1,0 +1,44 @@
+"""API endpoints for payment ledger transactions."""
+
+from __future__ import annotations
+
+from fastapi import APIRouter, Depends, Query, status
+from sqlalchemy.orm import Session
+
+from app.database.connection import get_db
+from app.dependencies import get_current_user
+from app.models.user import User
+from app.schemas.payment import PaymentCreate, PaymentRead, PaymentSummary
+from app.service.payment_service import payment_service
+
+router = APIRouter(prefix="/payments", tags=["Payments"])
+
+
+@router.get("", response_model=list[PaymentRead])
+def list_payments(
+    skip: int = Query(default=0, ge=0),
+    limit: int = Query(default=100, ge=1, le=200),
+    reservation_id: int | None = Query(default=None, gt=0),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+) -> list[PaymentRead]:
+    customer_id = None if current_user.role in {"admin", "staff"} else current_user.id
+    return payment_service.list_payments(db, skip, limit, customer_id, reservation_id)
+
+
+@router.get("/summary", response_model=PaymentSummary)
+def payment_summary(
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+) -> PaymentSummary:
+    customer_id = None if current_user.role in {"admin", "staff"} else current_user.id
+    return payment_service.get_summary(db, customer_id)
+
+
+@router.post("", response_model=PaymentRead, status_code=status.HTTP_201_CREATED)
+def create_payment(
+    payload: PaymentCreate,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+) -> PaymentRead:
+    return payment_service.record_payment(db, payload, current_user)

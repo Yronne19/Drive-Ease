@@ -31,6 +31,7 @@ class Sidebar(Component):
         on_toggle_theme: Callable[[ft.ControlEvent], None] | None = None,
         on_navigate: Callable[[str], None] | None = None,
         current_user: dict | None = None,
+        on_support: Callable[[ft.ControlEvent], None] | None = None,
     ) -> None:
         super().__init__(palette)
         self.selected = selected
@@ -38,6 +39,7 @@ class Sidebar(Component):
         self.on_toggle_theme = on_toggle_theme
         self.on_navigate = on_navigate or (lambda _label: None)
         self.current_user = current_user or {}
+        self.on_support = on_support
 
     def _brand(self) -> ft.Column:
         p = self.palette
@@ -82,6 +84,7 @@ class Sidebar(Component):
                     ft.Text("Our team is here to help.", size=10, color=p.sidebar_muted),
                     ft.TextButton(
                         "Contact support ↗",
+                        on_click=self.on_support,
                         style=ft.ButtonStyle(color=p.accent, padding=0),
                     ),
                 ],

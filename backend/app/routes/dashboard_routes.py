@@ -67,6 +67,6 @@ def overview(
         upcoming_trips=int(upcoming_count),
         active_reservation=active,
         cars_available=int(cars_available),
-        reward_points=int(float(points) // 10),
+        reward_points=int(points) // 10,
         upcoming_reservations=upcoming,
     )

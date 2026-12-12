@@ -12,6 +12,7 @@ import flet as ft
 
 from services.api_client import ApiError
 from utils.models import LOCATIONS
+from utils.formatters import money
 
 
 class SettingsPanel:
@@ -36,15 +37,18 @@ class SettingsPanel:
             "Product news": False,
         }
         self.home_branch = LOCATIONS[0]
+        self.preferences = {
+            "language": "English (PH)",
+            "timezone": "Asia/Manila (UTC+08:00)",
+            "date_format": "MM / DD / YYYY",
+            "currency": "PHP — Philippine peso (₱)",
+        }
 
     # ---------- shared pieces ----------
 
     @staticmethod
     def _money(value: Any) -> str:
-        try:
-            return f"${float(value):,.2f}"
-        except (TypeError, ValueError):
-            return "$0.00"
+        return money(value)
 
     def _settings_surface(self, content: ft.Control, padding: int = 16) -> ft.Container:
         return ft.Container(
@@ -261,52 +265,60 @@ class SettingsPanel:
         ]))
 
         security = self._settings_surface(ft.Column(spacing=12, controls=[
-            self._card_title("Security", subtitle="Keep your workspace protected."),
+            self._card_title("Security", subtitle="Keep your account protected."),
             ft.Column(spacing=3, controls=[
                 ft.Text("Password", size=10, weight=ft.FontWeight.W_600, color=self.c["text"]),
-                ft.Text("Managed by the account service.", size=9, color=self.c["muted"]),
+                ft.Text("Update your account password anytime.", size=9, color=self.c["muted"]),
             ]),
             ft.OutlinedButton(
                 "Change password",
-                on_click=lambda _e: self.show_message("Password changes are handled by the account service."),
+                on_click=self._open_password_dialog,
                 style=ft.ButtonStyle(color=self.c["text"]),
             ),
             ft.Divider(height=1, color=self.c["border"]),
             ft.Row(
-                alignment=ft.MainAxisAlignment.SPACE_BETWEEN,
+                spacing=8,
                 controls=[
-                    ft.Column(spacing=2, expand=True, controls=[
-                        ft.Text("Two-factor authentication", size=10, weight=ft.FontWeight.W_600, color=self.c["text"]),
-                        ft.Text("An extra layer of security for your account.", size=9, color=self.c["muted"]),
-                    ]),
-                    ft.Switch(value=True, active_color=self.c["primary"], disabled=True),
+                    ft.Icon(ft.Icons.VERIFIED_USER_OUTLINED, size=16, color=self.c["positive_text"]),
+                    ft.Text("PBKDF2-SHA256 password hashing & bearer token auth active.", size=9, color=self.c["muted"], expand=True),
                 ],
             ),
-            ft.Text("Enabled with an authenticator app.", size=9, color=self.c["positive_text"]),
         ]))
 
         preferences = self._settings_surface(ft.Column(spacing=12, controls=[
             self._card_title("Preferences", subtitle="Saved for this workspace session."),
             ft.ResponsiveRow(spacing=12, controls=[
                 ft.Container(col={"xs": 12, "sm": 6}, content=ft.Dropdown(
-                    label="Language", value="English (US)", options=[ft.dropdown.Option("English (US)")],
+                    label="Language",
+                    value=self.preferences["language"],
+                    options=[ft.dropdown.Option("English (PH)"), ft.dropdown.Option("Filipino / Tagalog")],
                     text_size=12, height=52, border=ft.InputBorder.NONE, border_radius=8,
                     filled=True, fill_color=self.c["soft"],
+                    on_select=lambda e: self._set_preference("language", e.data),
                 )),
                 ft.Container(col={"xs": 12, "sm": 6}, content=ft.Dropdown(
-                    label="Time zone", value="Asia/Manila (UTC+08:00)", options=[ft.dropdown.Option("Asia/Manila (UTC+08:00)")],
+                    label="Time zone",
+                    value=self.preferences["timezone"],
+                    options=[ft.dropdown.Option("Asia/Manila (UTC+08:00)")],
                     text_size=12, height=52, border=ft.InputBorder.NONE, border_radius=8,
                     filled=True, fill_color=self.c["soft"],
+                    on_select=lambda e: self._set_preference("timezone", e.data),
                 )),
                 ft.Container(col={"xs": 12, "sm": 6}, content=ft.Dropdown(
-                    label="Date format", value="MM / DD / YYYY", options=[ft.dropdown.Option("MM / DD / YYYY")],
+                    label="Date format",
+                    value=self.preferences["date_format"],
+                    options=[ft.dropdown.Option("MM / DD / YYYY"), ft.dropdown.Option("YYYY-MM-DD")],
                     text_size=12, height=52, border=ft.InputBorder.NONE, border_radius=8,
                     filled=True, fill_color=self.c["soft"],
+                    on_select=lambda e: self._set_preference("date_format", e.data),
                 )),
                 ft.Container(col={"xs": 12, "sm": 6}, content=ft.Dropdown(
-                    label="Currency", value="PHP — Philippine peso", options=[ft.dropdown.Option("PHP — Philippine peso")],
+                    label="Currency",
+                    value=self.preferences["currency"],
+                    options=[ft.dropdown.Option("PHP — Philippine peso (₱)")],
                     text_size=12, height=52, border=ft.InputBorder.NONE, border_radius=8,
                     filled=True, fill_color=self.c["soft"],
+                    on_select=lambda e: self._set_preference("currency", e.data),
                 )),
             ]),
         ]))
@@ -357,24 +369,27 @@ class SettingsPanel:
         return self._billing_settings()
 
     def _workspace_settings(self) -> ft.Control:
+        is_staff = str(self.current_user.get("role", "customer")).lower() in {"admin", "staff"}
         try:
             fleet = len(self.api.list_cars())
         except ApiError:
             fleet = len(getattr(self, "cars", []) or [])
-        try:
-            team = str(len(self.api.list_users()))
-        except ApiError:
-            team = "—"
+        fields = [
+            ft.Container(col={"xs": 12, "sm": 6}, content=self._field("Workspace name", "DriveEase Philippines", read_only=True)),
+            ft.Container(col={"xs": 12, "sm": 6}, content=self._field("Home branch", self.home_branch, read_only=True)),
+            ft.Container(col={"xs": 12, "sm": 6}, content=self._field("Vehicles in fleet", str(fleet), read_only=True)),
+        ]
+        if is_staff:
+            try:
+                team = str(len(self.api.list_users()))
+            except ApiError:
+                team = "—"
+            fields.append(ft.Container(col={"xs": 12, "sm": 6}, content=self._field("Registered accounts", team, read_only=True)))
         return self._settings_surface(ft.Column(spacing=12, controls=[
-            self._card_title("Workspace", subtitle="The fleet and team behind this workspace."),
-            ft.ResponsiveRow(spacing=12, controls=[
-                ft.Container(col={"xs": 12, "sm": 6}, content=self._field("Workspace name", "DriveEase Rentals", read_only=True)),
-                ft.Container(col={"xs": 12, "sm": 6}, content=self._field("Home branch", self.home_branch, read_only=True)),
-                ft.Container(col={"xs": 12, "sm": 6}, content=self._field("Vehicles in fleet", str(fleet), read_only=True)),
-                ft.Container(col={"xs": 12, "sm": 6}, content=self._field("Team members", team, read_only=True)),
-            ]),
+            self._card_title("Workspace", subtitle="DriveEase Philippines branch and fleet status."),
+            ft.ResponsiveRow(spacing=12, controls=fields),
             ft.Text(
-                "Company profile editing is not part of the current API. Fleet and team counts come from the backend.",
+                "Fleet counts and account summaries are fetched live from the backend.",
                 size=9,
                 color=self.c["muted"],
             ),
@@ -396,30 +411,91 @@ class SettingsPanel:
         ]))
 
     def _billing_settings(self) -> ft.Control:
-        records = getattr(self, "reservations", None)
-        if records is None:
-            records = getattr(self, "reservations_data", [])
-        completed = [item for item in records if item.get("status") == "completed"]
-        collected = sum(float(item.get("total_price") or 0) for item in completed)
+        is_staff = str(self.current_user.get("role", "customer")).lower() in {"admin", "staff"}
+        try:
+            summary = self.api.get_payment_summary()
+        except ApiError:
+            summary = {}
+        collected = summary.get("total_collected", 0)
+        pending = summary.get("pending_balance", 0)
+        deposits = summary.get("deposits_held", 0)
         return self._settings_surface(ft.Column(spacing=12, controls=[
-            self._card_title("Billing & plan", subtitle="Payments are recorded offline until the gateway is connected."),
-            ft.Text("Operations plan", size=16, weight=ft.FontWeight.BOLD, color=self.c["text"]),
-            ft.Text("One workspace for the fleet, reservations and people.", size=10, color=self.c["muted"]),
-            ft.Divider(height=1, color=self.c["border"]),
-            ft.Row(alignment=ft.MainAxisAlignment.SPACE_BETWEEN, controls=[
-                ft.Text("Collected from completed rentals", size=10, color=self.c["muted"]),
-                ft.Text(self._money(collected), size=12, weight=ft.FontWeight.BOLD, color=self.c["text"]),
-            ]),
-            ft.Row(alignment=ft.MainAxisAlignment.SPACE_BETWEEN, controls=[
-                ft.Text("Payment gateway", size=10, color=self.c["muted"]),
-                ft.Text("Not connected", size=10, color=self.c["warning_text"]),
-            ]),
+            self._card_title(
+                "Billing & payments",
+                subtitle="Live payment ledger summary (PHP).",
+            ),
             ft.Text(
-                "The payments API will be added later. Until then, record payments outside the app.",
-                size=9,
+                "DriveEase PH Operations" if is_staff else "Personal Billing Summary",
+                size=16,
+                weight=ft.FontWeight.BOLD,
+                color=self.c["text"],
+            ),
+            ft.Text(
+                "Supports Cash, GCash, Maya, InstaPay/PESONet Bank Transfer, and Card.",
+                size=10,
                 color=self.c["muted"],
             ),
+            ft.Divider(height=1, color=self.c["border"]),
+            ft.Row(alignment=ft.MainAxisAlignment.SPACE_BETWEEN, controls=[
+                ft.Text("Total paid", size=10, color=self.c["muted"]),
+                ft.Text(self._money(collected), size=12, weight=ft.FontWeight.BOLD, color=self.c["positive_text"]),
+            ]),
+            ft.Row(alignment=ft.MainAxisAlignment.SPACE_BETWEEN, controls=[
+                ft.Text("Outstanding balance", size=10, color=self.c["muted"]),
+                ft.Text(self._money(pending), size=12, weight=ft.FontWeight.BOLD, color=self.c["warning_text"]),
+            ]),
+            ft.Row(alignment=ft.MainAxisAlignment.SPACE_BETWEEN, controls=[
+                ft.Text("Security deposits held", size=10, color=self.c["muted"]),
+                ft.Text(self._money(deposits), size=12, weight=ft.FontWeight.BOLD, color=self.c["text"]),
+            ]),
         ]))
+
+    def _open_password_dialog(self, _event: ft.ControlEvent | None = None) -> None:
+        c = self.c
+        current_pw = self._field("Current password", "", password=True, can_reveal_password=True)
+        new_pw = self._field("New password (min 8 chars)", "", password=True, can_reveal_password=True)
+        confirm_pw = self._field("Confirm new password", "", password=True, can_reveal_password=True)
+
+        def submit(_e: ft.ControlEvent) -> None:
+            cur = current_pw.value or ""
+            nxt = new_pw.value or ""
+            conf = confirm_pw.value or ""
+            if not cur or len(nxt) < 8:
+                self.show_message("Enter your current password and a new password (min 8 characters).")
+                return
+            if nxt != conf:
+                self.show_message("New passwords do not match.")
+                return
+            try:
+                self.api.change_password(cur, nxt)
+            except ApiError as exc:
+                self.show_message(str(exc))
+                return
+            self.page.pop_dialog()
+            self.show_message("Password updated successfully.")
+
+        self.page.show_dialog(ft.AlertDialog(
+            modal=True,
+            bgcolor=c["card"],
+            title=ft.Text("Change password", color=c["text"]),
+            content=ft.Container(
+                width=400,
+                content=ft.Column(tight=True, spacing=10, controls=[current_pw, new_pw, confirm_pw]),
+            ),
+            actions=[
+                ft.TextButton("Cancel", on_click=lambda _e: self.page.pop_dialog()),
+                ft.FilledButton(
+                    "Update password",
+                    on_click=submit,
+                    style=ft.ButtonStyle(bgcolor=c["accent"], color=c["on_accent"]),
+                ),
+            ],
+        ))
+
+    def _set_preference(self, key: str, value: str | None) -> None:
+        if value:
+            self.preferences[key] = value
+            self.show_message(f"Updated {key.replace('_', ' ')} to {value}.")
 
     def _toggle_notification(self, label: str, event: ft.ControlEvent) -> None:
         self.notification_prefs[label] = bool(getattr(event, "data", False) in (True, "true", "True"))

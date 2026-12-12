@@ -41,7 +41,7 @@ class BookingSummaryCard(Component):
         self.total_price.value = money(breakdown.total)
         self.route_text.value = draft.route
         self.dates_text.value = f"{draft.pickup_date} – {draft.dropoff_date}"
-        self.schedule_meta.value = f"{plural_days(breakdown.days)} · {draft.pickup_location}"
+        self.schedule_meta.value = f"{plural_days(breakdown.days)} · {draft.route}"
 
     def _vehicle_block(self) -> ft.Container:
         p = self.palette
@@ -91,8 +91,8 @@ class BookingSummaryCard(Component):
                     ),
                     ft.Divider(height=1, color=p.border),
                     self._price_row("Vehicle rental", self.base_price),
-                    self._price_row("Full protection", self.addons_price),
-                    self._price_row("Taxes (10%)", self.tax_price),
+                    self._price_row("Selected add-ons", self.addons_price),
+                    self._price_row("VAT (12%)", self.tax_price),
                     ft.Divider(height=1, color=p.border),
                     ft.Row(
                         alignment=ft.MainAxisAlignment.SPACE_BETWEEN,
@@ -102,7 +102,7 @@ class BookingSummaryCard(Component):
                         ],
                     ),
                     ft.Text(
-                        "Refundable security deposit: $200.00",
+                        "Standard refundable security deposit: ₱5,000.00 (collected at vehicle handover).",
                         size=9,
                         color=p.muted,
                     ),

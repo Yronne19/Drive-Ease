@@ -153,17 +153,20 @@ class StaffDashboard(ConsoleShell):
         c = self.c
         status = str(reservation.get("status", ""))
         if status == "confirmed":
-            label, target, color = "Hand over keys", "on_rent", c["primary"]
-        elif status == "on_rent":
-            label, target, color = "Receive return", "completed", c["primary"]
-        else:
-            return ft.Row(controls=[ft.Text("—", size=9, color=c["muted"])])
-        return ft.Row(controls=[ft.TextButton(
-            label,
-            height=24,
-            on_click=lambda _e, item=reservation, goal=target: self._change_status(item, goal),
-            style=ft.ButtonStyle(color=color, padding=ft.Padding.symmetric(horizontal=4)),
-        )])
+            return ft.Row(controls=[ft.TextButton(
+                "Hand over keys",
+                height=24,
+                on_click=lambda _e, item=reservation: self._checkout_dialog(item),
+                style=ft.ButtonStyle(color=c["primary"], padding=ft.Padding.symmetric(horizontal=4)),
+            )])
+        if status == "on_rent":
+            return ft.Row(controls=[ft.TextButton(
+                "Receive return",
+                height=24,
+                on_click=lambda _e, item=reservation: self._return_dialog(item),
+                style=ft.ButtonStyle(color=c["primary"], padding=ft.Padding.symmetric(horizontal=4)),
+            )])
+        return ft.Row(controls=[ft.Text("—", size=9, color=c["muted"])])
 
     # ---------- reservations ----------
 

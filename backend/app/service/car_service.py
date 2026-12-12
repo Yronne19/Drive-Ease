@@ -4,10 +4,13 @@ import datetime
 
 from fastapi import HTTPException, status
 # Session is the database conversation type for the hints below.
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 # The model, repository and schemas this service works with.
 from app.models.car import Car
+from app.models.maintenance import MaintenanceRecord
+from app.models.reservation import Reservation
 from app.repositories.car_repositories import CarRepository
 from app.schemas.car import CarCreate, CarUpdate
 
@@ -95,10 +98,26 @@ class CarService:
         # All rules passed, so apply the changes.
         return car_repository.update(db, car, data)
 
-    # Delete a car after making sure it exists.
+    # Delete a car after making sure it exists and has no linked records.
     def delete_car(self, db: Session, car_id: int) -> None:
         # get_car raises 404 for an unknown id, so a wrong id is not silent.
         car = self.get_car(db, car_id)
+        has_reservations = db.scalar(
+            select(Reservation.id).where(Reservation.car_id == car_id).limit(1)
+        )
+        if has_reservations is not None:
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="Cannot delete a vehicle with existing reservations. Mark it unavailable instead.",
+            )
+        has_maintenance = db.scalar(
+            select(MaintenanceRecord.id).where(MaintenanceRecord.car_id == car_id).limit(1)
+        )
+        if has_maintenance is not None:
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="Cannot delete a vehicle with maintenance history. Mark it unavailable instead.",
+            )
         # Remove the row.
         car_repository.delete(db, car)
 
