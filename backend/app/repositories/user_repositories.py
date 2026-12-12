@@ -7,6 +7,7 @@ from sqlalchemy.orm import Session
 from app.models.user import User
 # The schemas coming from the client.
 from app.schemas.user import UserCreate, UserUpdate
+from app.core.security import hash_password
 
 
 # The repository layer ONLY talks to the database.
@@ -35,7 +36,9 @@ class UserRepository:
     def create(self, db: Session, data: UserCreate) -> User:
         # model_dump() turns the Pydantic schema into a dictionary, and **
         # unpacks it into keyword arguments for the User class.
-        user = User(**data.model_dump())
+        values = data.model_dump()
+        values["password_hash"] = hash_password(values.pop("password"))
+        user = User(**values)
         # add() puts the object in the session (not saved yet).
         db.add(user)
         # commit() writes the INSERT to the database.

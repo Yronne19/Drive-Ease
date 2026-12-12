@@ -1,0 +1,147 @@
+"""The dark operations sidebar used by the dashboard pages."""
+
+from __future__ import annotations
+
+from typing import Callable
+
+import flet as ft
+
+from assets.styles import Palette
+from components.base import Component
+from components.nav_item import NavItem
+
+
+NAV_LINKS = (
+    ("Overview", ft.Icons.GRID_VIEW),
+    ("Create reservation", ft.Icons.ADD_CIRCLE_OUTLINE),
+    ("My reservations", ft.Icons.CALENDAR_MONTH),
+    ("Browse cars", ft.Icons.DIRECTIONS_CAR_FILLED),
+    ("Settings", ft.Icons.SETTINGS_OUTLINED),
+)
+
+
+class Sidebar(Component):
+    """Brand, client navigation, support card and signed-in user."""
+
+    def __init__(
+        self,
+        palette: Palette,
+        selected: str,
+        is_dark: bool = False,
+        on_toggle_theme: Callable[[ft.ControlEvent], None] | None = None,
+        on_navigate: Callable[[str], None] | None = None,
+        current_user: dict | None = None,
+    ) -> None:
+        super().__init__(palette)
+        self.selected = selected
+        self.is_dark = is_dark
+        self.on_toggle_theme = on_toggle_theme
+        self.on_navigate = on_navigate or (lambda _label: None)
+        self.current_user = current_user or {}
+
+    def _brand(self) -> ft.Column:
+        p = self.palette
+        return ft.Column(
+            spacing=2,
+            controls=[
+                ft.Text("Drive Ease", size=24, weight=ft.FontWeight.BOLD, color=p.sidebar_text),
+                ft.Text(
+                    "CAR RENTAL SERVICE",
+                    size=7,
+                    weight=ft.FontWeight.W_600,
+                    color=p.sidebar_muted,
+                ),
+            ],
+        )
+
+    def _navigation(self) -> ft.Column:
+        return ft.Column(
+            spacing=5,
+            controls=[
+                NavItem(
+                    label,
+                    icon,
+                    self.palette,
+                    selected=label == self.selected,
+                    on_click=lambda _event, name=label: self.on_navigate(name),
+                )
+                for label, icon in NAV_LINKS
+            ],
+        )
+
+    def _plan_card(self) -> ft.Container:
+        p = self.palette
+        return ft.Container(
+            padding=12,
+            bgcolor=p.sidebar_selected,
+            border_radius=10,
+            content=ft.Column(
+                spacing=5,
+                controls=[
+                    ft.Text("Need a hand?", size=12, weight=ft.FontWeight.BOLD, color=p.sidebar_text),
+                    ft.Text("Our team is here to help.", size=10, color=p.sidebar_muted),
+                    ft.TextButton(
+                        "Contact support ↗",
+                        style=ft.ButtonStyle(color=p.accent, padding=0),
+                    ),
+                ],
+            ),
+        )
+
+    def _user_footer(self) -> ft.Container:
+        p = self.palette
+        theme_action = self.on_toggle_theme or (lambda _event: None)
+        full_name = self.current_user.get("full_name", "DriveEase member")
+        initials = "".join(part[0] for part in full_name.split()[:2]).upper() or "DE"
+        return ft.Container(
+            padding=ft.Padding.only(top=12),
+            border=ft.Border.only(top=ft.BorderSide(1, p.sidebar_border)),
+            content=ft.Row(
+                spacing=9,
+                controls=[
+                    ft.Container(
+                        width=28,
+                        height=28,
+                        alignment=ft.Alignment(0, 0),
+                        bgcolor=p.sidebar_selected,
+                        border_radius=14,
+                        content=ft.Text(initials, size=9, weight=ft.FontWeight.BOLD, color=p.sidebar_text),
+                    ),
+                    ft.Column(
+                        spacing=1,
+                        expand=True,
+                        controls=[
+                            ft.Text(full_name, size=11, weight=ft.FontWeight.W_600, color=p.sidebar_text),
+                            ft.Text(self.current_user.get("email", "DriveEase member"), size=9, color=p.sidebar_muted),
+                        ],
+                    ),
+                    ft.IconButton(
+                        icon=ft.Icons.DARK_MODE_OUTLINED if not self.is_dark else ft.Icons.LIGHT_MODE_OUTLINED,
+                        icon_color=p.sidebar_muted,
+                        icon_size=15,
+                        tooltip="Toggle theme",
+                        on_click=theme_action,
+                    ),
+                ],
+            ),
+        )
+
+    def build(self) -> ft.Container:
+        p = self.palette
+        return ft.Container(
+            width=220,
+            padding=ft.Padding.symmetric(horizontal=10, vertical=20),
+            bgcolor=p.sidebar_bg,
+            content=ft.Column(
+                expand=True,
+                spacing=22,
+                controls=[
+                    self._brand(),
+                    ft.Text("WORKSPACE", size=8, color=p.sidebar_muted, weight=ft.FontWeight.W_600),
+                    self._navigation(),
+                    ft.Container(expand=True),
+                    self._plan_card(),
+                    self._user_footer(),
+                ],
+            ),
+        )

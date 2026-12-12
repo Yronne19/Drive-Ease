@@ -6,6 +6,8 @@ from sqlalchemy.orm import Session
 
 # get_db is the dependency that opens and closes a session per request.
 from app.database.connection import get_db
+from app.dependencies import get_current_user, require_staff
+from app.models.user import User
 # The schemas define what goes in and what comes out.
 from app.schemas.user import UserCreate, UserRead, UserUpdate
 # The service contains the actual rules.
@@ -46,6 +48,7 @@ def list_users(
     ),
     # The database session injected by FastAPI.
     db: Session = Depends(get_db),
+    _staff: User = Depends(require_staff),
 ) -> list[UserRead]:
     # Return the page of customers.
     return user_service.list_users(db, skip, limit)
@@ -54,8 +57,16 @@ def list_users(
 # READ (one): GET /users/{user_id}
 # user_id is read from the URL and converted to int; a non-number gives a 422.
 @router.get("/{user_id}", response_model=UserRead, summary="Get one customer")
-def get_user(user_id: int, db: Session = Depends(get_db)) -> UserRead:
+def get_user(
+    user_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+) -> UserRead:
     # The service raises 404 when the id does not exist.
+    if current_user.role not in {"admin", "staff"} and current_user.id != user_id:
+        from fastapi import HTTPException
+
+        raise HTTPException(status_code=403, detail="You cannot access this customer")
     return user_service.get_user(db, user_id)
 
 
@@ -68,8 +79,13 @@ def update_user(
     payload: UserUpdate,
     # Fresh database session for this request.
     db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
 ) -> UserRead:
     # The service merges the changes and checks email uniqueness.
+    if current_user.role not in {"admin", "staff"} and current_user.id != user_id:
+        from fastapi import HTTPException
+
+        raise HTTPException(status_code=403, detail="You cannot update this customer")
     return user_service.update_user(db, user_id, payload)
 
 
@@ -80,6 +96,10 @@ def update_user(
     status_code=status.HTTP_204_NO_CONTENT,
     summary="Remove a customer",
 )
-def delete_user(user_id: int, db: Session = Depends(get_db)) -> None:
+def delete_user(
+    user_id: int,
+    db: Session = Depends(get_db),
+    _staff: User = Depends(require_staff),
+) -> None:
     # Permanently delete the row; a missing id raises 404.
     user_service.delete_user(db, user_id)

@@ -1,296 +1,287 @@
+"""Staff workspace for the DriveEase car rental system.
+
+Daily operations: hand over keys, receive returns and keep fleet availability
+correct. Every row comes from the FastAPI backend, not from sample data.
+"""
+
+from __future__ import annotations
+
+import datetime
+from typing import Any
+
 import flet as ft
 
-GREEN = "#176B52"
-DARK = "#17352D"
-MUTED = "#718078"
-CARD_BG = "#FFFFFF"
+from pages.console_page import ConsoleShell
 
 
-def stat_card(label: str, value: str, icon, dark_mode=False):
-    """Reusable statistic card for dashboard summaries."""
-    card_color = "#1A2622" if dark_mode else CARD_BG
-    text_color = "#F1F5F3" if dark_mode else DARK
-    muted_color = "#9AA9A2" if dark_mode else MUTED
-    icon_background = "#1F3A30" if dark_mode else "#EAF4EF"
-    return ft.Container(
-        expand=True,
-        padding=18,
-        bgcolor=card_color,
-        border_radius=16,
-        content=ft.Row(
-            spacing=14,
-            controls=[
-                ft.Container(
-                    width=42,
-                    height=42,
-                    alignment=ft.Alignment(0, 0),
-                    bgcolor=icon_background,
-                    border_radius=12,
-                    content=ft.Icon(icon, color=GREEN, size=21),
-                ),
-                ft.Column(
-                    spacing=3,
-                    controls=[
-                        ft.Text(label, size=12, color=muted_color),
-                        ft.Text(value, size=21, weight=ft.FontWeight.BOLD, color=text_color),
-                    ],
-                ),
-            ],
-        ),
+class StaffDashboard(ConsoleShell):
+    """Workspace for the staff who run the rental desk."""
+
+    TITLE = "DriveEase | Staff Dashboard"
+    NAV = (
+        ("overview", "Overview", ft.Icons.GRID_VIEW),
+        ("reservations", "Reservations", ft.Icons.CALENDAR_MONTH),
+        ("checkin", "Check-in & returns", ft.Icons.LOGIN),
+        ("fleet", "Fleet availability", ft.Icons.DIRECTIONS_CAR_FILLED),
+        ("settings", "Settings", ft.Icons.SETTINGS_OUTLINED),
     )
 
-
-class StaffDashboard:
-    """Dashboard view for DriveEase staff."""
-
-    def __init__(self, page: ft.Page):
-        self.page = page
-        self.active_item = "dashboard"
-        self.content_area = None
-        self.root = None
-
-    def build_layout(self):
-        self.content_area = ft.Container(
-            expand=True,
-            padding=28,
-            content=self.build(),
-        )
-        self.root = ft.Row(
-            expand=True,
-            spacing=0,
-            controls=[self.build_sidebar(), self.content_area],
-        )
-        return self.root
-
-    def build_sidebar(self):
-        items = [
-            ("dashboard", "Dashboard", ft.Icons.DASHBOARD),
-            ("bookings", "Bookings", ft.Icons.BOOKMARK_BORDER),
-            ("checkin", "Customer check-in", ft.Icons.LOGIN),
-            ("availability", "Car availability", ft.Icons.DIRECTIONS_CAR_FILLED),
-        ]
-        dark_mode = self.page.theme_mode == ft.ThemeMode.DARK
-        colors = {
-            "side_bg": "#16211D" if dark_mode else "#FFFFFF",
-            "soft_bg": "#20302A" if dark_mode else "#F0F5F2",
-            "border": "#2A3A34" if dark_mode else "#DDE6E0",
-            "text": "#F1F5F3" if dark_mode else DARK,
-            "muted": "#9AA9A2" if dark_mode else MUTED,
-            "accent": "#3CCB8F" if dark_mode else GREEN,
-            "on_accent": "#0F1F19" if dark_mode else "#FFFFFF",
-            "accent_soft": "#1F3A30" if dark_mode else "#EAF4EF",
+    def screen_builders(self):
+        return {
+            "overview": self.overview,
+            "reservations": self.reservations_screen,
+            "checkin": self.checkin,
+            "fleet": self.fleet_screen,
+            "settings": self.settings,
         }
-        nav_items = []
-        for key, label, icon in items:
-            selected = key == self.active_item
-            color = colors["accent"] if selected else colors["muted"]
-            nav_items.append(
-                ft.Container(
-                    padding=ft.Padding.symmetric(horizontal=14, vertical=12),
-                    border_radius=12,
-                    bgcolor=colors["accent_soft"] if selected else None,
-                    ink=True,
-                    on_click=lambda _, item=key: self.select_item(item),
-                    content=ft.Row(
-                        spacing=12,
-                        controls=[
-                            ft.Icon(icon, size=19, color=color),
-                            ft.Text(
-                                label,
-                                size=14,
-                                color=color,
-                                weight=ft.FontWeight.W_600 if selected else None,
-                            ),
-                        ],
-                    ),
-                )
-            )
-        return ft.Container(
-            width=220,
-            padding=22,
-            bgcolor=colors["side_bg"],
-            content=ft.Column(
-                expand=True,
-                spacing=12,
-                controls=[
-                    ft.Row(
-                        spacing=10,
-                        controls=[
-                            ft.Container(
-                                width=38,
-                                height=38,
-                                alignment=ft.Alignment(0, 0),
-                                bgcolor=colors["accent"],
-                                border_radius=12,
-                                content=ft.Icon(
-                                    ft.Icons.DIRECTIONS_CAR_FILLED,
-                                    color=colors["on_accent"],
-                                    size=22,
-                                ),
-                            ),
-                            ft.Column(
-                                spacing=0,
-                                controls=[
-                                    ft.Text(
-                                        "DriveEase",
-                                        size=20,
-                                        weight=ft.FontWeight.BOLD,
-                                        color=colors["text"],
-                                    ),
-                                    ft.Text("Staff portal", size=10, color=colors["muted"]),
-                                ],
-                            ),
-                        ],
-                    ),
-                    ft.Column(spacing=7, controls=nav_items),
-                    ft.Container(expand=True),
-                    ft.Container(
-                        padding=ft.Padding.symmetric(horizontal=14, vertical=8),
-                        border_radius=14,
-                        border=ft.Border.all(1, colors["border"]),
-                        content=ft.Row(
-                            alignment=ft.MainAxisAlignment.SPACE_BETWEEN,
-                            controls=[
-                                ft.Row(
-                                    spacing=10,
-                                    controls=[
-                                        ft.Icon(ft.Icons.DARK_MODE, size=18, color=colors["accent"]),
-                                        ft.Text("Dark mode", size=13, color=colors["text"]),
-                                    ],
-                                ),
-                                ft.Switch(
-                                    value=dark_mode,
-                                    active_color=colors["accent"],
-                                    on_change=self.toggle_theme,
-                                ),
-                            ],
-                        ),
-                    ),
-                    ft.Container(
-                        padding=14,
-                        bgcolor=colors["soft_bg"],
-                        border_radius=14,
-                        content=ft.Column(
-                            spacing=6,
-                            controls=[
-                                ft.Text(
-                                    "Need a hand?",
-                                    size=13,
-                                    weight=ft.FontWeight.W_600,
-                                    color=colors["text"],
-                                ),
-                                ft.Text(
-                                    "Our team is here to help.",
-                                    size=11,
-                                    color=colors["muted"],
-                                ),
-                                ft.TextButton(
-                                    "Contact support",
-                                    on_click=lambda e: self.show_message("Contact support selected"),
-                                ),
-                            ],
-                        ),
-                    ),
-                ],
+
+    # ---------- overview ----------
+
+    def _pickups(self) -> list[dict[str, Any]]:
+        today = datetime.date.today().isoformat()
+        return [
+            item for item in self.reservations
+            if item.get("status") == "confirmed" and str(item.get("start_date", "")) <= today
+        ]
+
+    def _returns(self) -> list[dict[str, Any]]:
+        today = datetime.date.today().isoformat()
+        return [
+            item for item in self.reservations
+            if item.get("status") == "on_rent" and str(item.get("end_date", "")) <= today
+        ]
+
+    def overview(self) -> None:
+        c = self.c
+        self.load_reservations(force=True)
+        self.load_cars(force=True)
+        today = datetime.date.today().isoformat()
+        pickups_today = [
+            item for item in self.reservations
+            if item.get("status") == "confirmed" and str(item.get("start_date")) == today
+        ]
+        returns_today = [
+            item for item in self.reservations
+            if item.get("status") == "on_rent" and str(item.get("end_date")) == today
+        ]
+        on_rent = [item for item in self.reservations if item.get("status") == "on_rent"]
+        available = [car for car in self.cars if car.get("is_available")]
+
+        self._mount(self._screen("Overview", [
+            self._heading(
+                "Front desk",
+                f"Today at a glance · {datetime.date.today().strftime('%B %d, %Y')}.",
+                "Open check-in",
+                lambda _e: self.navigate("checkin"),
             ),
-        )
-
-    def select_item(self, item):
-        self.active_item = item
-        if self.content_area is not None:
-            self.content_area.content = self.build()
-            self.root.controls[0] = self.build_sidebar()
-        if item != "dashboard":
-            self.show_message(f"{item.replace('_', ' ').title()} selected")
-        else:
-            self.page.update()
-
-    def toggle_theme(self, e=None):
-        self.page.theme_mode = (
-            ft.ThemeMode.DARK
-            if self.page.theme_mode == ft.ThemeMode.LIGHT
-            else ft.ThemeMode.LIGHT
-        )
-        self.page.bgcolor = "#111916" if self.page.theme_mode == ft.ThemeMode.DARK else "#F4F7F5"
-        if self.content_area is not None:
-            self.content_area.content = self.build()
-            self.root.controls[0] = self.build_sidebar()
-        self.page.update()
-
-    def build(self):
-        dark_mode = self.page.theme_mode == ft.ThemeMode.DARK
-        text_color = "#F1F5F3" if dark_mode else DARK
-        muted_color = "#9AA9A2" if dark_mode else MUTED
-        card_color = "#1A2622" if dark_mode else CARD_BG
-        return ft.Column(
-            expand=True,
-            scroll=ft.ScrollMode.AUTO,
-            spacing=20,
-            controls=[
-                ft.Text("Staff Dashboard", size=28, weight=ft.FontWeight.BOLD, color=text_color),
-                ft.Text(
-                    "Handle daily car rental operations and customer bookings.",
-                    color=muted_color,
-                ),
-                ft.Row(
-                    spacing=14,
-                    controls=[
-                        stat_card("Today's bookings", "12", ft.Icons.EVENT_AVAILABLE, dark_mode),
-                        stat_card("Cars available", "18", ft.Icons.DIRECTIONS_CAR_FILLED, dark_mode),
-                        stat_card("Pickups today", "5", ft.Icons.KEY, dark_mode),
-                    ],
-                ),
-                ft.Container(
-                    padding=20,
-                    bgcolor=card_color,
-                    border_radius=16,
-                    content=ft.Column(
-                        spacing=12,
-                        controls=[
-                            ft.Text(
-                                "Staff Operations",
-                                size=20,
-                                weight=ft.FontWeight.BOLD,
-                                color=text_color,
-                            ),
-                            ft.Row(
-                                wrap=True,
-                                controls=[
-                                    ft.FilledButton(
-                                        "View Bookings",
-                                        icon=ft.Icons.BOOKMARK,
-                                        on_click=lambda e: self.show_message("View Bookings selected"),
-                                    ),
-                                    ft.FilledButton(
-                                        "Customer Check-in",
-                                        icon=ft.Icons.LOGIN,
-                                        on_click=lambda e: self.show_message("Customer Check-in selected"),
-                                    ),
-                                    ft.FilledButton(
-                                        "Car Availability",
-                                        icon=ft.Icons.DIRECTIONS_CAR,
-                                        on_click=lambda e: self.show_message("Car Availability selected"),
-                                    ),
-                                ],
-                            ),
-                        ],
+            self._metric_cards([
+                ("Pickups today", str(len(pickups_today)), "Keys to hand over", c["warning_text"]),
+                ("Returns today", str(len(returns_today)), "Vehicles due back", c["warning_text"]),
+                ("Available cars", f"{len(available)} / {len(self.cars)}", "Ready to rent", c["positive_text"]),
+                ("On rent", str(len(on_rent)), "Currently with customers", None),
+            ]),
+            self._columns(
+                self._surface(ft.Column(spacing=10, controls=[
+                    self._card_title(
+                        "Today's schedule",
+                        action=ft.TextButton("All reservations", on_click=lambda _e: self.navigate("reservations")),
+                        subtitle="Handovers, returns and active rentals.",
                     ),
+                    self._schedule_table(pickups_today, returns_today),
+                ])),
+                self._surface(ft.Column(spacing=12, controls=[
+                    self._card_title("Desk checklist", subtitle="Before the next customer arrives."),
+                    self._check_line("Confirm vehicle is clean and fuelled"),
+                    self._check_line("Check the licence and deposit"),
+                    self._check_line("Record the odometer and fuel level"),
+                    self._check_line("Hand over the keys and walk the car"),
+                    ft.Divider(height=1, color=c["border"]),
+                    ft.Text(
+                        "Availability updates from the fleet screen as soon as a car is returned.",
+                        size=9,
+                        color=c["muted"],
+                    ),
+                ])),
+                8,
+                4,
+            ),
+            self._surface(ft.Column(spacing=10, controls=[
+                self._card_title(
+                    "Needs attention",
+                    subtitle="Pickups that are due or overdue.",
                 ),
-            ],
+                self._reservations_table(self._pickups(), empty_text="No pickups are waiting."),
+            ])),
+        ]))
+
+    def _check_line(self, text: str) -> ft.Row:
+        return ft.Row(spacing=8, vertical_alignment=ft.CrossAxisAlignment.CENTER, controls=[
+            ft.Icon(ft.Icons.CHECK_CIRCLE_OUTLINE, size=13, color=self.c["primary"]),
+            ft.Text(text, size=9.5, color=self.c["text"]),
+        ])
+
+    def _schedule_table(
+        self,
+        pickups: list[dict[str, Any]],
+        returns: list[dict[str, Any]],
+    ) -> ft.Column:
+        rows: list[list[ft.Control]] = []
+        for item in pickups:
+            rows.append([
+                self._text(item.get("pickup_time") or "—"),
+                self._customer_cell(item),
+                self._text(self._car_name(item)),
+                self._text("Pickup", color=self.c["primary"]),
+                self._reservation_action(item),
+            ])
+        for item in returns:
+            rows.append([
+                self._text(item.get("dropoff_time") or "—"),
+                self._customer_cell(item),
+                self._text(self._car_name(item)),
+                self._text("Return", color=self.c["warning_text"]),
+                self._reservation_action(item),
+            ])
+        return self._table(
+            ("Time", "Customer", "Vehicle", "Activity", "Actions"),
+            rows,
+            (6, 16, 13, 8, 14),
+            empty_text="No pickups or returns are scheduled for today.",
         )
 
-    def show_message(self, message):
-        self.page.snack_bar = ft.SnackBar(ft.Text(message))
-        self.page.snack_bar.open = True
-        self.page.update()
+    def _reservation_action(self, reservation: dict[str, Any]) -> ft.Row:
+        c = self.c
+        status = str(reservation.get("status", ""))
+        if status == "confirmed":
+            label, target, color = "Hand over keys", "on_rent", c["primary"]
+        elif status == "on_rent":
+            label, target, color = "Receive return", "completed", c["primary"]
+        else:
+            return ft.Row(controls=[ft.Text("—", size=9, color=c["muted"])])
+        return ft.Row(controls=[ft.TextButton(
+            label,
+            height=24,
+            on_click=lambda _e, item=reservation, goal=target: self._change_status(item, goal),
+            style=ft.ButtonStyle(color=color, padding=ft.Padding.symmetric(horizontal=4)),
+        )])
+
+    # ---------- reservations ----------
+
+    def reservations_screen(self) -> None:
+        self.load_reservations(force=True)
+        options = (
+            ("all", "All reservations"),
+            ("confirmed", "Confirmed"),
+            ("on_rent", "On rent"),
+            ("completed", "Completed"),
+            ("cancelled", "Cancelled"),
+        )
+        selected = self.reservation_filter
+        items = self.reservations
+        if selected != "all":
+            items = [item for item in items if item.get("status") == selected]
+
+        self._mount(self._screen("Reservations", [
+            self._heading(
+                "Reservations",
+                "Front desk view of every booking.",
+            ),
+            self._surface(ft.Column(spacing=12, controls=[
+                self._tabs(options, selected, self._set_reservation_filter),
+                ft.Row(controls=[self._search_box("Search by reference, customer or vehicle", self._set_search)]),
+                self._reservations_table(items),
+            ])),
+        ]))
+
+    def _set_reservation_filter(self, key: str) -> None:
+        self.reservation_filter = key
+        self.refresh()
+
+    def _set_search(self, event: ft.ControlEvent) -> None:
+        self.search_text = (getattr(event, "data", None) or getattr(event.control, "value", "") or "").strip()
+        self.refresh()
+
+    # ---------- check-in and returns ----------
+
+    def checkin(self) -> None:
+        c = self.c
+        self.load_reservations(force=True)
+        pickups = self._pickups()
+        returns = self._returns()
+        self._mount(self._screen("Check-in & returns", [
+            self._heading(
+                "Check-in & returns",
+                "Hand over the keys and receive every vehicle back.",
+            ),
+            self._metric_cards([
+                ("Pickups waiting", str(len(pickups)), "Confirmed reservations at or past pickup", c["warning_text"]),
+                ("Returns waiting", str(len(returns)), "Rentals at or past the return date", c["warning_text"]),
+                ("On rent", str(sum(1 for item in self.reservations if item.get("status") == "on_rent")), "Cars with customers", None),
+                ("Completed", str(sum(1 for item in self.reservations if item.get("status") == "completed")), "Closed rentals", c["positive_text"]),
+            ]),
+            self._surface(ft.Column(spacing=10, controls=[
+                self._card_title("Pickups to hand over", subtitle="The customer signs, then the rental starts."),
+                self._reservations_table(pickups, empty_text="No pickups are waiting."),
+            ])),
+            self._surface(ft.Column(spacing=10, controls=[
+                self._card_title("Returns to process", subtitle="Check the car, then close the rental."),
+                self._reservations_table(returns, empty_text="No returns are waiting."),
+            ])),
+        ]))
+
+    # ---------- fleet ----------
+
+    def fleet_screen(self) -> None:
+        c = self.c
+        self.load_cars(force=True)
+        query = self.search_text.strip().lower()
+        cars = [
+            car for car in self.cars
+            if not query
+            or query in str(car.get("brand", "")).lower()
+            or query in str(car.get("model", "")).lower()
+            or query in str(car.get("plate_number", "")).lower()
+        ]
+        rows = []
+        for car in cars:
+            available = bool(car.get("is_available", True))
+            rows.append([
+                ft.Column(spacing=1, controls=[
+                    self._text(f"{car.get('brand', '')} {car.get('model', '')}".strip(), bold=True),
+                    self._text(f"{car.get('category', '—')} · {car.get('transmission', '—')}", size=8.5, muted=True),
+                ]),
+                self._text(car.get("plate_number", "—")),
+                self._text(f"{self._money(car.get('price_per_day'))} / day"),
+                self._status_pill("available" if available else "rented"),
+                ft.Switch(
+                    value=available,
+                    active_color=c["primary"],
+                    on_change=lambda e, item=car: self._toggle_car(item, e),
+                ),
+            ])
+        self._mount(self._screen("Fleet availability", [
+            self._heading(
+                "Fleet availability",
+                "Switch a car off when it is in the shop or already out.",
+            ),
+            self._surface(ft.Column(spacing=12, controls=[
+                self._card_title("Vehicles", subtitle="Every change is saved to the backend."),
+                ft.Row(controls=[self._search_box("Search by brand, model or plate", self._set_search)]),
+                self._table(
+                    ("Vehicle", "Plate", "Price / day", "Status", "Available for booking"),
+                    rows,
+                    (16, 10, 10, 9, 12),
+                    empty_text="No vehicles match this search.",
+                ),
+            ])),
+        ]))
 
 
-def main(page: ft.Page):
-    page.title = "DriveEase | Staff Dashboard"
-    page.padding = 0
-    page.bgcolor = "#F4F7F5"
-    page.theme_mode = ft.ThemeMode.LIGHT
-    page.add(StaffDashboard(page).build_layout())
+def main(page: ft.Page) -> None:
+    """Run the full application; the role of the account picks the workspace."""
+    from app import DriveEaseApp
+
+    DriveEaseApp().start(page)
 
 
 if __name__ == "__main__":

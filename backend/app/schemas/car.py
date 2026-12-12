@@ -20,6 +20,11 @@ class CarBase(BaseModel):
     )
     # gt = greater than. A price of 0 or a negative price is rejected.
     price_per_day: float = Field(..., gt=0, examples=[2500.0])
+    category: str = Field(default="Sedan", min_length=2, max_length=30)
+    transmission: str = Field(default="Automatic", min_length=2, max_length=30)
+    seats: int = Field(default=5, ge=1, le=20)
+    rating: float = Field(default=0, ge=0, le=5)
+    image_url: str | None = Field(default=None, max_length=500)
     # Optional on input: if the client does not send it, it stays True.
     is_available: bool = True
 
@@ -44,6 +49,11 @@ class CarUpdate(BaseModel):
     plate_number: str | None = Field(default=None, min_length=3, max_length=20)
     # Price, optional, still must be greater than 0 when provided.
     price_per_day: float | None = Field(default=None, gt=0)
+    category: str | None = Field(default=None, min_length=2, max_length=30)
+    transmission: str | None = Field(default=None, min_length=2, max_length=30)
+    seats: int | None = Field(default=None, ge=1, le=20)
+    rating: float | None = Field(default=None, ge=0, le=5)
+    image_url: str | None = Field(default=None, max_length=500)
     # Availability flag, optional.
     is_available: bool | None = None
 

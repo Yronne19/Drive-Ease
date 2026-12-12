@@ -1,3 +1,5 @@
+import datetime
+
 # APIRouter groups related endpoints; Depends injects the database session;
 # Query describes query-string parameters; status gives readable status codes.
 from fastapi import APIRouter, Depends, Query, status
@@ -6,6 +8,8 @@ from sqlalchemy.orm import Session
 
 # get_db is the dependency that opens and closes a session per request.
 from app.database.connection import get_db
+from app.dependencies import require_staff
+from app.models.user import User
 # The schemas define what goes in and what comes out.
 from app.schemas.car import CarCreate, CarRead, CarUpdate
 # The service contains the actual rules.
@@ -31,6 +35,7 @@ def create_car(
     # Depends(get_db) opens a session before the function runs and closes it
     # after the response, then passes it in as "db".
     db: Session = Depends(get_db),
+    _staff: User = Depends(require_staff),
 ) -> CarRead:
     # Hand the work to the service and return whatever it gives back.
     return car_service.create_car(db, payload)
@@ -47,11 +52,24 @@ def list_cars(
     ),
     # ?available_only=true returns only cars that are free to rent.
     available_only: bool = Query(default=False),
+    available_from: datetime.date | None = Query(default=None),
+    available_to: datetime.date | None = Query(default=None),
+    search: str | None = Query(default=None, max_length=80),
     # The database session injected by FastAPI.
     db: Session = Depends(get_db),
 ) -> list[CarRead]:
     # Return the page of cars.
-    return car_service.list_cars(db, skip, limit, available_only)
+    if (available_from is None) != (available_to is None):
+        from fastapi import HTTPException
+
+        raise HTTPException(422, "available_from and available_to must be provided together")
+    if available_from and available_to and available_to < available_from:
+        from fastapi import HTTPException
+
+        raise HTTPException(422, "available_to must be on or after available_from")
+    return car_service.list_cars(
+        db, skip, limit, available_only, available_from, available_to, search
+    )
 
 
 # READ (one): GET /cars/{car_id}
@@ -71,6 +89,7 @@ def update_car(
     payload: CarUpdate,
     # Fresh database session for this request.
     db: Session = Depends(get_db),
+    _staff: User = Depends(require_staff),
 ) -> CarRead:
     # The service merges the changes and checks plate uniqueness.
     return car_service.update_car(db, car_id, payload)
@@ -83,6 +102,12 @@ def update_car(
     status_code=status.HTTP_204_NO_CONTENT,
     summary="Remove a car",
 )
-def delete_car(car_id: int, db: Session = Depends(get_db)) -> None:
+def delete_car(
+    car_id: int,
+    db: Session = Depends(get_db),
+    _staff: User = Depends(require_staff),
+) -> None:
     # Permanently delete the row; a missing id raises 404.
     car_service.delete_car(db, car_id)
+import datetime
+

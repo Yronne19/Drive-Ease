@@ -37,6 +37,10 @@ class UserService:
 
     # Create a customer, but refuse an email that is already used.
     def create_user(self, db: Session, data: UserCreate) -> User:
+        data.email = data.email.strip().lower()
+        data.full_name = " ".join(data.full_name.split())
+        if data.phone is not None:
+            data.phone = data.phone.strip() or None
         # Look for a customer with the same email.
         existing = user_repository.get_by_email(db, data.email)
         # One person = one email, so a duplicate is an error.
@@ -53,6 +57,12 @@ class UserService:
     def update_user(self, db: Session, user_id: int, data: UserUpdate) -> User:
         # get_user raises 404 for an unknown id before anything else happens.
         user = self.get_user(db, user_id)
+        if data.email is not None:
+            data.email = data.email.strip().lower()
+        if data.full_name is not None:
+            data.full_name = " ".join(data.full_name.split())
+        if data.phone is not None:
+            data.phone = data.phone.strip() or None
         # Only re-check uniqueness if the client sends a DIFFERENT email.
         if data.email is not None and data.email != user.email:
             # Is the new email already taken by another customer?
@@ -72,8 +82,9 @@ class UserService:
     def delete_user(self, db: Session, user_id: int) -> None:
         # get_user raises 404 for an unknown id, so a wrong id is not silent.
         user = self.get_user(db, user_id)
-        # Remove the row.
-        user_repository.delete(db, user)
+        # Deactivate instead of deleting: reservations must keep their owner.
+        user.is_active = False
+        db.commit()
 
 
 # One service object that the routes import and call.

@@ -32,6 +32,12 @@ class User(Base):
     # Phone number is optional, so "str | None" allows the column to be empty.
     phone: Mapped[str | None] = mapped_column(String(30), nullable=True)
 
+    password_hash: Mapped[str] = mapped_column(String(255), nullable=False)
+
+    role: Mapped[str] = mapped_column(String(20), default="customer", nullable=False)
+
+    is_active: Mapped[bool] = mapped_column(default=True, nullable=False)
+
     # When the row was created. server_default=func.now() lets the DATABASE
     # fill in the current time, so Python never has to send it.
     created_at: Mapped[datetime.datetime] = mapped_column(
