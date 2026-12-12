@@ -85,27 +85,55 @@ The application should now launch on your computer.
 ```text
 frontend/
 │
-├── assets/             # Images, icons, and styles
+├── assets/                    # Images, fonts, and styles
+│   ├── fonts/                 # Inter font that the app loads (with its licence)
+│   ├── images/hero.jpg        # Extra car artwork (not used in the current layout)
+│   └── styles.py              # Colour palettes and the light/dark theme
 │
-├── components/         # Reusable UI components
+├── components/                # Reusable UI components
+│   ├── base.py                # Component base class
+│   ├── hover_button.py        # Button with a hover colour
+│   ├── inputs.py              # Styled text field, dropdown, checkbox, slider
+│   ├── nav_item.py            # One sidebar link
+│   ├── sidebar.py             # Sidebar with the dark mode switch
+│   ├── page_header.py         # Page title row
+│   ├── reservation_form.py    # Reservation form
+│   └── summary_card.py        # Live booking summary
 │
-├── pages/              # Application pages
-│   ├── dashboard/
-│   ├── cars/
-│   ├── bookings/
-│   ├── customers/
-│   └── payments/
+├── pages/                     # Application pages
+│   ├── landing_page.py        # Landing screen: nav, hero, toolkit, steps, FAQ
+│   ├── login_page.py          # Login screen (UI only)
+│   └── reservation_page.py    # "New Reservation" screen
 │
-├── services/           # Backend API communication
+├── services/                  # Backend API communication
 │
-├── models/             # Frontend data models
+├── utils/                     # Helper functions
+│   ├── models.py              # Vehicle, add-on and reservation data models
+│   ├── pricing.py             # Price calculation
+│   └── formatters.py          # Money and day text helpers
 │
-├── utils/              # Helper functions
-│
+├── app.py              # DriveEaseApp class
 ├── main.py             # Application entry point
 ├── requirements.txt    # Python dependencies
 └── README.md           # Project documentation
 ```
+
+The app opens on the landing page. It uses the dark green and lime brand
+colours: a dark hero with an app preview, then light sections for the toolkit,
+how it works and FAQ. The navigation bar has links that scroll the page down
+to Features, How it works and FAQ. "Sign in" opens the login screen, and
+"Create an account" opens the reservation screen. "Back to home page" returns
+to the landing page. The light sections follow the app theme; the hero, the
+navigation bar and the footer keep the brand colours. The login screen checks
+only that both fields have text; it sends nothing to the backend.
+
+Each screen is a class. Each reusable widget is a class in `components/`.
+
+The text uses the Inter font, which is stored in `assets/fonts/`. The app
+registers it in `assets/styles.py`, so it does not need to be installed on the
+computer.
+The theme is one object (`AppTheme`). The switch in the sidebar changes the theme
+and redraws the screen with the new colours.
 
 ## 👥 Development Guidelines
 
