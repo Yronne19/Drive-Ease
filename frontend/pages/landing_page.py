@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import time
 from typing import Callable
 
 import flet as ft
@@ -27,6 +28,16 @@ NAV_LINKS = (
     ("How it works", "how-it-works"),
     ("FAQ", "faq"),
 )
+
+# The photos of the hero carousel, in the order they slide.
+HERO_SLIDES = (
+    "images/hero.jpg",
+    "images/hero-2.jpg",
+    "images/hero-3.jpg",
+)
+
+# The sections that fade in while the user scrolls down.
+REVEAL_ORDER = ("fleet", "how-it-works", "faq")
 
 FLEET = (
     (
@@ -100,6 +111,8 @@ class LandingPage:
     FADE = ft.Animation(600, ft.AnimationCurve.EASE_OUT)
     MENU_ANIM = ft.Animation(220, ft.AnimationCurve.EASE_OUT)
     SCROLL = ft.AnimationCurve.EASE_OUT
+    # Seconds between two automatic carousel slides.
+    SLIDE_SECONDS = 6.0
 
     def __init__(
         self,
@@ -115,8 +128,15 @@ class LandingPage:
         self.theme = theme or AppTheme()
         self.compact = self._wants_compact() if compact is None else compact
         self._entrances: list[tuple[ft.Control, float]] = []
+        self._pending: list[ft.Control] = []
+        self._reveal_done = 0
         self._scroll: ft.Column | None = None
         self._hero_box: ft.Container | None = None
+        self._arrow_box: ft.Container | None = None
+        self._slides: list[ft.Container] = []
+        self._slide_index = 0
+        self._carousel_gen = 0
+        self._last_slide = time.monotonic()
         self._panel: ft.Container | None = None
         self._menu_box: ft.Container | None = None
         self._menu_open = False
@@ -169,7 +189,7 @@ class LandingPage:
     def _hero_height(self) -> int:
         """Make the hero as tall as the window, so nothing below it shows."""
         height = self.page.height or 0
-        return int(height) + 2 if height > 400 else 620
+        return int(height) + 12 if height > 400 else 620
 
     def _handle_resize(self, _event: ft.ControlEvent | None = None) -> None:
         """Keep the hero full height, and rebuild at the layout breakpoint."""
@@ -180,22 +200,32 @@ class LandingPage:
                 hero.update()
             except RuntimeError:
                 pass
+            self._place_arrows()
+            if self._arrow_box is not None:
+                try:
+                    self._arrow_box.update()
+                except RuntimeError:
+                    pass
         compact = self._wants_compact()
         if compact == self.compact:
             return
+        shown = self._reveal_done
         self.compact = compact
         self.page.controls.clear()
         self.page.add(self.build())
+        self._reveal_up_to(shown)
         self.animate_in()
 
     def _toggle_theme(self, _event: ft.ControlEvent | None = None) -> None:
         """Switch the shared theme and redraw the landing page."""
         menu_was_open = self._menu_open
+        shown = self._reveal_done
         self.theme.toggle()
         self.theme.apply(self.page)
         self._sync_palette()
         self.page.controls.clear()
         self.page.add(self.build())
+        self._reveal_up_to(shown)
         self.page.update()
         self.animate_in()
         if menu_was_open:
@@ -203,6 +233,7 @@ class LandingPage:
 
     def _scroll_to(self, key: str) -> None:
         """Scroll the page down to one section."""
+        self._reveal_up_to(self._sections_before(key))
         if self._scroll is None or not self._is_on_page(self._scroll):
             return
         self.page.run_task(self._scroll_safely, key)
@@ -225,8 +256,9 @@ class LandingPage:
     # ----- animation -----
 
     def animate_in(self, reset_scroll: bool = False) -> None:
-        """Start the entrance animation of the hero parts."""
+        """Start the entrance animation of the hero and the carousel."""
         self.page.run_task(self._play_entrance, reset_scroll)
+        self.start_carousel()
 
     async def _play_entrance(self, reset_scroll: bool = False) -> None:
         """Reveal each hero part one after the other."""
@@ -257,6 +289,66 @@ class LandingPage:
         control.animate_offset = self.FADE
         self._entrances.append((control, delay))
         return control
+
+    def _reveal(self, control: ft.Control) -> ft.Control:
+        """Hide a section until the user scrolls near it."""
+        control.opacity = 0
+        control.offset = ft.Offset(0, 0.06)
+        control.animate_opacity = self.FADE
+        control.animate_offset = self.FADE
+        self._pending.append(control)
+        return control
+
+    def _sections_before(self, key: str) -> int:
+        """How many sections must be shown to reach this one."""
+        if key not in REVEAL_ORDER:
+            return len(self._pending)
+        return REVEAL_ORDER.index(key) + 1
+
+    def _reveal_up_to(self, count: int) -> None:
+        """Fade in every hidden section up to the given number."""
+        count = min(count, len(self._pending))
+        if count <= self._reveal_done:
+            return
+        for control in self._pending[self._reveal_done:count]:
+            control.opacity = 1
+            control.offset = ft.Offset(0, 0)
+        self._reveal_done = count
+        try:
+            self.page.update()
+        except RuntimeError:
+            pass
+
+    def _reset_reveal(self) -> None:
+        """Hide the sections again, so the next scroll animates them."""
+        if not self._pending or self._reveal_done == 0:
+            return
+        for control in self._pending:
+            control.opacity = 0
+            control.offset = ft.Offset(0, 0.06)
+        self._reveal_done = 0
+        try:
+            self.page.update()
+        except RuntimeError:
+            pass
+
+    def _on_scroll(self, event: ft.ControlEvent) -> None:
+        """Show the next section as the user scrolls down."""
+        pixels = float(getattr(event, "pixels", 0) or 0)
+        if pixels <= 4:
+            self._reset_reveal()
+            return
+        if self._reveal_done >= len(self._pending):
+            return
+        viewport = float(getattr(event, "viewport_dimension", 0) or 0)
+        if viewport <= 0:
+            viewport = float(self.page.height or 700)
+        reach = float(getattr(event, "max_scroll_extent", 0) or 0)
+        if reach > viewport and pixels >= reach - viewport * 0.3:
+            count = len(self._pending)
+        else:
+            count = 1 + int(pixels / (viewport * 0.55))
+        self._reveal_up_to(count)
 
     # ----- small parts -----
 
@@ -507,10 +599,13 @@ class LandingPage:
             0.40,
         )
         buttons = self._fade_in(self._hero_buttons(), 0.50)
+        controls: list[ft.Control] = [label, headline, subtext, buttons]
+        if self.compact:
+            controls += [ft.Container(height=4), self._fade_in(self._hero_ctrl_row(), 0.60)]
         return ft.Column(
             tight=True,
             spacing=18 if self.compact else 22,
-            controls=[label, headline, subtext, buttons],
+            controls=controls,
         )
 
     def _hero_buttons(self) -> ft.Row:
@@ -547,12 +642,104 @@ class LandingPage:
             ],
         )
 
-    def _hero(self) -> ft.Container:
-        """Full-width photo hero with the brand and the headline."""
-        photo = ft.Container(
-            expand=True,
-            image=ft.DecorationImage(src="images/hero.jpg", fit=ft.BoxFit.COVER),
+    def _show_slide(self, index: int) -> None:
+        """Fade to one photo of the hero carousel."""
+        slides = self._slides
+        if not slides:
+            return
+        index %= len(slides)
+        if index == self._slide_index:
+            return
+        for position, slide in enumerate(slides):
+            try:
+                slide.opacity = 1 if position == index else 0
+            except RuntimeError:
+                return
+        self._slide_index = index
+        self._last_slide = time.monotonic()
+        try:
+            self.page.update()
+        except RuntimeError:
+            pass
+
+    def _step_slide(self, step: int) -> None:
+        """Move the carousel one photo back or forward."""
+        self._show_slide(self._slide_index + step)
+
+    async def _auto_slide(self, generation: int) -> None:
+        """Change the hero photo on its own, until the page is rebuilt."""
+        while generation == self._carousel_gen:
+            await asyncio.sleep(0.4)
+            if generation != self._carousel_gen:
+                return
+            hero = self._hero_box
+            if hero is None or not self._is_on_page(hero):
+                return
+            if time.monotonic() - self._last_slide < self.SLIDE_SECONDS:
+                continue
+            self._show_slide(self._slide_index + 1)
+
+    def _hover_arrow(self, event: ft.ControlEvent, box: ft.Container) -> None:
+        """Light up a carousel arrow while the mouse is over it."""
+        hovered = str(getattr(event, "data", "")).lower() == "true"
+        box.bgcolor = ft.Colors.with_opacity(0.62 if hovered else 0.32, HERO_DARK)
+        try:
+            box.update()
+        except RuntimeError:
+            pass
+
+    def _hero_arrow(self, icon: str, step: int, tooltip: str) -> ft.Container:
+        """One round arrow that moves the hero carousel."""
+        size = 38 if self.compact else 44
+        box = ft.Container(
+            width=size,
+            height=size,
+            border_radius=size / 2,
+            alignment=ft.Alignment(0, 0),
+            bgcolor=ft.Colors.with_opacity(0.32, HERO_DARK),
+            border=ft.Border.all(1, ft.Colors.with_opacity(0.45, "#FFFFFF")),
+            tooltip=tooltip,
+            on_click=lambda _event: self._step_slide(step),
+            animate=ft.Animation(160, ft.AnimationCurve.EASE_OUT),
+            content=ft.Icon(icon, color=ON_BRAND, size=18 if self.compact else 20),
         )
+        box.on_hover = lambda event: self._hover_arrow(event, box)
+        return box
+
+    def _place_arrows(self) -> None:
+        """Keep the side arrows at the side of the hero, clear of the text."""
+        box = self._arrow_box
+        if box is None:
+            return
+        height = self._hero_height()
+        box.height = height
+        box.padding = ft.Padding.only(left=14, right=14, bottom=int(height * 0.3))
+
+    def _hero_ctrl_row(self) -> ft.Row:
+        """The two carousel arrows, used on a narrow window."""
+        return ft.Row(
+            tight=True,
+            spacing=8,
+            controls=[
+                self._hero_arrow(ft.Icons.CHEVRON_LEFT, -1, "Previous photo"),
+                self._hero_arrow(ft.Icons.CHEVRON_RIGHT, 1, "Next photo"),
+            ],
+        )
+
+    def _hero(self) -> ft.Container:
+        """Full-width photo hero with the brand, the headline and the carousel."""
+        self._slides = [
+            ft.Container(
+                expand=True,
+                image=ft.DecorationImage(src=src, fit=ft.BoxFit.COVER),
+                opacity=1 if position == 0 else 0,
+                animate_opacity=ft.Animation(900, ft.AnimationCurve.EASE_IN_OUT),
+            )
+            for position, src in enumerate(HERO_SLIDES)
+        ]
+        self._slide_index = 0
+        self._last_slide = time.monotonic()
+        self._arrow_box = None
         scrim = ft.Container(
             expand=True,
             gradient=ft.LinearGradient(
@@ -582,14 +769,27 @@ class LandingPage:
                 ],
             ),
         )
+        layers: list[ft.Control] = [*self._slides, scrim, content]
+        if not self.compact:
+            self._arrow_box = ft.Container(
+                left=0,
+                right=0,
+                content=ft.Row(
+                    alignment=ft.MainAxisAlignment.SPACE_BETWEEN,
+                    vertical_alignment=ft.CrossAxisAlignment.CENTER,
+                    controls=[
+                        self._hero_arrow(ft.Icons.CHEVRON_LEFT, -1, "Previous photo"),
+                        self._hero_arrow(ft.Icons.CHEVRON_RIGHT, 1, "Next photo"),
+                    ],
+                ),
+            )
+            self._place_arrows()
+            layers.append(self._fade_in(self._arrow_box, 0.60))
         self._hero_box = ft.Container(
             key="home",
             height=self._hero_height(),
             bgcolor=HERO_DARK,
-            content=ft.Stack(
-                expand=True,
-                controls=[photo, scrim, content],
-            ),
+            content=ft.Stack(expand=True, controls=layers),
         )
         return self._hero_box
 
@@ -615,7 +815,7 @@ class LandingPage:
         )
 
     def _section(self, key: str, label: str, heading: str, text: str, body: ft.Control) -> ft.Container:
-        return ft.Container(
+        box = ft.Container(
             key=key,
             bgcolor=self.SECTION_BG,
             padding=ft.Padding.symmetric(
@@ -633,6 +833,7 @@ class LandingPage:
                 ],
             ),
         )
+        return self._reveal(box)
 
     def _fleet_card(self, image: str, label: str, title: str, text: str) -> ft.Container:
         """One car card with a photo, a small label, a title and a line of text."""
@@ -762,7 +963,7 @@ class LandingPage:
                     ft.Container(expand=True, content=questions),
                 ],
             )
-        return ft.Container(
+        box = ft.Container(
             key="faq",
             bgcolor=self.SECTION_CARD if self.theme.is_dark else self.SECTION_BG,
             padding=ft.Padding.symmetric(
@@ -771,6 +972,7 @@ class LandingPage:
             ),
             content=body,
         )
+        return self._reveal(box)
 
     # ----- call to action and footer -----
 
@@ -804,7 +1006,7 @@ class LandingPage:
             font_size=12,
             horizontal_padding=18,
         ).build()
-        return ft.Container(
+        box = ft.Container(
             bgcolor=self.CTA_BG,
             padding=ft.Padding.symmetric(
                 horizontal=self._pad(),
@@ -819,6 +1021,7 @@ class LandingPage:
                 controls=[ft.Container(content=text), button],
             ),
         )
+        return self._reveal(box)
 
     def _footer_link(self, label: str, on_click: Callable[[ft.ControlEvent], None]) -> ft.Container:
         return HoverButton(
@@ -885,11 +1088,15 @@ class LandingPage:
     def build(self) -> ft.Container:
         """Return the whole landing screen, filling the window to the edges."""
         self._entrances = []
+        self._pending = []
+        self._reveal_done = 0
         self._menu_open = False
         self._scroll = ft.Column(
             expand=True,
             scroll=ft.ScrollMode.AUTO,
             spacing=0,
+            on_scroll=self._on_scroll,
+            scroll_interval=80,
             horizontal_alignment=ft.CrossAxisAlignment.STRETCH,
             controls=[
                 self._hero(),
@@ -918,3 +1125,8 @@ class LandingPage:
                 controls=[self._scroll, top_bar, panel],
             ),
         )
+
+    def start_carousel(self) -> None:
+        """Start the automatic slide timer for the current build."""
+        self._carousel_gen += 1
+        self.page.run_task(self._auto_slide, self._carousel_gen)
