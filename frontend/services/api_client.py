@@ -93,6 +93,14 @@ class ApiClient:
     def update_user(self, user_id: int, payload: dict[str, Any]) -> dict[str, Any]:
         return self._request("PUT", f"/users/{user_id}", payload)
 
+    def upload_profile_picture(self, filename: str, content: bytes) -> dict[str, Any]:
+        encoded = base64.b64encode(content).decode("ascii")
+        return self._request(
+            "POST",
+            "/users/me/profile-picture",
+            {"filename": filename, "data_base64": encoded},
+        )
+
     def list_cars(
         self,
         search: str = "",

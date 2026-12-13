@@ -99,7 +99,7 @@ COLUMNS = {"xs": 12, "sm": 6, "md": 4}
 class LandingPage:
     """Landing screen: hero, fleet, how it works, FAQ, call to action and footer."""
 
-    TITLE = "DriveEase | Your next drive starts here."
+    TITLE = "Drive Ease"
     HEADLINE = "Your next drive"
     HEADLINE_ACCENT = "starts here."
     SUBTEXT = (
@@ -1038,11 +1038,11 @@ class LandingPage:
     def _footer(self) -> ft.Container:
         links = ft.Row(
             tight=True,
-            spacing=6,
+            spacing=4,
             controls=[
-                self._footer_link("Cars", lambda _event: self._scroll_to("fleet")),
+                #self._footer_link("Cars", lambda _event: self._scroll_to("fleet")),
                 self._footer_link("Help", lambda _event: self._scroll_to("how-it-works")),
-                self._footer_link("Manager sign in", lambda _event: self.on_login()),
+                #self._footer_link("Manager sign in", lambda _event: self.on_login()),
             ],
         )
         return ft.Container(

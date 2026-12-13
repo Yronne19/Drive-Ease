@@ -157,7 +157,7 @@ class RegisterPage:
                         ],
                     ),
                     ft.Container(expand=True),
-                    ft.Text("drive ease", size=34, weight=ft.FontWeight.BOLD, color=BRAND_ON_DARK),
+                    ft.Text("Drive Ease", size=34, weight=ft.FontWeight.BOLD, color=BRAND_ON_DARK),
                     ft.Text(
                         "Hit the Philippine roads in minutes.",
                         size=22,
@@ -256,8 +256,8 @@ class RegisterPage:
                     ft.ResponsiveRow(
                         spacing=10,
                         controls=[
-                            ft.Container(col={"xs": 12, "sm": 6}, content=self.fields["password"]),
-                            ft.Container(col={"xs": 12, "sm": 6}, content=self.fields["confirm_password"]),
+                            ft.Container(col={"xs": 8.7, "sm": 8.7}, content=self.fields["password"]),
+                            ft.Container(col={"xs": 8.7, "sm": 8.7}, content=self.fields["confirm_password"]),
                         ],
                     ),
                     self.message,

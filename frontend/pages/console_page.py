@@ -227,7 +227,7 @@ class ConsoleShell(SettingsPanel):
                     ft.Column(
                         spacing=2,
                         controls=[
-                            ft.Text("drive ease", size=22, weight=ft.FontWeight.BOLD, color=p.sidebar_text),
+                            ft.Text("Drive Ease", size=22, weight=ft.FontWeight.BOLD, color=p.sidebar_text),
                             ft.Text("CAR RENTAL MANAGER", size=7, weight=ft.FontWeight.W_600, color=p.sidebar_muted),
                         ],
                     ),
@@ -257,14 +257,7 @@ class ConsoleShell(SettingsPanel):
                         content=ft.Row(
                             spacing=8,
                             controls=[
-                                ft.Container(
-                                    width=28,
-                                    height=28,
-                                    alignment=ft.Alignment(0, 0),
-                                    bgcolor=p.sidebar_selected,
-                                    border_radius=14,
-                                    content=ft.Text(self._initials(), size=9, weight=ft.FontWeight.BOLD, color=p.sidebar_text),
-                                ),
+                                self._profile_avatar(14),
                                 ft.Column(
                                     spacing=1,
                                     expand=True,
@@ -324,26 +317,61 @@ class ConsoleShell(SettingsPanel):
                         on_click=lambda _e: self.show_message("No new notifications."),
                     ),
                     ft.Container(width=1, height=18, bgcolor=c["border"]),
-                    ft.Container(
-                        padding=ft.Padding.symmetric(horizontal=8, vertical=4),
-                        bgcolor=c["soft"],
-                        border_radius=6,
-                        content=ft.Row(
-                            tight=True,
-                            spacing=4,
-                            controls=[
-                                ft.Text("HQ", size=9, weight=ft.FontWeight.W_600, color=c["text"]),
-                                ft.Icon(ft.Icons.ARROW_DROP_DOWN, size=13, color=c["muted"]),
-                            ],
+                    # ft.Container(
+                    #     padding=ft.Padding.symmetric(horizontal=8, vertical=4),
+                    #     bgcolor=c["soft"],
+                    #     border_radius=6,
+                    #     content=ft.Row(
+                    #         tight=True,
+                    #         spacing=4,
+                    #         controls=[
+                    #             ft.Text("HQ", size=9, weight=ft.FontWeight.W_600, color=c["text"]),
+                    #             ft.Icon(ft.Icons.ARROW_DROP_DOWN, size=13, color=c["muted"]),
+                    #         ],
+                    #     ),
+                    # ),
+                    ft.PopupMenuButton(
+                        tooltip="Open profile menu",
+                        menu_position=ft.PopupMenuPosition.UNDER,
+                        popup_animation_style=ft.AnimationStyle(
+                            duration=220,
+                            reverse_duration=180,
+                            curve=ft.AnimationCurve.EASE_OUT,
+                            reverse_curve=ft.AnimationCurve.EASE_IN,
                         ),
-                    ),
-                    ft.Container(
-                        width=28,
-                        height=28,
-                        alignment=ft.Alignment(0, 0),
-                        bgcolor=c["soft"],
-                        border_radius=14,
-                        content=ft.Text(self._initials(), size=9, weight=ft.FontWeight.BOLD, color=c["primary"]),
+                        bgcolor=c["card"],
+                        shape=ft.RoundedRectangleBorder(radius=12),
+                        content=ft.Container(
+                            padding=ft.Padding.symmetric(horizontal=8, vertical=4),
+                            bgcolor=c["soft"],
+                            border_radius=18,
+                            content=ft.Row(
+                                tight=True,
+                                spacing=5,
+                                vertical_alignment=ft.CrossAxisAlignment.CENTER,
+                                controls=[
+                                    self._profile_avatar(12),
+                                    ft.Icon(ft.Icons.ARROW_DROP_DOWN, size=16, color=c["muted"]),
+                                ],
+                            ),
+                        ),
+                        items=[
+                            ft.PopupMenuItem(
+                                content="Profile & Settings",
+                                icon=ft.Icons.PERSON_OUTLINE,
+                                on_click=lambda _e: self.navigate("settings"),
+                            ),
+                            ft.PopupMenuItem(
+                                content="Reservations",
+                                icon=ft.Icons.CALENDAR_MONTH,
+                                on_click=lambda _e: self.navigate("reservations"),
+                            ),
+                            ft.PopupMenuItem(
+                                content="Log out",
+                                icon=ft.Icons.LOGOUT,
+                                on_click=lambda _e: self._logout(),
+                            ),
+                        ],
                     ),
                     ft.IconButton(
                         icon=ft.Icons.LIGHT_MODE_OUTLINED if self.is_dark else ft.Icons.DARK_MODE_OUTLINED,
@@ -369,11 +397,9 @@ class ConsoleShell(SettingsPanel):
                         horizontal=14 if self.compact else 26,
                         vertical=14 if self.compact else 20,
                     ),
-                    content=ft.Column(
+                    content=ft.ListView(
                         expand=True,
-                        scroll=ft.ScrollMode.AUTO,
                         spacing=14,
-                        horizontal_alignment=ft.CrossAxisAlignment.STRETCH,
                         controls=controls,
                     ),
                 ),

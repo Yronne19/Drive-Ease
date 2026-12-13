@@ -1,13 +1,22 @@
+import base64
+import binascii
+import secrets
+from pathlib import Path
+
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy.orm import Session
 
 from app.database.connection import get_db
 from app.dependencies import get_current_user, require_staff
 from app.models.user import User
-from app.schemas.user import AdminUserCreate, UserRead, UserUpdate
+from app.schemas.user import AdminUserCreate, ProfilePictureUpload, UserRead, UserUpdate
 from app.service.user_service import user_service
 
 router = APIRouter(prefix="/users", tags=["Customers"])
+
+_PROFILE_UPLOAD_DIR = Path(__file__).resolve().parents[2] / "uploads" / "profile-pictures"
+_PROFILE_IMAGE_EXTENSIONS = {".png", ".jpg", ".jpeg", ".webp"}
+_MAX_PROFILE_IMAGE_BYTES = 5 * 1024 * 1024
 
 
 @router.post(
@@ -39,6 +48,62 @@ def list_users(
     _staff: User = Depends(require_staff),
 ) -> list[UserRead]:
     return user_service.list_users(db, skip, limit)
+
+
+@router.post(
+    "/me/profile-picture",
+    response_model=UserRead,
+    summary="Upload the signed-in user's profile picture",
+)
+def upload_profile_picture(
+    payload: ProfilePictureUpload,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+) -> UserRead:
+    extension = Path(payload.filename).suffix.lower()
+    if extension not in _PROFILE_IMAGE_EXTENSIONS:
+        raise HTTPException(422, "Choose a PNG, JPG, or WEBP image.")
+
+    raw_base64 = payload.data_base64.split(",", 1)[-1].strip()
+    try:
+        image_bytes = base64.b64decode(raw_base64, validate=True)
+    except (ValueError, binascii.Error):
+        raise HTTPException(422, "The selected image could not be read.") from None
+    if not image_bytes or len(image_bytes) > _MAX_PROFILE_IMAGE_BYTES:
+        raise HTTPException(413, "Profile pictures must be 5 MB or smaller.")
+
+    valid_image = (
+        extension == ".png" and image_bytes.startswith(bytes.fromhex("89504e470d0a1a0a"))
+    ) or (
+        extension in {".jpg", ".jpeg"} and image_bytes.startswith(bytes.fromhex("ffd8ff"))
+    ) or (
+        extension == ".webp"
+        and image_bytes[:4] == b"RIFF"
+        and image_bytes[8:12] == b"WEBP"
+    )
+    if not valid_image:
+        raise HTTPException(422, "The file content does not match its image type.")
+
+    _PROFILE_UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
+    stored_name = f"user_{current_user.id}_{secrets.token_hex(8)}{extension}"
+    stored_path = _PROFILE_UPLOAD_DIR / stored_name
+    stored_path.write_bytes(image_bytes)
+    old_url = current_user.profile_picture_url
+    current_user.profile_picture_url = f"/uploads/profile-pictures/{stored_name}"
+    try:
+        db.commit()
+    except Exception:
+        db.rollback()
+        stored_path.unlink(missing_ok=True)
+        raise HTTPException(500, "The profile picture could not be saved.") from None
+    db.refresh(current_user)
+
+    if old_url and old_url.startswith("/uploads/profile-pictures/"):
+        old_name = Path(old_url).name
+        old_path = _PROFILE_UPLOAD_DIR / old_name
+        if old_name and old_path.parent.resolve() == _PROFILE_UPLOAD_DIR.resolve():
+            old_path.unlink(missing_ok=True)
+    return current_user
 
 
 @router.get("/{user_id}", response_model=UserRead, summary="Get one user")

@@ -99,6 +99,9 @@ class UserDashboard(SettingsPanel):
             on_navigate=self.handle_navigation,
             current_user=self.current_user,
             on_support=self._open_support_dialog,
+            profile_picture_url=self.api.resolve_image_url(self.current_user.get("profile_picture_url")),
+            on_profile=lambda _event: self.settings(),
+            on_logout=lambda _event: self._end_session(),
         ).build()
 
     def toggle_theme(self, _event: ft.ControlEvent | None = None) -> None:
@@ -186,7 +189,6 @@ class UserDashboard(SettingsPanel):
     def _topbar(self, section: str) -> ft.Container:
         c = self.c
         name = self.current_user.get("full_name", "DriveEase member")
-        initials = "".join(part[0] for part in str(name).split()[:2]).upper() or "DE"
         controls: list[ft.Control] = [
             ft.Row(
                 spacing=8,
@@ -200,21 +202,21 @@ class UserDashboard(SettingsPanel):
         ]
         if not self.compact:
             controls.extend([
-                ft.Container(
-                    width=190,
-                    height=32,
-                    padding=ft.Padding.symmetric(horizontal=9),
-                    bgcolor=c["soft"],
-                    border_radius=8,
-                    on_click=lambda _e: self.browse_cars(),
-                    content=ft.Row(
-                        spacing=6,
-                        controls=[
-                            ft.Icon(ft.Icons.SEARCH, size=13, color=c["muted"]),
-                            ft.Text("Browse cars", size=9, color=c["muted"], expand=True),
-                        ],
-                    ),
-                ),
+                # ft.Container(
+                #     width=190,
+                #     height=32,
+                #     padding=ft.Padding.symmetric(horizontal=9),
+                #     bgcolor=c["soft"],
+                #     border_radius=8,
+                #     on_click=lambda _e: self.browse_cars(),
+                #     content=ft.Row(
+                #         spacing=6,
+                #         controls=[
+                #             ft.Icon(ft.Icons.SEARCH, size=13, color=c["muted"]),
+                #             ft.Text("Browse cars", size=9, color=c["muted"], expand=True),
+                #         ],
+                #     ),
+                # ),
                 ft.IconButton(
                     icon=ft.Icons.HELP_OUTLINE,
                     icon_color=c["muted"],
@@ -231,7 +233,16 @@ class UserDashboard(SettingsPanel):
                 ),
             ])
         user_menu = ft.PopupMenuButton(
-            tooltip="Account menu",
+            tooltip="Open profile menu",
+            menu_position=ft.PopupMenuPosition.UNDER,
+            popup_animation_style=ft.AnimationStyle(
+                duration=220,
+                reverse_duration=180,
+                curve=ft.AnimationCurve.EASE_OUT,
+                reverse_curve=ft.AnimationCurve.EASE_IN,
+            ),
+            bgcolor=c["card"],
+            shape=ft.RoundedRectangleBorder(radius=12),
             content=ft.Container(
                 padding=ft.Padding.symmetric(horizontal=8, vertical=4),
                 bgcolor=c["soft"],
@@ -241,24 +252,22 @@ class UserDashboard(SettingsPanel):
                     spacing=6,
                     vertical_alignment=ft.CrossAxisAlignment.CENTER,
                     controls=[
-                        ft.Container(
-                            width=22,
-                            height=22,
-                            alignment=ft.Alignment(0, 0),
-                            bgcolor=c["primary"],
-                            border_radius=11,
-                            content=ft.Text(initials, size=8.5, weight=ft.FontWeight.BOLD, color="#FFFFFF"),
-                        ),
+                        self._profile_avatar(11),
                         ft.Text(name, size=10, weight=ft.FontWeight.W_600, color=c["text"]),
-                        ft.Icon(ft.Icons.LOGOUT, size=13, color=c["danger_text"]),
+                        ft.Icon(ft.Icons.ARROW_DROP_DOWN, size=16, color=c["muted"]),
                     ],
                 ),
             ),
             items=[
                 ft.PopupMenuItem(
                     content="Profile & Settings",
-                    icon=ft.Icons.SETTINGS_OUTLINED,
+                    icon=ft.Icons.PERSON_OUTLINE,
                     on_click=lambda _e: self.settings(),
+                ),
+                ft.PopupMenuItem(
+                    content="My reservations",
+                    icon=ft.Icons.CALENDAR_MONTH,
+                    on_click=lambda _e: self.reservations(),
                 ),
                 ft.PopupMenuItem(
                     content="Log out",
@@ -286,8 +295,8 @@ class UserDashboard(SettingsPanel):
                 spacing=8,
                 controls=[
                     ft.Text("Branches: Makati CBD, NAIA Terminal 3, BGC Taguig, Quezon City, Cebu Mactan.", size=11, color=c["text"]),
-                    ft.Text("Requirements at pickup: Valid LTO driver's license, 1 government ID, and ₱5,000.00 refundable security deposit.", size=11, color=c["muted"]),
-                    ft.Text("Payments: Cash, GCash, Maya, InstaPay/PESONet Bank Transfer, and Card.", size=11, color=c["muted"]),
+                    ft.Text("Requirements at pickup: Valid LTO driver's license, and ₱5,000.00 refundable security deposit.", size=11, color=c["muted"]),
+                    ft.Text("Payments: Cash, Bank Transfer, and Card.", size=11, color=c["muted"]),
                     ft.Text("Support hotline: (02) 8555-0199 · support@driveease.ph", size=11, weight=ft.FontWeight.W_600, color=c["primary"]),
                 ],
             ),
@@ -772,11 +781,12 @@ class UserDashboard(SettingsPanel):
                 side=ft.BorderSide(color=self.c["primary"]),
             ),
         }
+        search_width = max(180, min(420, int((self.page.width or 1200) - 300)))
         self.car_search = ft.TextField(
             hint_text="Search by brand, model, or category",
             value=search,
             prefix_icon=ft.Icons.SEARCH,
-            expand=True,
+            width=search_width,
             height=42,
             on_submit=lambda _e: self.browse_cars(),
             border=border_style,
@@ -821,23 +831,12 @@ class UserDashboard(SettingsPanel):
         c = self.c
         available = bool(car.get("is_available", True))
         name = f"{car.get('brand', '')} {car.get('model', '')}".strip()
-        image_src = self.api.resolve_image_url(car.get("image_url"))
-        media: ft.Control = (
-            ft.Image(
-                src=image_src,
-                height=130,
-                width=float("inf"),
-                fit=ft.BoxFit.COVER,
-                border_radius=9,
-            )
-            if image_src
-            else ft.Container(
-                height=130,
-                alignment=ft.Alignment(0, 0),
-                bgcolor=c["soft"],
-                border_radius=9,
-                content=ft.Icon(ft.Icons.DIRECTIONS_CAR_FILLED, size=48, color=c["primary"]),
-            )
+        media = ft.Container(
+            height=130,
+            alignment=ft.Alignment(0, 0),
+            bgcolor=c["soft"],
+            border_radius=9,
+            content=ft.Icon(ft.Icons.DIRECTIONS_CAR_FILLED, size=48, color=c["primary"]),
         )
         button = ft.FilledButton(
             "Book this car",

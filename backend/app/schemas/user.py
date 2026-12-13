@@ -2,6 +2,8 @@
 import datetime
 
 # BaseModel is the parent of every schema; ConfigDict and Field add rules.
+from typing import Any
+
 from pydantic import BaseModel, ConfigDict, Field
 
 
@@ -42,6 +44,7 @@ class UserUpdate(BaseModel):
     phone: str | None = Field(default=None, max_length=30)
     role: str | None = Field(default=None, pattern="^(customer|staff|admin)$")
     is_active: bool | None = None
+    preferences: dict[str, Any] | None = None
 
 
 # UserRead is what the API sends BACK to the client.
@@ -53,6 +56,13 @@ class UserRead(UserBase):
     created_at: datetime.datetime | None = None
     role: str
     is_active: bool
+    preferences: dict[str, Any] | None = None
+    profile_picture_url: str | None = None
     # from_attributes=True lets Pydantic read attributes of a SQLAlchemy object
     # (user.full_name, user.id, ...) instead of only dictionaries.
     model_config = ConfigDict(from_attributes=True)
+
+
+class ProfilePictureUpload(BaseModel):
+    filename: str = Field(..., min_length=3, max_length=200)
+    data_base64: str = Field(..., min_length=8, max_length=7_000_000)

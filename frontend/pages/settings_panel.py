@@ -30,25 +30,70 @@ class SettingsPanel:
         self.settings_tab = "profile"
         self.settings_values: dict[str, str] | None = None
         self.profile_fields: dict[str, ft.TextField] = {}
+        saved = self.current_user.get("preferences") or {}
+        saved_notifications = saved.get("notifications") or {}
         self.notification_prefs = {
-            "Reservation updates": True,
-            "Payment alerts": True,
-            "Daily activity digest": False,
-            "Product news": False,
+            "Reservation updates": bool(saved_notifications.get("Reservation updates", True)),
+            "Payment alerts": bool(saved_notifications.get("Payment alerts", True)),
+            "Daily activity digest": bool(saved_notifications.get("Daily activity digest", False)),
+            "Product news": bool(saved_notifications.get("Product news", False)),
         }
-        self.home_branch = LOCATIONS[0]
-        self.preferences = {
+        home_branch = saved.get("home_branch", LOCATIONS[0])
+        self.home_branch = home_branch if home_branch in LOCATIONS else LOCATIONS[0]
+        defaults = {
             "language": "English (PH)",
             "timezone": "Asia/Manila (UTC+08:00)",
             "date_format": "MM / DD / YYYY",
             "currency": "PHP — Philippine peso (₱)",
         }
+        self.preferences = {key: saved.get(key, value) for key, value in defaults.items()}
+        self.profile_picture_picker = ft.FilePicker()
+        self.page.services.append(self.profile_picture_picker)
 
     # ---------- shared pieces ----------
 
     @staticmethod
     def _money(value: Any) -> str:
         return money(value)
+
+    def _profile_avatar(self, radius: int = 18) -> ft.CircleAvatar:
+        name = str(self.current_user.get("full_name", "DriveEase member"))
+        initials = "".join(part[0] for part in name.split()[:2]).upper() or "DE"
+        image_url = self.api.resolve_image_url(self.current_user.get("profile_picture_url"))
+        return ft.CircleAvatar(
+            radius=radius,
+            bgcolor=self.c["primary"],
+            color="#FFFFFF",
+            foreground_image_src=image_url,
+            content=ft.Text(initials, size=max(9, radius * 0.55), weight=ft.FontWeight.BOLD),
+        )
+
+    async def _pick_profile_picture(self) -> None:
+        files = await self.profile_picture_picker.pick_files(
+            dialog_title="Choose a profile picture",
+            file_type=ft.FilePickerFileType.CUSTOM,
+            allowed_extensions=["png", "jpg", "jpeg", "webp"],
+            allow_multiple=False,
+            with_data=True,
+            compression_quality=85,
+        )
+        if not files:
+            return
+        image = files[0]
+        if image.size > 5 * 1024 * 1024:
+            self.show_message("Choose an image that is 5 MB or smaller.")
+            return
+        if not image.bytes:
+            self.show_message("The selected image could not be read.")
+            return
+        try:
+            updated = self.api.upload_profile_picture(image.name, image.bytes)
+        except ApiError as exc:
+            self.show_message(str(exc))
+            return
+        self.current_user.update(updated)
+        self.show_message("Profile picture updated.")
+        self._redraw_settings()
 
     def _settings_surface(self, content: ft.Control, padding: int = 16) -> ft.Container:
         return ft.Container(
@@ -259,6 +304,19 @@ class SettingsPanel:
 
         personal = self._settings_surface(ft.Column(spacing=12, controls=[
             self._card_title("Personal information", subtitle="Your details are visible to your team."),
+            ft.Row(spacing=12, vertical_alignment=ft.CrossAxisAlignment.CENTER, controls=[
+                self._profile_avatar(34),
+                ft.Column(expand=True, spacing=3, controls=[
+                    ft.Text("Profile picture", size=10, weight=ft.FontWeight.W_600, color=self.c["text"]),
+                    ft.Text("PNG, JPG, or WEBP · up to 5 MB", size=9, color=self.c["muted"]),
+                ]),
+                ft.OutlinedButton(
+                    "Change photo" if self.current_user.get("profile_picture_url") else "Add photo",
+                    icon=ft.Icons.PERSON_OUTLINE,
+                    on_click=lambda _e: self.page.run_task(self._pick_profile_picture),
+                    style=ft.ButtonStyle(color=self.c["primary"]),
+                ),
+            ]),
             first_last,
             contact,
             role_branch,
@@ -280,13 +338,13 @@ class SettingsPanel:
                 spacing=8,
                 controls=[
                     ft.Icon(ft.Icons.VERIFIED_USER_OUTLINED, size=16, color=self.c["positive_text"]),
-                    ft.Text("PBKDF2-SHA256 password hashing & bearer token auth active.", size=9, color=self.c["muted"], expand=True),
+                    ft.Text("Your password is secured!", size=9, color=self.c["muted"], expand=True),
                 ],
             ),
         ]))
 
         preferences = self._settings_surface(ft.Column(spacing=12, controls=[
-            self._card_title("Preferences", subtitle="Saved for this workspace session."),
+            self._card_title("Preferences", subtitle="Save changes to keep these settings on your account."),
             ft.ResponsiveRow(spacing=12, controls=[
                 ft.Container(col={"xs": 12, "sm": 6}, content=ft.Dropdown(
                     label="Language",
@@ -356,16 +414,28 @@ class SettingsPanel:
         notifications: ft.Control,
     ) -> ft.Control:
         if self.settings_tab == "profile":
-            return ft.Column(spacing=12, controls=[
-                self._columns(personal, security),
-                self._columns(preferences, notifications),
-            ])
+            sections = [personal.content, security.content, preferences.content, notifications.content]
+            return self._settings_surface(
+                ft.Column(
+                    spacing=18,
+                    controls=[
+                        sections[0],
+                        ft.Divider(height=1, color=self.c["border"]),
+                        sections[1],
+                        ft.Divider(height=1, color=self.c["border"]),
+                        sections[2],
+                        ft.Divider(height=1, color=self.c["border"]),
+                        sections[3],
+                    ],
+                ),
+                padding=20,
+            )
         if self.settings_tab == "workspace":
             return self._workspace_settings()
         if self.settings_tab == "notifications":
             return notifications
         if self.settings_tab == "security":
-            return self._columns(security, self._session_card())
+            return security #self._columns(security, self._session_card())
         return self._billing_settings()
 
     def _workspace_settings(self) -> ft.Control:
@@ -395,20 +465,21 @@ class SettingsPanel:
             ),
         ]))
 
-    def _session_card(self) -> ft.Control:
-        return self._settings_surface(ft.Column(spacing=12, controls=[
-            self._card_title("Session", subtitle="This device is signed in to your account."),
-            ft.Row(spacing=10, controls=[
-                ft.Icon(ft.Icons.VERIFIED_USER_OUTLINED, size=18, color=self.c["positive_text"]),
-                ft.Text(self.current_user.get("email", "—"), size=10, color=self.c["text"], no_wrap=True),
-            ]),
-            ft.OutlinedButton(
-                "Log out",
-                icon=ft.Icons.LOGOUT,
-                on_click=lambda _e: self._end_session(),
-                style=ft.ButtonStyle(color=self.c["danger_text"]),
-            ),
-        ]))
+    # Session card dialog on settings page
+    # def _session_card(self) -> ft.Control:
+    #     return self._settings_surface(ft.Column(spacing=12, controls=[
+    #         self._card_title("Session", subtitle="This device is signed in to your account."),
+    #         ft.Row(spacing=10, controls=[
+    #             ft.Icon(ft.Icons.VERIFIED_USER_OUTLINED, size=18, color=self.c["positive_text"]),
+    #             ft.Text(self.current_user.get("email", "—"), size=10, color=self.c["text"], no_wrap=True),
+    #         ]),
+    #         ft.OutlinedButton(
+    #             "Log out",
+    #             icon=ft.Icons.LOGOUT,
+    #             on_click=lambda _e: self._end_session(),
+    #             style=ft.ButtonStyle(color=self.c["danger_text"]),
+    #         ),
+    #     ]))
 
     def _billing_settings(self) -> ft.Control:
         is_staff = str(self.current_user.get("role", "customer")).lower() in {"admin", "staff"}
@@ -495,11 +566,11 @@ class SettingsPanel:
     def _set_preference(self, key: str, value: str | None) -> None:
         if value:
             self.preferences[key] = value
-            self.show_message(f"Updated {key.replace('_', ' ')} to {value}.")
+            self.show_message(f"Updated {key.replace('_', ' ')}. Select Save changes to keep it.")
 
     def _toggle_notification(self, label: str, event: ft.ControlEvent) -> None:
         self.notification_prefs[label] = bool(getattr(event, "data", False) in (True, "true", "True"))
-        self.show_message(f"{label} preference saved for this session.")
+        self.show_message(f"{label} updated. Select Save changes to keep it.")
 
     def _save_settings(self, _event: ft.ControlEvent | None = None) -> None:
         values = self._read_profile_fields()
@@ -518,7 +589,16 @@ class SettingsPanel:
         try:
             updated = self.api.update_user(
                 int(user_id),
-                {"full_name": full_name, "email": email, "phone": values.get("phone") or None},
+                {
+                    "full_name": full_name,
+                    "email": email,
+                    "phone": values.get("phone") or None,
+                    "preferences": {
+                        **self.preferences,
+                        "home_branch": self.home_branch,
+                        "notifications": dict(self.notification_prefs),
+                    },
+                },
             )
         except ApiError as exc:
             self.show_message(str(exc))

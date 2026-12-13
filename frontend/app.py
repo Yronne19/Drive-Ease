@@ -5,8 +5,8 @@ from __future__ import annotations
 import flet as ft
 
 from assets.styles import AppTheme
-from AdminDashboard import AdminDashboard
-from StaffDashboard import StaffDashboard
+from pages.admin_dashboard_page import AdminDashboard
+from pages.staff_dashboard_page import StaffDashboard
 from pages.user_dashboard_page import UserDashboard
 from pages.landing_page import LandingPage
 from pages.login_page import LoginPage
