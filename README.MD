@@ -196,13 +196,13 @@ The frontend communicates with FastAPI through HTTP requests.
 Example backend URL:
 
 ```text
-http://127.0.0.1:8000
+http://127.0.0.1:8001
 ```
 
 FastAPI documentation:
 
 ```text
-http://127.0.0.1:8000/docs
+http://127.0.0.1:8001/docs
 ```
 
 Use mock data while backend endpoints are still being developed.

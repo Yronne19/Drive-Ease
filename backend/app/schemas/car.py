@@ -73,11 +73,17 @@ class CarUpdate(BaseModel):
     is_available: bool | None = None
 
 
+class CarImageView(BaseModel):
+    label: str
+    url: str
+
+
 # CarRead is what the API sends BACK to the client.
 # It inherits the car fields and adds the ones only the database knows.
 class CarRead(CarBase):
     # The database id, needed to call GET/PUT/DELETE /cars/{id}.
     id: int
+    image_gallery: list[CarImageView] = Field(default_factory=list)
     # When the row was created. It comes from the database, so it may be None.
     created_at: datetime.datetime | None = None
     # from_attributes=True lets Pydantic read attributes of a SQLAlchemy object
@@ -88,3 +94,4 @@ class CarRead(CarBase):
 class CarImageUpload(BaseModel):
     filename: str = Field(..., min_length=3, max_length=200)
     data_base64: str = Field(..., min_length=8)
+    category: str | None = Field(default=None, min_length=2, max_length=40)
