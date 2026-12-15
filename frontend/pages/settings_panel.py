@@ -547,10 +547,11 @@ class SettingsPanel:
 
         self.page.show_dialog(ft.AlertDialog(
             modal=True,
+            scrollable=True,
             bgcolor=c["card"],
             title=ft.Text("Change password", color=c["text"]),
             content=ft.Container(
-                width=400,
+                width=max(280, min(400, int(self.page.width or 1280) - 96)),
                 content=ft.Column(tight=True, spacing=10, controls=[current_pw, new_pw, confirm_pw]),
             ),
             actions=[

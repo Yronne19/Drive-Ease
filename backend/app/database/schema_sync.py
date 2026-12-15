@@ -8,8 +8,18 @@ _MISSING_COLUMNS: dict[str, tuple[tuple[str, str], ...]] = {
     "users": (
         ("preferences", "JSON NULL"),
         ("profile_picture_url", "VARCHAR(500) NULL"),
+        ("license_number", "VARCHAR(50) NULL"),
+    ),
+    "cars": (
+        ("status", "VARCHAR(20) NOT NULL DEFAULT 'available'"),
+        ("color", "VARCHAR(30) NULL"),
+        ("fuel_type", "VARCHAR(20) NOT NULL DEFAULT 'Gasoline'"),
+        ("odometer", "INTEGER NOT NULL DEFAULT 0"),
+        ("branch_id", "INTEGER NULL"),
     ),
     "reservations": (
+        ("pickup_branch_id", "INTEGER NULL"),
+        ("dropoff_branch_id", "INTEGER NULL"),
         ("payment_status", "VARCHAR(20) NOT NULL DEFAULT 'unpaid'"),
         ("amount_paid", "DECIMAL(12, 2) NOT NULL DEFAULT 0.00"),
         ("late_fee", "DECIMAL(12, 2) NOT NULL DEFAULT 0.00"),
@@ -51,6 +61,25 @@ def ensure_schema(engine: Engine) -> None:
             for col_name, ddl in columns:
                 if col_name not in current:
                     conn.execute(text(f"ALTER TABLE {table} ADD COLUMN {col_name} {ddl}"))
+
+        # Backfill the new fleet status for older rows that only had is_available.
+        if {"cars", "reservations", "maintenance_records"}.issubset(existing_tables):
+            conn.execute(text(
+                "UPDATE cars SET status = 'maintenance' "
+                "WHERE is_available = 0 AND status = 'available' AND EXISTS ("
+                "SELECT 1 FROM maintenance_records m WHERE m.car_id = cars.id "
+                "AND m.status != 'completed')"
+            ))
+            conn.execute(text(
+                "UPDATE cars SET status = 'rented' "
+                "WHERE is_available = 0 AND status = 'available' AND EXISTS ("
+                "SELECT 1 FROM reservations r WHERE r.car_id = cars.id "
+                "AND r.status = 'on_rent')"
+            ))
+            conn.execute(text(
+                "UPDATE cars SET status = 'unavailable' "
+                "WHERE is_available = 0 AND status = 'available'"
+            ))
 
         if is_mysql:
             for table, col_name, ddl in _MYSQL_DECIMAL_UPGRADES:

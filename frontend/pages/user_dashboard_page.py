@@ -8,6 +8,9 @@ from typing import Any, Callable
 import flet as ft
 
 from assets.styles import AppTheme
+from components.datetime_fields import DateField
+from components.state import BrowseFilters
+from components.browser import CarBrowser
 from components.sidebar import Sidebar
 from pages.reservation_page import ReservationPage
 from pages.settings_panel import SettingsPanel
@@ -46,6 +49,7 @@ class UserDashboard(SettingsPanel):
         self.car_search: ft.TextField | None = None
         self.car_from_date: ft.TextField | None = None
         self.car_to_date: ft.TextField | None = None
+        self.browse_state = BrowseFilters()
         self._init_settings()
 
         self.root = ft.Row(
@@ -328,9 +332,10 @@ class UserDashboard(SettingsPanel):
             notices.append(ft.Text("You are all caught up — no pending alerts.", size=11, color=c["muted"]))
         self.page.show_dialog(ft.AlertDialog(
             modal=True,
+            scrollable=True,
             bgcolor=c["card"],
             title=ft.Text("Notifications", color=c["text"]),
-            content=ft.Container(width=420, content=ft.Column(tight=True, spacing=8, controls=notices[:8])),
+            content=ft.Container(width=max(280, min(420, int(self.page.width or 1280) - 96)), content=ft.Column(tight=True, spacing=8, controls=notices[:8])),
             actions=[
                 ft.TextButton("View reservations", on_click=lambda _e: (self.page.pop_dialog(), self.reservations())),
                 ft.FilledButton("Close", on_click=lambda _e: self.page.pop_dialog()),
@@ -686,10 +691,11 @@ class UserDashboard(SettingsPanel):
 
         self.page.show_dialog(ft.AlertDialog(
             modal=True,
+            scrollable=True,
             bgcolor=c["card"],
             title=ft.Text(f"Pay reservation {reservation.get('reference', '')}", color=c["text"]),
             content=ft.Container(
-                width=420,
+                width=max(280, min(420, int(self.page.width or 1280) - 96)),
                 content=ft.Column(tight=True, spacing=10, controls=[
                     ft.Text(f"Remaining balance: {self._money(remaining)}", size=12, weight=ft.FontWeight.BOLD, color=c["primary"]),
                     method,
@@ -707,8 +713,14 @@ class UserDashboard(SettingsPanel):
         from utils.models import LOCATIONS
 
         c = self.c
-        start_field = self._field("Pick-up date (YYYY-MM-DD)", str(reservation.get("start_date", "")))
-        end_field = self._field("Return date (YYYY-MM-DD)", str(reservation.get("end_date", "")))
+        start_field = DateField(
+            c, "Pick-up date", str(reservation.get("start_date", "")),
+            date_format="%Y-%m-%d", plain=True,
+        )
+        end_field = DateField(
+            c, "Return date", str(reservation.get("end_date", "")),
+            date_format="%Y-%m-%d", plain=True,
+        )
         pickup_loc = ft.Dropdown(
             label="Pick-up branch",
             value=reservation.get("pickup_location") if reservation.get("pickup_location") in LOCATIONS else LOCATIONS[0],
@@ -765,6 +777,8 @@ class UserDashboard(SettingsPanel):
         from_val = (self.car_from_date.value or "").strip() if self.car_from_date is not None else ""
         to_val = (self.car_to_date.value or "").strip() if self.car_to_date is not None else ""
         has_dates = bool(from_val and to_val)
+        self.browse_state.query = search.strip().lower()
+        self.browse_state.paginator.current = 1
         self._load_cars(
             search or "",
             available_only=has_dates,
@@ -787,77 +801,65 @@ class UserDashboard(SettingsPanel):
             value=search,
             prefix_icon=ft.Icons.SEARCH,
             width=search_width,
-            height=42,
+            height=46,
             on_submit=lambda _e: self.browse_cars(),
             border=border_style,
         )
-        self.car_from_date = ft.TextField(
-            hint_text="From (YYYY-MM-DD)",
-            value=from_val,
-            width=165,
-            height=42,
-            border=border_style,
+        self.car_from_date = DateField(
+            self.c, "From date", from_val,
+            date_format="%Y-%m-%d", plain=True,
+            width=165, height=46, min_date=datetime.date.today(),
         )
-        self.car_to_date = ft.TextField(
-            hint_text="To (YYYY-MM-DD)",
-            value=to_val,
-            width=165,
-            height=42,
-            border=border_style,
+        self.car_to_date = DateField(
+            self.c, "To date", to_val,
+            date_format="%Y-%m-%d", plain=True,
+            width=165, height=46, min_date=datetime.date.today(),
         )
-        cards = [self._car_card(car) for car in self.cars]
-        self._mount_content(self._screen(
-            "Browse cars",
-            [
-                self._heading("Find your next drive.", "Live Philippine fleet availability from the backend."),
-                ft.Row(
-                    spacing=8,
-                    wrap=True,
-                    controls=[
-                        self.car_search,
-                        self.car_from_date,
-                        self.car_to_date,
-                        ft.FilledButton("Search", on_click=lambda _e: self.browse_cars()),
-                    ],
-                ),
-                ft.ResponsiveRow(spacing=12, run_spacing=12, controls=cards or [
-                    ft.Container(col={"xs": 12}, content=ft.Text("No cars available for those filters.", size=11, color=self.c["muted"]))
-                ]),
-            ],
-        ))
+        self._render_browse_cars()
+
+    def _render_browse_cars(self) -> None:
+        p = self.theme.palette
+        from_val = (self.car_from_date.value or "").strip() if self.car_from_date else ""
+        to_val = (self.car_to_date.value or "").strip() if self.car_to_date else ""
+        controls: list[ft.Control] = [
+            self._heading("Browse cars", "Find the perfect vehicle for your next trip."),
+            ft.Row(
+                spacing=8,
+                wrap=True,
+                controls=[
+                    self.car_search,
+                    self.car_from_date,
+                    self.car_to_date,
+                    ft.FilledButton("Search", on_click=lambda _e: self.browse_cars()),
+                ],
+            ),
+        ]
+        if not (from_val and to_val):
+            controls.append(ft.Text("Choose dates to check live availability.", size=10, color=p.muted))
+        controls.append(CarBrowser(
+            palette=p,
+            cars=self.cars,
+            state=self.browse_state,
+            page=self.page,
+            on_change=self._render_browse_cars,
+            on_reset=self._reset_browse_filters,
+            on_book=self._book_car,
+            resolve_image_url=self.api.resolve_image_url,
+            format_price=self._money,
+        ).build())
+        self._mount_content(self._screen("Browse cars", controls))
         self.page.update()
 
-    def _car_card(self, car: dict[str, Any]) -> ft.Container:
-        c = self.c
-        available = bool(car.get("is_available", True))
-        name = f"{car.get('brand', '')} {car.get('model', '')}".strip()
-        media = ft.Container(
-            height=130,
-            alignment=ft.Alignment(0, 0),
-            bgcolor=c["soft"],
-            border_radius=9,
-            content=ft.Icon(ft.Icons.DIRECTIONS_CAR_FILLED, size=48, color=c["primary"]),
-        )
-        button = ft.FilledButton(
-            "Book this car",
-            on_click=lambda _e, selected=car: self._book_car(selected),
-            disabled=not available,
-            height=34,
-            style=ft.ButtonStyle(bgcolor=c["accent"], color=c["on_accent"]),
-        )
-        return ft.Container(
-            col={"xs": 12, "sm": 6, "md": 4},
-            padding=16,
-            bgcolor=c["card"],
-            border=ft.Border.all(1, c["border"]),
-            border_radius=11,
-            content=ft.Column(spacing=8, controls=[
-                media,
-                ft.Row(controls=[ft.Text(name, size=15, weight=ft.FontWeight.BOLD, color=c["text"], expand=True), ft.Text(f"★ {car.get('rating', 0)}", size=10, color=c["muted"])]),
-                ft.Text(f"{car.get('category', 'Car')} · {car.get('transmission', 'Automatic')} · {car.get('seats', 5)} seats", size=10, color=c["muted"]),
-                ft.Row(alignment=ft.MainAxisAlignment.SPACE_BETWEEN, controls=[ft.Text(f"{self._money(car.get('price_per_day', 0))} / day", size=13, weight=ft.FontWeight.BOLD, color=c["primary"]), button]),
-            ]),
-        )
+    def _reset_browse_filters(self) -> None:
+        self.browse_state.reset()
+        if self.car_search is not None:
+            self.car_search.value = ""
+        if self.car_from_date is not None:
+            self.car_from_date.value = ""
+        if self.car_to_date is not None:
+            self.car_to_date.value = ""
+        self._load_cars()
+        self._render_browse_cars()
 
     def _book_car(self, car: dict[str, Any]) -> None:
         name = f"{car.get('brand', '')} {car.get('model', '')}".strip()

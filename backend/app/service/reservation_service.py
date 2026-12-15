@@ -12,6 +12,8 @@ from sqlalchemy.orm import Session
 from app.models.car import Car
 from app.models.payment import Payment
 from app.models.reservation import Reservation
+from app.models.user import User
+from app.core.security import hash_password
 from app.repositories.car_repositories import CarRepository
 from app.repositories.maintenance_repositories import MaintenanceRepository
 from app.repositories.reservation_repositories import ReservationRepository
@@ -30,10 +32,8 @@ user_repository = UserRepository()
 maintenance_repository = MaintenanceRepository()
 
 ADDON_PRICES: dict[str, int] = {
-    "insurance": 450,
     "child_seat": 250,
     "additional_driver": 350,
-    "rfid_easytrip": 150,
 }
 TAX_NUMERATOR = 112  # 100% + 12% Philippine VAT
 TAX_DENOMINATOR = 100
@@ -77,6 +77,30 @@ class ReservationService:
         if customer is None or not customer.is_active:
             raise HTTPException(404, f"Customer with id {customer_id} was not found")
         return customer
+
+    def _walk_in_customer(self, db: Session, data: ReservationCreate) -> User:
+        """Create a guest customer record for a walk-in with no account."""
+        name = (data.driver_name or "").strip()
+        phone = (data.driver_phone or "").strip()
+        license_no = (data.driver_license_no or "").strip().upper()
+        if len(name) < 2:
+            raise HTTPException(422, "Enter the walk-in customer's full name")
+        if len(phone) < 7:
+            raise HTTPException(422, "Enter the walk-in customer's mobile number")
+        if len(license_no) < 4:
+            raise HTTPException(422, "Enter the driver's license number (min 4 characters)")
+        guest = User(
+            full_name=" ".join(name.split()),
+            email=f"walkin-{secrets.token_hex(5)}@guest.driveease.ph",
+            phone=phone,
+            license_number=license_no,
+            password_hash=hash_password(secrets.token_hex(16)),
+            role="customer",
+            is_active=True,
+        )
+        db.add(guest)
+        db.flush()
+        return guest
 
     def _validate_dates(self, start_date: datetime.date, end_date: datetime.date) -> int:
         if end_date < start_date:
@@ -134,8 +158,11 @@ class ReservationService:
     def create_reservation(
         self, db: Session, data: ReservationCreate, customer_id: int
     ) -> Reservation:
-        target_customer_id = data.customer_id or customer_id
-        self._require_customer(db, target_customer_id)
+        if data.walk_in:
+            target_customer_id = self._walk_in_customer(db, data).id
+        else:
+            target_customer_id = data.customer_id or customer_id
+            self._require_customer(db, target_customer_id)
         if data.start_date < datetime.date.today():
             raise HTTPException(422, "start_date cannot be in the past")
         days = self._validate_dates(data.start_date, data.end_date)
@@ -143,7 +170,11 @@ class ReservationService:
         try:
             car = self._require_car(db, data.car_id, lock=True)
             self._check_overlap(db, data.car_id, data.start_date, data.end_date)
-            values = data.model_dump(exclude={"customer_id"})
+            values = data.model_dump(exclude={"customer_id", "walk_in"})
+            if (values.get("driver_name") or "").strip():
+                values["driver_name"] = " ".join(values["driver_name"].split())
+            if values.get("driver_license_no"):
+                values["driver_license_no"] = values["driver_license_no"].strip().upper() or None
             values.update(
                 customer_id=target_customer_id,
                 total_price=self._calculate_total(car, days, data.addons),
@@ -210,6 +241,7 @@ class ReservationService:
                 if not car.is_available:
                     raise HTTPException(409, "Vehicle is currently unavailable")
                 car.is_available = False
+                car.status = "rented"
                 if not reservation.checked_out_at:
                     reservation.checked_out_at = _utc_now_naive()
             elif new_status == "completed":
@@ -219,6 +251,7 @@ class ReservationService:
                     reservation.returned_at = _utc_now_naive()
                 if not maintenance_repository.has_active_for_car(db, car.id):
                     car.is_available = True
+                    car.status = "available"
 
             for field, value in changes.items():
                 setattr(reservation, field, value)
@@ -261,6 +294,7 @@ class ReservationService:
                 reservation.internal_note = data.internal_note.strip()
             reservation.status = "on_rent"
             car.is_available = False
+            car.status = "rented"
 
             if data.deposit_amount > 0:
                 db.add(
@@ -418,8 +452,12 @@ class ReservationService:
                     )
 
             self.sync_payment_status(reservation)
-            if not maintenance_repository.has_active_for_car(db, car.id):
+            if maintenance_repository.has_active_for_car(db, car.id):
+                car.is_available = False
+                car.status = "maintenance"
+            else:
                 car.is_available = True
+                car.status = "available"
 
             db.commit()
             db.refresh(reservation)

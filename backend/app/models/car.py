@@ -1,7 +1,7 @@
 # datetime is used for the "created_at" column type.
 import datetime
 # The column types we need, plus func for the database-side "now()" default.
-from sqlalchemy import Boolean, DateTime, Float, Integer, String, func
+from sqlalchemy import Boolean, DateTime, Float, ForeignKey, Integer, String, func
 # Mapped / mapped_column give us typed columns (SQLAlchemy 2.0 style).
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -44,9 +44,22 @@ class Car(Base):
     rating: Mapped[float] = mapped_column(Float, default=0, nullable=False)
     image_url: Mapped[str | None] = mapped_column(String(500), nullable=True)
 
+    # Real-world fleet details used by the ERD and future reports.
+    color: Mapped[str | None] = mapped_column(String(30), nullable=True)
+    fuel_type: Mapped[str] = mapped_column(String(20), default="Gasoline", nullable=False)
+    odometer: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    branch_id: Mapped[int | None] = mapped_column(
+        Integer, ForeignKey("branches.id"), nullable=True, index=True
+    )
+
     # Whether the car can be rented right now. New rows default to True.
     is_available: Mapped[bool] = mapped_column(
         Boolean, default=True, nullable=False
+    )
+    # Explicit fleet status: available, rented, maintenance, or unavailable.
+    # This keeps "on rent" and "in maintenance" separate on every screen.
+    status: Mapped[str] = mapped_column(
+        String(20), default="available", nullable=False
     )
 
     # When the row was created. server_default=func.now() lets the DATABASE

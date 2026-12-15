@@ -52,6 +52,7 @@ class MaintenanceService:
             db.add(record)
             if data.status in {"open", "in_progress"}:
                 car.is_available = False
+                car.status = "maintenance"
             db.commit()
             db.refresh(record)
             return record
@@ -92,8 +93,12 @@ class MaintenanceService:
                         )
                     ):
                         car.is_available = True
+                        car.status = "available"
+                    elif on_rent is not None:
+                        car.status = "rented"
             elif car is not None:
                 car.is_available = False
+                car.status = "maintenance"
 
             db.commit()
             db.refresh(record)

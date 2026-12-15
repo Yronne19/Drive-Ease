@@ -11,7 +11,7 @@ This repository contains our Car Rental Management System.
 | Python | Programming language |
 | Flet | Desktop frontend |
 | FastAPI | Backend API |
-| MySQL | Database |
+| MySQL (Laragon) | Database |
 | Git | Version control |
 | GitHub | Team collaboration |
 
@@ -30,6 +30,7 @@ Install the following:
 2. [Git](https://git-scm.com/downloads)
 3. [Visual Studio Code](https://code.visualstudio.com/)
 4. [GitHub Account](https://github.com/)
+5. [Laragon](https://laragon.org/download/) (with MySQL/MariaDB)
 
 Recommended VS Code extensions:
 - Python
@@ -218,7 +219,7 @@ Let's build DriveEase together!
 **Frontend:** Python + Flet  
 **Flet Documentation:** https://flet.dev/docs/  
 **Backend:** Python + FastAPI  
-**Database:** MySQL  
+**Database:** MySQL (Laragon)  
 **Collaboration:** Git + GitHub
 
 **Repository:** https://github.com/Yronne19/Drive-Ease.git

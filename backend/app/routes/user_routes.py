@@ -9,7 +9,13 @@ from sqlalchemy.orm import Session
 from app.database.connection import get_db
 from app.dependencies import get_current_user, require_staff
 from app.models.user import User
-from app.schemas.user import AdminUserCreate, ProfilePictureUpload, UserRead, UserUpdate
+from app.schemas.user import (
+    AdminUserCreate,
+    PasswordResetRequest,
+    ProfilePictureUpload,
+    UserRead,
+    UserUpdate,
+)
 from app.service.user_service import user_service
 
 router = APIRouter(prefix="/users", tags=["Customers"])
@@ -106,6 +112,26 @@ def upload_profile_picture(
     return current_user
 
 
+@router.post(
+    "/{user_id}/reset-password",
+    status_code=status.HTTP_204_NO_CONTENT,
+    summary="Reset a customer password (staff/admin)",
+)
+def reset_password(
+    user_id: int,
+    payload: PasswordResetRequest,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_staff),
+) -> None:
+    target = user_service.get_user(db, user_id)
+    if current_user.role != "admin" and target.role != "customer":
+        raise HTTPException(
+            status_code=403,
+            detail="Staff can only reset customer passwords",
+        )
+    user_service.reset_password(db, user_id, payload.new_password)
+
+
 @router.get("/{user_id}", response_model=UserRead, summary="Get one user")
 def get_user(
     user_id: int,
@@ -126,8 +152,12 @@ def update_user(
 ) -> UserRead:
     if current_user.role not in {"admin", "staff"} and current_user.id != user_id:
         raise HTTPException(status_code=403, detail="You cannot update this customer")
-    if (payload.role is not None or payload.is_active is not None) and current_user.role != "admin":
-        raise HTTPException(status_code=403, detail="Only administrators can change roles or account status")
+    target = user_service.get_user(db, user_id)
+    if current_user.role != "admin":
+        if payload.role is not None or payload.is_active is not None:
+            raise HTTPException(status_code=403, detail="Only administrators can change roles or account status")
+        if target.role != "customer":
+            raise HTTPException(status_code=403, detail="Staff can only update customer accounts")
     if current_user.id == user_id:
         if payload.is_active is False:
             raise HTTPException(status_code=409, detail="You cannot deactivate your own account")

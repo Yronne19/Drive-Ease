@@ -28,6 +28,8 @@ def create_reservation(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ) -> ReservationRead:
+    if payload.walk_in and current_user.role not in {"admin", "staff"}:
+        raise HTTPException(403, "Only staff can create walk-in bookings")
     if (
         payload.customer_id
         and payload.customer_id != current_user.id

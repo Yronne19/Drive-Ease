@@ -43,18 +43,12 @@ VEHICLES: tuple[Vehicle, ...] = (
 )
 
 LOCATIONS: tuple[str, ...] = (
-    "Makati CBD Branch",
-    "NAIA Terminal 3 (Manila)",
-    "BGC Taguig Hub",
-    "Quezon City North",
-    "Cebu Mactan Airport",
+    "Tagum City Davao Del Norte",
 )
 
 ADD_ONS: tuple[AddOn, ...] = (
-    AddOn("insurance", "Comprehensive insurance", 450),
     AddOn("child_seat", "Child safety seat", 250),
     AddOn("additional_driver", "Additional driver", 350),
-    AddOn("rfid_easytrip", "Autosweep / Easytrip RFID", 150),
 )
 
 PAYMENT_METHODS: tuple[tuple[str, str], ...] = (
@@ -84,7 +78,7 @@ class ReservationDraft:
     vehicle_id: int | None = None
     vehicle_data: Vehicle | None = field(default=None, repr=False)
     pickup_location: str = LOCATIONS[0]
-    dropoff_location: str = LOCATIONS[1]
+    dropoff_location: str = LOCATIONS[0]
     pickup_date: str = field(
         default_factory=lambda: (date.today() + timedelta(days=1)).strftime("%b %d, %Y")
     )
@@ -94,9 +88,10 @@ class ReservationDraft:
     )
     dropoff_time: str = "09:00 AM"
     days: int = 3
-    addons: set[str] = field(default_factory=lambda: {"insurance"})
+    addons: set[str] = field(default_factory=set)
     driver_name: str = ""
     driver_phone: str = ""
+    driver_license_no: str = ""
     internal_note: str = ""
 
     @property

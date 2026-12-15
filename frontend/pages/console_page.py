@@ -13,6 +13,8 @@ from typing import Any, Callable
 import flet as ft
 
 from assets.styles import AppTheme
+from components.datetime_fields import DateField, TimeField
+from components.state import BrowseFilters
 from pages.settings_panel import SettingsPanel
 from services.api_client import ApiClient, ApiError
 from utils.formatters import money_value, parse_money_input
@@ -58,6 +60,9 @@ class ConsoleShell(SettingsPanel):
         self.payments: list[dict[str, Any]] = []
         self.payment_summary: dict[str, Any] = {}
         self.maintenance_records: list[dict[str, Any]] = []
+        self.browse_state = BrowseFilters()
+        self.car_image_picker = ft.FilePicker()
+        self.page.services.append(self.car_image_picker)
 
         self._init_settings()
 
@@ -115,6 +120,7 @@ class ConsoleShell(SettingsPanel):
         self.refresh()
 
     def _handle_resize(self, _event: ft.ControlEvent | None = None) -> None:
+        self._sync_dialog_size()
         compact = self._available_width() < 860
         if compact != self.compact:
             self.compact = compact
@@ -639,6 +645,8 @@ class ConsoleShell(SettingsPanel):
             "late": (c["danger_soft"], c["danger_text"], "Late return"),
             "available": (c["positive"], c["positive_text"], "Available"),
             "rented": (c["warning"], c["warning_text"], "Rented"),
+            "maintenance": (c["blue_soft"], c["blue_text"], "Maintenance"),
+            "unavailable": (c["soft"], c["muted"], "Unavailable"),
         }
         background, foreground, label = styles.get(
             key,
@@ -650,6 +658,130 @@ class ConsoleShell(SettingsPanel):
             border_radius=5,
             content=ft.Text(label, size=8, color=foreground, no_wrap=True),
         )
+
+    def _car_status(self, car: dict[str, Any]) -> str:
+        """Return available, rented, maintenance or unavailable for a car."""
+        status = str(car.get("status") or "").strip().lower()
+        available = bool(car.get("is_available", True))
+        if status in {"rented", "maintenance", "unavailable"}:
+            return status
+        if status == "available" and available:
+            return "available"
+        if available:
+            return "available"
+        car_id = car.get("id")
+        if any(
+            int(record.get("car_id") or 0) == int(car_id or 0)
+            and str(record.get("status", "")) != "completed"
+            for record in self.maintenance_records
+        ):
+            return "maintenance"
+        if any(
+            int((item.get("car_id") or 0)) == int(car_id or 0)
+            and item.get("status") == "on_rent"
+            for item in self.reservations
+        ):
+            return "rented"
+        return "unavailable"
+
+    # ---------- dialog helpers ----------
+
+    def _dialog_title(self, icon: str, title: str, subtitle: str = "") -> ft.Row:
+        c = self.c
+        parts: list[ft.Control] = []
+        if icon:
+            parts.append(ft.Container(
+                width=38, height=38, border_radius=10, bgcolor=c["soft"],
+                alignment=ft.Alignment(0, 0),
+                content=ft.Icon(icon, size=19, color=c["primary"]),
+            ))
+        texts = [ft.Text(title, size=15.5, weight=ft.FontWeight.BOLD, color=c["text"])]
+        if subtitle:
+            texts.append(ft.Text(subtitle, size=10, color=c["muted"], no_wrap=False))
+        parts.append(ft.Column(spacing=1, tight=True, expand=True, controls=texts))
+        return ft.Row(
+            spacing=11,
+            vertical_alignment=ft.CrossAxisAlignment.CENTER,
+            controls=parts,
+        )
+
+    def _form_section(
+        self,
+        title: str,
+        controls: list[ft.Control],
+        icon: str | None = None,
+    ) -> ft.Column:
+        c = self.c
+        header: list[ft.Control] = []
+        if icon:
+            header.append(ft.Icon(icon, size=13, color=c["muted"]))
+        header.append(ft.Text(title.upper(), size=8.5, weight=ft.FontWeight.W_600, color=c["muted"]))
+        return ft.Column(spacing=8, controls=[
+            ft.Row(spacing=5, vertical_alignment=ft.CrossAxisAlignment.CENTER, controls=header),
+            *controls,
+        ])
+
+    def _form_row(self, *controls: ft.Control) -> ft.ResponsiveRow:
+        return ft.ResponsiveRow(spacing=10, run_spacing=10, controls=[
+            ft.Container(col={"xs": 12, "sm": 6}, content=control) for control in controls
+        ])
+
+    def _dialog_width(self, width: int) -> int:
+        """Shrink a dialog to the current window width with a small margin."""
+        page_width = int(self.page.width or 1280)
+        return max(280, min(width, page_width - 96))
+
+    def _sync_dialog_size(self) -> None:
+        """Re-fit the open form dialog after the window is resized."""
+        entry = getattr(self, "_open_form_dialog", None)
+        if not entry:
+            return
+        dialog, base_width = entry
+        content = dialog.content
+        if content is None or not dialog.open:
+            return
+        new_width = self._dialog_width(base_width)
+        if content.width != new_width:
+            content.width = new_width
+            self.page.update()
+
+    def _form_dialog(
+        self,
+        icon: str,
+        title: str,
+        subtitle: str,
+        sections: list[ft.Control],
+        submit_label: str,
+        submit: Callable,
+        width: int = 420,
+    ) -> None:
+        c = self.c
+        dialog = ft.AlertDialog(
+            modal=True,
+            scrollable=True,
+            bgcolor=c["card"],
+            shape=ft.RoundedRectangleBorder(radius=16),
+            title=self._dialog_title(icon, title, subtitle),
+            content=ft.Container(
+                width=self._dialog_width(width),
+                content=ft.Column(tight=True, spacing=16, controls=sections),
+            ),
+            actions=[
+                ft.TextButton("Cancel", on_click=lambda _e: self.page.pop_dialog()),
+                ft.FilledButton(
+                    submit_label,
+                    on_click=submit,
+                    style=ft.ButtonStyle(
+                        bgcolor=c["accent"],
+                        color=c["on_accent"],
+                        shape=ft.RoundedRectangleBorder(radius=8),
+                        padding=ft.Padding.symmetric(horizontal=16, vertical=10),
+                    ),
+                ),
+            ],
+        )
+        self._open_form_dialog = (dialog, width)
+        self.page.show_dialog(dialog)
 
     # ---------- data ----------
 
@@ -778,6 +910,14 @@ class ConsoleShell(SettingsPanel):
                 on_click=lambda _e, item=reservation: self._return_dialog(item),
                 style=ft.ButtonStyle(color=c["primary"], padding=ft.Padding.symmetric(horizontal=4)),
             ))
+        if status in {"confirmed", "on_rent"}:
+            buttons.insert(0, ft.TextButton(
+                "Edit",
+                height=24,
+                tooltip="Edit reservation details",
+                on_click=lambda _e, item=reservation: self._edit_reservation_dialog(item),
+                style=ft.ButtonStyle(color=c["warning_text"], padding=ft.Padding.symmetric(horizontal=4)),
+            ))
         if not buttons:
             buttons.append(ft.Text("—", size=9, color=c["muted"]))
         return ft.Row(spacing=2, controls=buttons)
@@ -833,6 +973,7 @@ class ConsoleShell(SettingsPanel):
         c = self.c
         self.page.show_dialog(ft.AlertDialog(
             modal=True,
+            scrollable=True,
             bgcolor=c["card"],
             title=ft.Text("Cancel this reservation?", color=c["text"]),
             content=ft.Text(
@@ -854,6 +995,94 @@ class ConsoleShell(SettingsPanel):
     def _cancel_after_confirm(self, reservation: dict[str, Any], status: str) -> None:
         self.page.pop_dialog()
         self._change_status(reservation, status)
+
+    def _edit_reservation_dialog(self, reservation: dict[str, Any]) -> None:
+        from utils.models import LOCATIONS
+
+        c = self.c
+        start_field = DateField(
+            c, "Pick-up date", str(reservation.get("start_date", "")),
+            date_format="%Y-%m-%d", plain=True,
+        )
+        end_field = DateField(
+            c, "Return date", str(reservation.get("end_date", "")),
+            date_format="%Y-%m-%d", plain=True,
+        )
+        pickup_value = str(reservation.get("pickup_location") or LOCATIONS[0])
+        dropoff_value = str(reservation.get("dropoff_location") or LOCATIONS[0])
+        pickup_loc = ft.Dropdown(
+            label="Pick-up branch",
+            value=pickup_value if pickup_value in LOCATIONS else LOCATIONS[0],
+            options=[ft.dropdown.Option(loc) for loc in LOCATIONS],
+            text_size=12, height=52, border=ft.InputBorder.NONE, border_radius=8,
+            filled=True, fill_color=c["soft"],
+        )
+        dropoff_loc = ft.Dropdown(
+            label="Return branch",
+            value=dropoff_value if dropoff_value in LOCATIONS else LOCATIONS[0],
+            options=[ft.dropdown.Option(loc) for loc in LOCATIONS],
+            text_size=12, height=52, border=ft.InputBorder.NONE, border_radius=8,
+            filled=True, fill_color=c["soft"],
+        )
+        pickup_time = TimeField(c, "Pick-up time", str(reservation.get("pickup_time") or ""), plain=True)
+        dropoff_time = TimeField(c, "Return time", str(reservation.get("dropoff_time") or ""), plain=True)
+        note_field = self._field("Internal note (optional)", str(reservation.get("internal_note") or ""))
+
+        def submit(_e: ft.ControlEvent) -> None:
+            payload: dict[str, Any] = {}
+            start = (start_field.value or "").strip()
+            end = (end_field.value or "").strip()
+            if not start or not end:
+                self.show_message("Enter the pick-up and return dates.")
+                return
+            if start != str(reservation.get("start_date", "")):
+                payload["start_date"] = start
+            if end != str(reservation.get("end_date", "")):
+                payload["end_date"] = end
+            if pickup_loc.value and pickup_loc.value != pickup_value:
+                payload["pickup_location"] = pickup_loc.value
+            if dropoff_loc.value and dropoff_loc.value != dropoff_value:
+                payload["dropoff_location"] = dropoff_loc.value
+            ptime = (pickup_time.value or "").strip() or None
+            if ptime != (reservation.get("pickup_time") or None):
+                payload["pickup_time"] = ptime
+            dtime = (dropoff_time.value or "").strip() or None
+            if dtime != (reservation.get("dropoff_time") or None):
+                payload["dropoff_time"] = dtime
+            note = (note_field.value or "").strip() or None
+            if note != (reservation.get("internal_note") or None):
+                payload["internal_note"] = note
+            if not payload:
+                self.show_message("No changes to save.")
+                return
+            try:
+                self.api.update_reservation(int(reservation["id"]), payload)
+            except ApiError as exc:
+                self.show_message(str(exc))
+                return
+            self.page.pop_dialog()
+            self.load_reservations(force=True)
+            self.show_message(f"{reservation.get('reference', 'Reservation')} updated.")
+            self.refresh()
+
+        self._form_dialog(
+            icon=ft.Icons.EDIT_CALENDAR,
+            title=f"Edit reservation · {reservation.get('reference', '')}",
+            subtitle=f"{self._customer_name(reservation)} · {self._car_name(reservation)}",
+            sections=[
+                self._form_section("Rental dates", [
+                    self._form_row(start_field, end_field),
+                    self._form_row(pickup_time, dropoff_time),
+                ], ft.Icons.CALENDAR_MONTH_OUTLINED),
+                self._form_section("Branches", [
+                    self._form_row(pickup_loc, dropoff_loc),
+                ], ft.Icons.STORE_MALL_DIRECTORY_OUTLINED),
+                self._form_section("Internal note", [note_field], ft.Icons.STICKY_NOTE_2_OUTLINED),
+            ],
+            submit_label="Save changes",
+            submit=submit,
+            width=470,
+        )
 
     def _checkout_dialog(self, reservation: dict[str, Any]) -> None:
         from utils.models import FUEL_LEVELS, PAYMENT_METHODS
@@ -926,10 +1155,11 @@ class ConsoleShell(SettingsPanel):
 
         self.page.show_dialog(ft.AlertDialog(
             modal=True,
+            scrollable=True,
             bgcolor=c["card"],
             title=ft.Text(f"Vehicle handover · {reservation.get('reference', '')}", color=c["text"]),
             content=ft.Container(
-                width=520,
+                width=self._dialog_width(520),
                 content=ft.Column(tight=True, spacing=10, controls=[
                     ft.Text(f"{self._customer_name(reservation)} · {self._car_name(reservation)}", size=11, weight=ft.FontWeight.W_600, color=c["primary"]),
                     ft.Text(f"Balance due: {self._money(remaining)}", size=10, color=c["muted"]),
@@ -969,7 +1199,7 @@ class ConsoleShell(SettingsPanel):
         est_balance = max(0, grand_total - paid)
 
         odo_out = int(reservation.get("odometer_out") or 0)
-        date_field = self._field("Actual return date (YYYY-MM-DD)", today_iso)
+        date_field = DateField(c, "Actual return date", today_iso, date_format="%Y-%m-%d", plain=True)
         odo_field = self._field(f"Odometer in (out: {odo_out} km)", str(odo_out))
         fuel_drop = ft.Dropdown(
             label="Fuel level in",
@@ -1026,10 +1256,11 @@ class ConsoleShell(SettingsPanel):
 
         self.page.show_dialog(ft.AlertDialog(
             modal=True,
+            scrollable=True,
             bgcolor=c["card"],
             title=ft.Text(f"Return & settlement · {reservation.get('reference', '')}", color=c["text"]),
             content=ft.Container(
-                width=540,
+                width=self._dialog_width(540),
                 content=ft.Column(tight=True, spacing=10, controls=[
                     ft.Text(
                         f"Overdue days: {overdue_days} (est. late fee: {self._money(est_late)}) · Est. balance due: {self._money(est_balance)}",

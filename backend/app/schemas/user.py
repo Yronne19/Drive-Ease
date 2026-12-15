@@ -22,6 +22,7 @@ class UserBase(BaseModel):
     phone: str | None = Field(
         default=None, max_length=30, examples=["09171234567"]
     )
+    license_number: str | None = Field(default=None, max_length=50)
 
 
 # UserCreate is the body of POST /users and /auth/register.
@@ -42,6 +43,7 @@ class UserUpdate(BaseModel):
     email: str | None = Field(default=None, min_length=5, max_length=120)
     # Phone, optional.
     phone: str | None = Field(default=None, max_length=30)
+    license_number: str | None = Field(default=None, max_length=50)
     role: str | None = Field(default=None, pattern="^(customer|staff|admin)$")
     is_active: bool | None = None
     preferences: dict[str, Any] | None = None
@@ -61,6 +63,10 @@ class UserRead(UserBase):
     # from_attributes=True lets Pydantic read attributes of a SQLAlchemy object
     # (user.full_name, user.id, ...) instead of only dictionaries.
     model_config = ConfigDict(from_attributes=True)
+
+
+class PasswordResetRequest(BaseModel):
+    new_password: str = Field(..., min_length=8, max_length=128)
 
 
 class ProfilePictureUpload(BaseModel):

@@ -203,11 +203,22 @@ class ReservationPage:
         draft = self.read_draft()
         if self.form is not None:
             name_missing = not draft.driver_name.strip()
+            phone_value = "".join(ch for ch in draft.driver_phone if ch.isdigit())
+            phone_missing = len(phone_value) < 7
+            license_value = draft.driver_license_no.strip()
+            license_missing = len(license_value) < 4
             self.form.set_name_error(
                 "Please enter the driver's full name" if name_missing else None
             )
+            self.form.set_phone_error(
+                "Enter a valid mobile number" if phone_missing else None
+            )
+            self.form.set_license_error(
+                "Enter the driver's license number (min 4 characters)"
+                if license_missing else None
+            )
             self.page.update()
-            if name_missing:
+            if name_missing or phone_missing or license_missing:
                 return
 
         breakdown = self.pricing.calculate(draft.vehicle, draft.days, draft.addons)
@@ -229,7 +240,7 @@ class ReservationPage:
                     "car_id": draft.vehicle_id,
                     "start_date": pickup,
                     "end_date": dropoff,
-                    "pickup_location": draft.pickup_location,
+                    "pickup_location": "",
                     "dropoff_location": draft.dropoff_location,
                     "pickup_time": draft.pickup_time,
                     "dropoff_time": draft.dropoff_time,
@@ -237,6 +248,7 @@ class ReservationPage:
                     "internal_note": draft.internal_note or None,
                     "driver_name": draft.driver_name,
                     "driver_phone": draft.driver_phone or None,
+                    "driver_license_no": draft.driver_license_no or None,
                 }
             )
         except ApiError as exc:

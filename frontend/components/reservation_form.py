@@ -2,13 +2,14 @@
 
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import date, datetime
 from typing import Callable
 
 import flet as ft
 
 from assets.styles import Palette
 from components.base import Component
+from components.datetime_fields import DateField, TimeField
 from components.inputs import StyledCheckbox, StyledDropdown, StyledTextField
 from utils.models import ADD_ONS, LOCATIONS, VEHICLES, ReservationDraft
 from utils.formatters import money
@@ -42,13 +43,39 @@ class ReservationForm(Component):
             expand=True,
         )
         self.profile_email = ft.Text(profile_email, size=10, color=palette.muted)
-        self.pickup_location = self._location_dropdown("Pick-up location", draft.pickup_location)
+        self.driver_phone = StyledTextField(
+            palette,
+            label="Mobile number",
+            value=draft.driver_phone,
+            prefix_icon=ft.Icons.PHONE_OUTLINED,
+            expand=True,
+            on_change=self._handle_change,
+        )
+        self.driver_license_no = StyledTextField(
+            palette,
+            label="Driver's license no. (LTO)",
+            value=draft.driver_license_no,
+            prefix_icon=ft.Icons.BADGE_OUTLINED,
+            expand=True,
+            on_change=self._handle_change,
+        )
+        self.pickup_location = self._location_dropdown("Pickup location", draft.pickup_location)
         self.dropoff_location = self._location_dropdown("Return location", draft.dropoff_location)
 
-        self.pickup_date = self._text_field("Pick-up date", draft.pickup_date, ft.Icons.CALENDAR_TODAY)
-        self.pickup_time = self._text_field("Pick-up time", draft.pickup_time, ft.Icons.ACCESS_TIME)
-        self.dropoff_date = self._text_field("Return date", draft.dropoff_date, ft.Icons.CALENDAR_TODAY)
-        self.dropoff_time = self._text_field("Return time", draft.dropoff_time, ft.Icons.ACCESS_TIME)
+        self.pickup_date = DateField(
+            palette, "Pick-up date", draft.pickup_date,
+            on_change=self._handle_change, min_date=date.today(),
+        )
+        self.pickup_time = TimeField(
+            palette, "Pick-up time", draft.pickup_time, on_change=self._handle_change,
+        )
+        self.dropoff_date = DateField(
+            palette, "Return date", draft.dropoff_date,
+            on_change=self._handle_change, min_date=date.today(),
+        )
+        self.dropoff_time = TimeField(
+            palette, "Return time", draft.dropoff_time, on_change=self._handle_change,
+        )
 
         self.vehicle = StyledDropdown(
             palette,
@@ -75,14 +102,25 @@ class ReservationForm(Component):
             on_change=self._handle_change,
         )
 
-    def _location_dropdown(self, label: str, value: str) -> StyledDropdown:
-        return StyledDropdown(
-            self.palette,
+    def _location_dropdown(self, label: str, value: str) -> ft.Dropdown:
+        p = self.palette
+        return ft.Dropdown(
             label=label,
             value=value,
             expand=True,
             options=[ft.dropdown.Option(location) for location in LOCATIONS],
             on_select=self._handle_change,
+            height=52,
+            text_size=12,
+            content_padding=ft.Padding.symmetric(horizontal=12, vertical=10),
+            label_style=ft.TextStyle(size=10, color=p.muted),
+            text_style=ft.TextStyle(size=12, color=p.text),
+            border=ft.InputBorder.NONE,
+            border_radius=8,
+            filled=True,
+            fill_color=p.soft,
+            bgcolor=p.soft,
+            color=p.text,
         )
 
     def _label(self, text: str) -> ft.Text:
@@ -168,12 +206,19 @@ class ReservationForm(Component):
             days=self._rental_days(),
             addons={key for key, box in self.addon_boxes.items() if box.value},
             driver_name=self.profile_name.value or "",
-            driver_phone=self.draft.driver_phone,
+            driver_phone=(self.driver_phone.value or "").strip(),
+            driver_license_no=(self.driver_license_no.value or "").strip().upper(),
             internal_note=self.internal_note.value or "",
         )
 
     def set_name_error(self, message: str | None) -> None:
         self.profile_name.error_text = message
+
+    def set_phone_error(self, message: str | None) -> None:
+        self.driver_phone.error_text = message
+
+    def set_license_error(self, message: str | None) -> None:
+        self.driver_license_no.error_text = message
 
     # ----- layout -----
 
@@ -206,6 +251,15 @@ class ReservationForm(Component):
                                 ),
                             ),
                         ],
+                    ),
+                    ft.ResponsiveRow(spacing=12, controls=[
+                        ft.Container(col={"xs": 12, "sm": 6}, content=self.driver_phone),
+                        ft.Container(col={"xs": 12, "sm": 6}, content=self.driver_license_no),
+                    ]),
+                    ft.Text(
+                        "A valid driver's license is required at vehicle handover.",
+                        size=10,
+                        color=p.muted,
                     ),
                     ft.Divider(height=1, color=p.border),
                     self._label("Rental schedule"),
