@@ -93,6 +93,14 @@ class ApiClient:
     def update_user(self, user_id: int, payload: dict[str, Any]) -> dict[str, Any]:
         return self._request("PUT", f"/users/{user_id}", payload)
 
+    def reset_user_password(self, user_id: int, new_password: str) -> None:
+        """Set a new password for a customer account. Staff and admins only."""
+        self._request(
+            "POST",
+            f"/users/{user_id}/reset-password",
+            {"new_password": new_password},
+        )
+
     def upload_profile_picture(self, filename: str, content: bytes) -> dict[str, Any]:
         encoded = base64.b64encode(content).decode("ascii")
         return self._request(

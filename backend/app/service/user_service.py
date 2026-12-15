@@ -1,5 +1,6 @@
 # HTTPException lets us stop a request and send a proper error status.
 # "status" holds readable names such as 404_NOT_FOUND.
+from app.core.security import hash_password
 from fastapi import HTTPException, status
 # Session is the database conversation type for the hints below.
 from sqlalchemy.orm import Session
@@ -63,6 +64,8 @@ class UserService:
             data.full_name = " ".join(data.full_name.split())
         if data.phone is not None:
             data.phone = data.phone.strip() or None
+        if data.license_number is not None:
+            data.license_number = data.license_number.strip() or None
         # Only re-check uniqueness if the client sends a DIFFERENT email.
         if data.email is not None and data.email != user.email:
             # Is the new email already taken by another customer?
@@ -77,6 +80,12 @@ class UserService:
                 )
         # All rules passed, so apply the changes.
         return user_repository.update(db, user, data)
+
+    def reset_password(self, db: Session, user_id: int, new_password: str) -> None:
+        """Set a new password for an account (staff/admin support flow)."""
+        user = self.get_user(db, user_id)
+        user.password_hash = hash_password(new_password)
+        db.commit()
 
     # Delete a customer after making sure it exists.
     def delete_user(self, db: Session, user_id: int) -> None:

@@ -2,11 +2,18 @@
 
 FastAPI + SQLAlchemy backend for the DriveEase frontend.
 
-## Laragon / MySQL setup
+## Laragon MySQL setup (local)
 
-1. Start **MySQL** in Laragon.
-2. Run `database/laragon_setup.sql` in HeidiSQL or phpMyAdmin.
-3. Copy `.env.example` to `.env` and update `DATABASE_URL` and `SECRET_KEY`.
+The database runs on the local MySQL/MariaDB server in Laragon.
+
+1. Open Laragon and click **Start All** so MySQL is running.
+2. Create the database `drive_ease`. Open Laragon **Database** (HeidiSQL) or
+   run `database/laragon_setup.sql` as root. It creates:
+   `CREATE DATABASE drive_ease CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;`
+3. Go to the `backend` folder and open `.env`. Set your Laragon root password
+   in `DATABASE_URL` (leave it empty if root has no password):
+   `DATABASE_URL=mysql+pymysql://root:@127.0.0.1:3306/drive_ease?charset=utf8mb4`
+   If the password has `@` or `#`, URL-encode it (for example `@` becomes `%40`).
 4. Install dependencies and start the API:
 
 ```powershell
@@ -16,28 +23,46 @@ pip install -r requirements.txt
 uvicorn app.main:app --reload
 ```
 
-To add the three cars used by the current frontend reference, run:
+Tables are created in `drive_ease` on the first run. To load the sample
+accounts and fleet cars, run these from the `backend` folder:
 
 ```powershell
+python -m database.seed_users
 python -m database.seed_cars
 ```
 
+Seed accounts (for local testing only):
+
+| Role | Email | Password |
+|---|---|---|
+| Admin | `admin@driveease.ph` | `Admin@DriveEase2026` |
+| Staff | `staff@driveease.ph` | `Staff@DriveEase2026` |
+| Customer | `customer@driveease.ph` | `Customer@2026` |
+
 The API documentation is available at `http://127.0.0.1:8000/docs`.
+
+`database/laragon_setup.sql` creates the database. `database/drive_ease_schema.sql`
+is an optional full schema reference. The backend creates its own tables with
+SQLAlchemy on startup, so you only need to create the empty `drive_ease` database.
 
 ## Initial API contract
 
 - `POST /auth/register` — create a customer and receive a bearer token.
 - `POST /auth/login` — authenticate with email and password.
 - `GET /auth/me` — read the signed-in user.
+- `POST /auth/change-password` — change the signed-in user's password.
 - `GET /dashboard/overview` — overview metrics and upcoming reservations.
 - `GET /cars` — public fleet browsing. Supports `search`, `available_only=true`, and date-aware `available_from` plus `available_to` filters.
-- `POST/PUT/DELETE /cars` — staff/admin only.
+- `POST/PUT/DELETE /cars` — staff and admin can manage the fleet.
+- `POST /cars/{id}/image` — admin only.
 - `GET /reservations` — signed-in user's reservations; staff/admin see all.
 - `POST /reservations` — create a reservation. The server calculates `total_price` from the selected car and add-ons.
-
-Monetary values are integer Philippine pesos inside the application and API. The SQLAlchemy money type converts them at the database boundary to the existing `DECIMAL(..., 2)` columns, keeping storage/reporting compatible without using floating-point money arithmetic in the system.
 - `PUT/DELETE /reservations/{id}` — update or cancel an owned reservation; staff/admin can manage any reservation. DELETE marks a reservation as `cancelled` so rental history is preserved.
 - `GET /users` — staff/admin only. `GET/PUT /users/{id}` — the signed-in user or staff/admin. `DELETE /users/{id}` — staff/admin only and deactivates the account instead of removing rental history.
+- `GET/POST /payments` and `GET /payments/summary` — payment ledger.
+- `GET/POST/PUT /maintenance` — maintenance logs (list: staff/admin; create/update: admin).
+
+Monetary values are integer Philippine pesos inside the application and API. The SQLAlchemy money type converts them at the database boundary to `DECIMAL(..., 2)` columns, keeping storage/reporting compatible without using floating-point money arithmetic in the system.
 
 Send the token on protected requests:
 
@@ -45,7 +70,8 @@ Send the token on protected requests:
 Authorization: Bearer <access_token>
 ```
 
-The current database initialization uses SQLAlchemy `create_all`. It is suitable for this first local setup; a migration tool should be added before changing an existing production schema.
+The current database initialization uses SQLAlchemy `create_all` plus the
+idempotent `ensure_schema` helper. It works with the local Laragon MySQL setup.
 
 After registering your own account, promote it to staff only when needed for fleet management:
 

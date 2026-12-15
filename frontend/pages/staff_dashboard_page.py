@@ -12,6 +12,7 @@ from typing import Any
 import flet as ft
 
 from pages.console_page import ConsoleShell
+from services.api_client import ApiError
 
 
 class StaffDashboard(ConsoleShell):
@@ -23,6 +24,7 @@ class StaffDashboard(ConsoleShell):
         ("reservations", "Reservations", ft.Icons.CALENDAR_MONTH),
         ("checkin", "Check-in & returns", ft.Icons.LOGIN),
         ("fleet", "Fleet availability", ft.Icons.DIRECTIONS_CAR_FILLED),
+        ("team", "Team & access", ft.Icons.GROUP),
         ("settings", "Settings", ft.Icons.SETTINGS_OUTLINED),
     )
 
@@ -32,6 +34,7 @@ class StaffDashboard(ConsoleShell):
             "reservations": self.reservations_screen,
             "checkin": self.checkin,
             "fleet": self.fleet_screen,
+            "team": self.team_screen,
             "settings": self.settings,
         }
 
@@ -237,6 +240,8 @@ class StaffDashboard(ConsoleShell):
     def fleet_screen(self) -> None:
         c = self.c
         self.load_cars(force=True)
+        self.load_maintenance(force=True)
+        self.load_reservations(force=True)
         query = self.search_text.strip().lower()
         cars = [
             car for car in self.cars
@@ -255,7 +260,7 @@ class StaffDashboard(ConsoleShell):
                 ]),
                 self._text(car.get("plate_number", "—")),
                 self._text(f"{self._money(car.get('price_per_day'))} / day"),
-                self._status_pill("available" if available else "rented"),
+                self._status_pill(self._car_status(car)),
                 ft.Switch(
                     value=available,
                     active_color=c["primary"],
@@ -279,13 +284,111 @@ class StaffDashboard(ConsoleShell):
             ])),
         ]))
 
+    # ---------- team & access (password reset only) ----------
 
-def main(page: ft.Page) -> None:
-    """Run the full application; the role of the account picks the workspace."""
-    from app import DriveEaseApp
+    def team_screen(self) -> None:
+        c = self.c
+        self.load_users(force=True)
+        query = self.search_text.strip().lower()
+        users = [
+            user for user in self.users
+            if not query
+            or query in str(user.get("full_name", "")).lower()
+            or query in str(user.get("email", "")).lower()
+            or query in str(user.get("role", "")).lower()
+        ]
+        rows = [self._staff_team_row(user) for user in users]
+        counts = {
+            "staff": sum(1 for user in self.users if user.get("role") == "staff"),
+            "customer": sum(1 for user in self.users if user.get("role") == "customer"),
+        }
+        self._mount(self._screen("Team & access", [
+            self._heading(
+                "Team & access",
+                "Help customers reset a forgotten password. You cannot change account roles.",
+            ),
+            self._metric_cards([
+                ("Accounts", str(len(self.users)), "All registered accounts", None),
+                ("Staff", str(counts["staff"]), "Operations access", None),
+                ("Customers", str(counts["customer"]), "Client accounts", None),
+                ("Role changes", "Admin only", "Roles stay locked for staff", c["muted"]),
+            ]),
+            self._surface(ft.Column(spacing=12, controls=[
+                self._card_title("Accounts", subtitle="Select Manage on a customer account to set a new password."),
+                ft.Row(controls=[self._search_box("Search by name, email or role", self._set_search)]),
+                self._table(
+                    ("Name", "Email", "Phone", "Role", "Status", "Joined", "Actions"),
+                    rows,
+                    (14, 18, 10, 8, 7, 10, 8),
+                    empty_text="No accounts match this search.",
+                ),
+            ])),
+        ]))
 
-    DriveEaseApp().start(page)
+    def _staff_team_row(self, user: dict[str, Any]) -> list[ft.Control]:
+        is_customer = str(user.get("role", "")).lower() == "customer"
+        action: ft.Control
+        if is_customer:
+            action = ft.TextButton(
+                "Reset password",
+                height=24,
+                on_click=lambda _e, u=user: self._reset_customer_password_dialog(u),
+                style=ft.ButtonStyle(color=self.c["primary"], padding=ft.Padding.symmetric(horizontal=4)),
+            )
+        else:
+            action = self._text("—", muted=True)
+        return [
+            self._text(user.get("full_name", "—"), bold=True),
+            self._text(user.get("email", "—")),
+            self._text(user.get("phone") or "—", muted=True),
+            self._text(str(user.get("role", "—")).title()),
+            self._status_pill("active" if user.get("is_active") else "inactive"),
+            self._text(self._date_text(user.get("created_at")), muted=True),
+            action,
+        ]
 
+    def _reset_customer_password_dialog(self, user: dict[str, Any]) -> None:
+        c = self.c
+        new_pw = self._field("New password (min 8 chars)", "", password=True, can_reveal_password=True)
+        confirm_pw = self._field("Confirm new password", "", password=True, can_reveal_password=True)
 
-if __name__ == "__main__":
-    ft.run(main)
+        def submit(_e: ft.ControlEvent) -> None:
+            first = new_pw.value or ""
+            second = confirm_pw.value or ""
+            if len(first) < 8:
+                self.show_message("New password must be at least 8 characters.")
+                return
+            if first != second:
+                self.show_message("New passwords do not match.")
+                return
+            try:
+                self.api.reset_user_password(int(user["id"]), first)
+            except ApiError as exc:
+                self.show_message(str(exc))
+                return
+            self.page.pop_dialog()
+            self.show_message(f"Password reset for {user.get('full_name', 'customer')}.")
+
+        self._form_dialog(
+            icon=ft.Icons.LOCK_RESET,
+            title="Reset customer password",
+            subtitle="Staff can reset customer passwords only.",
+            sections=[
+                ft.Container(
+                    padding=12,
+                    bgcolor=c["soft"],
+                    border_radius=10,
+                    content=ft.Column(spacing=2, controls=[
+                        ft.Text(user.get("full_name", ""), size=12, weight=ft.FontWeight.W_600, color=c["text"]),
+                        ft.Text(str(user.get("email", "")), size=10.5, color=c["muted"]),
+                        ft.Text("Role: Customer (locked)", size=9.5, color=c["muted"]),
+                    ]),
+                ),
+                new_pw,
+                confirm_pw,
+            ],
+            submit_label="Reset password",
+            submit=submit,
+            width=370,
+        )
+

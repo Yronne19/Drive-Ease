@@ -30,6 +30,11 @@ class CarBase(BaseModel):
     seats: int = Field(default=5, ge=1, le=20)
     rating: float = Field(default=0, ge=0, le=5)
     image_url: str | None = Field(default=None, max_length=500)
+    color: str | None = Field(default=None, max_length=30)
+    fuel_type: str = Field(default="Gasoline", min_length=2, max_length=20)
+    odometer: int = Field(default=0, ge=0)
+    branch_id: int | None = Field(default=None, gt=0)
+    status: str = Field(default="available", pattern="^(available|rented|maintenance|unavailable)$")
     # Optional on input: if the client does not send it, it stays True.
     is_available: bool = True
 
@@ -59,6 +64,11 @@ class CarUpdate(BaseModel):
     seats: int | None = Field(default=None, ge=1, le=20)
     rating: float | None = Field(default=None, ge=0, le=5)
     image_url: str | None = Field(default=None, max_length=500)
+    color: str | None = Field(default=None, max_length=30)
+    fuel_type: str | None = Field(default=None, min_length=2, max_length=20)
+    odometer: int | None = Field(default=None, ge=0)
+    branch_id: int | None = Field(default=None, gt=0)
+    status: str | None = Field(default=None, pattern="^(available|rented|maintenance|unavailable)$")
     # Availability flag, optional.
     is_available: bool | None = None
 

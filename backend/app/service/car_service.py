@@ -66,6 +66,8 @@ class CarService:
                 status_code=status.HTTP_409_CONFLICT,
                 detail=f"Plate number {data.plate_number} is already registered",
             )
+        if not data.is_available and data.status == "available":
+            data.status = "unavailable"
         # No clash, so let the repository insert the row.
         return car_repository.create(db, data)
 
@@ -95,6 +97,34 @@ class CarService:
                         "belongs to another car"
                     ),
                 )
+        # Keep is_available and status in sync when the client only toggles availability.
+        if data.is_available is not None and data.status is None:
+            if data.is_available:
+                active_maintenance = db.scalar(
+                    select(MaintenanceRecord.id).where(
+                        MaintenanceRecord.car_id == car.id,
+                        MaintenanceRecord.status != "completed",
+                    ).limit(1)
+                )
+                if active_maintenance is not None:
+                    raise HTTPException(
+                        status_code=status.HTTP_409_CONFLICT,
+                        detail="Complete the open maintenance record before making this vehicle available",
+                    )
+                on_rent = db.scalar(
+                    select(Reservation.id).where(
+                        Reservation.car_id == car.id,
+                        Reservation.status == "on_rent",
+                    ).limit(1)
+                )
+                if on_rent is not None:
+                    raise HTTPException(
+                        status_code=status.HTTP_409_CONFLICT,
+                        detail="Vehicle is currently on rent",
+                    )
+                data.status = "available"
+            elif car.status in {"available", "unavailable"}:
+                data.status = "unavailable"
         # All rules passed, so apply the changes.
         return car_repository.update(db, car, data)
 

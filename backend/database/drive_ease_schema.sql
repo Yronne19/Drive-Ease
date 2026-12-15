@@ -7,11 +7,36 @@ CREATE DATABASE IF NOT EXISTS drive_ease
 
 USE drive_ease;
 
+CREATE TABLE IF NOT EXISTS branches (
+    id INT NOT NULL AUTO_INCREMENT,
+    name VARCHAR(100) NOT NULL,
+    city VARCHAR(80) NOT NULL,
+    address VARCHAR(200) NULL,
+    phone VARCHAR(30) NULL,
+    is_active BOOLEAN NOT NULL DEFAULT TRUE,
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (id),
+    UNIQUE KEY uq_branches_name (name)
+) ENGINE=InnoDB;
+
+CREATE TABLE IF NOT EXISTS addons (
+    id INT NOT NULL AUTO_INCREMENT,
+    code VARCHAR(50) NOT NULL,
+    name VARCHAR(100) NOT NULL,
+    daily_price DECIMAL(10, 2) NOT NULL,
+    is_active BOOLEAN NOT NULL DEFAULT TRUE,
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (id),
+    UNIQUE KEY uq_addons_code (code),
+    CONSTRAINT chk_addons_price CHECK (daily_price >= 0)
+) ENGINE=InnoDB;
+
 CREATE TABLE IF NOT EXISTS users (
     id INT NOT NULL AUTO_INCREMENT,
     full_name VARCHAR(100) NOT NULL,
     email VARCHAR(120) NOT NULL,
     phone VARCHAR(30) NULL,
+    license_number VARCHAR(50) NULL,
     password_hash VARCHAR(255) NOT NULL,
     role VARCHAR(20) NOT NULL DEFAULT 'customer',
     is_active BOOLEAN NOT NULL DEFAULT TRUE,
@@ -34,11 +59,21 @@ CREATE TABLE IF NOT EXISTS cars (
     seats TINYINT UNSIGNED NOT NULL DEFAULT 5,
     rating DOUBLE NOT NULL DEFAULT 0,
     image_url VARCHAR(500) NULL,
+    color VARCHAR(30) NULL,
+    fuel_type VARCHAR(20) NOT NULL DEFAULT 'Gasoline',
+    odometer INT NOT NULL DEFAULT 0,
+    branch_id INT NULL,
     is_available BOOLEAN NOT NULL DEFAULT TRUE,
+    status VARCHAR(20) NOT NULL DEFAULT 'available',
     created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     PRIMARY KEY (id),
     UNIQUE KEY uq_cars_plate_number (plate_number),
     KEY ix_cars_available (is_available),
+    KEY ix_cars_branch (branch_id),
+    CONSTRAINT fk_cars_branch
+        FOREIGN KEY (branch_id) REFERENCES branches(id)
+        ON UPDATE CASCADE ON DELETE SET NULL,
+    CONSTRAINT chk_cars_status CHECK (status IN ('available', 'rented', 'maintenance', 'unavailable')),
     CONSTRAINT chk_cars_price CHECK (price_per_day > 0),
     CONSTRAINT chk_cars_rating CHECK (rating >= 0 AND rating <= 5),
     CONSTRAINT chk_cars_seats CHECK (seats > 0)
@@ -58,6 +93,8 @@ CREATE TABLE IF NOT EXISTS reservations (
     damage_fee DECIMAL(12, 2) NOT NULL DEFAULT 0.00,
     pickup_location VARCHAR(100) NOT NULL,
     dropoff_location VARCHAR(100) NOT NULL,
+    pickup_branch_id INT NULL,
+    dropoff_branch_id INT NULL,
     pickup_time VARCHAR(20) NULL,
     dropoff_time VARCHAR(20) NULL,
     addons JSON NOT NULL,
@@ -78,6 +115,14 @@ CREATE TABLE IF NOT EXISTS reservations (
     KEY ix_reservations_car_dates (car_id, start_date, end_date),
     KEY ix_reservations_customer (customer_id),
     KEY ix_reservations_status (status),
+    KEY ix_reservations_pickup_branch (pickup_branch_id),
+    KEY ix_reservations_dropoff_branch (dropoff_branch_id),
+    CONSTRAINT fk_reservations_pickup_branch
+        FOREIGN KEY (pickup_branch_id) REFERENCES branches(id)
+        ON UPDATE CASCADE ON DELETE SET NULL,
+    CONSTRAINT fk_reservations_dropoff_branch
+        FOREIGN KEY (dropoff_branch_id) REFERENCES branches(id)
+        ON UPDATE CASCADE ON DELETE SET NULL,
     CONSTRAINT fk_reservations_car
         FOREIGN KEY (car_id) REFERENCES cars(id)
         ON UPDATE CASCADE ON DELETE RESTRICT,
@@ -139,6 +184,18 @@ CREATE TABLE IF NOT EXISTS maintenance_records (
     CONSTRAINT chk_maintenance_cost CHECK (cost >= 0),
     CONSTRAINT chk_maintenance_status CHECK (status IN ('open', 'in_progress', 'completed'))
 ) ENGINE=InnoDB;
+
+-- Sample branches and add-ons.
+INSERT IGNORE INTO branches (name, city, address, phone) VALUES
+    ('Makati CBD Branch', 'Makati', 'Ayala Avenue, Makati City', '(02) 8555-0199'),
+    ('NAIA Terminal 3 (Manila)', 'Pasay', 'NAIA Terminal 3, Pasay City', '(02) 8555-0200'),
+    ('BGC Taguig Hub', 'Taguig', 'Bonifacio Global City, Taguig', '(02) 8555-0201'),
+    ('Quezon City North', 'Quezon City', 'North Avenue, Quezon City', '(02) 8555-0202'),
+    ('Cebu Mactan Airport', 'Lapu-Lapu', 'Mactan-Cebu International Airport', '(032) 555-0199');
+
+INSERT IGNORE INTO addons (code, name, daily_price) VALUES
+    ('child_seat', 'Child safety seat', 250.00),
+    ('additional_driver', 'Additional driver', 350.00);
 
 -- Sample Philippine fleet data (daily rates in PHP).
 INSERT IGNORE INTO cars

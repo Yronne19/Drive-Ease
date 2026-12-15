@@ -114,11 +114,11 @@ class TransactionalBackendTests(unittest.TestCase):
                 end_date=end,
                 pickup_location="Makati CBD Branch",
                 dropoff_location="NAIA Terminal 3 (Manila)",
-                addons=["insurance", "rfid_easytrip"],
+                addons=["child_seat", "additional_driver"],
             ),
             self.customer.id,
         )
-        # Daily: 2200 + 450 + 150 = 2800 * 2 = 5600; + 12% VAT = 6272.00
+        # Daily: 2200 + 250 + 350 = 2800 * 2 = 5600; + 12% VAT = 6272.00
         self.assertEqual(res.total_price, Decimal("6272.00"))
         self.assertEqual(res.payment_status, "unpaid")
         self.assertEqual(res.amount_paid, Decimal("0.00"))

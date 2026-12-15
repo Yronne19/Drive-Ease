@@ -8,7 +8,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy.orm import Session
 
 from app.database.connection import get_db
-from app.dependencies import require_admin
+from app.dependencies import require_admin, require_staff
 from app.models.user import User
 from app.schemas.car import CarCreate, CarImageUpload, CarRead, CarUpdate
 from app.service.car_service import car_service
@@ -24,12 +24,12 @@ _MAX_IMAGE_BYTES = 5 * 1024 * 1024
     "",
     response_model=CarRead,
     status_code=status.HTTP_201_CREATED,
-    summary="Add a new car to the fleet (admin only)",
+    summary="Add a new car to the fleet (staff/admin)",
 )
 def create_car(
     payload: CarCreate,
     db: Session = Depends(get_db),
-    _admin: User = Depends(require_admin),
+    _staff: User = Depends(require_staff),
 ) -> CarRead:
     return car_service.create_car(db, payload)
 
@@ -60,12 +60,12 @@ def get_car(car_id: int, db: Session = Depends(get_db)) -> CarRead:
     return car_service.get_car(db, car_id)
 
 
-@router.put("/{car_id}", response_model=CarRead, summary="Update a car (admin only)")
+@router.put("/{car_id}", response_model=CarRead, summary="Update a car (staff/admin)")
 def update_car(
     car_id: int,
     payload: CarUpdate,
     db: Session = Depends(get_db),
-    _admin: User = Depends(require_admin),
+    _staff: User = Depends(require_staff),
 ) -> CarRead:
     return car_service.update_car(db, car_id, payload)
 
@@ -109,11 +109,11 @@ def upload_car_image(
 @router.delete(
     "/{car_id}",
     status_code=status.HTTP_204_NO_CONTENT,
-    summary="Remove a car (admin only)",
+    summary="Remove a car (staff/admin)",
 )
 def delete_car(
     car_id: int,
     db: Session = Depends(get_db),
-    _admin: User = Depends(require_admin),
+    _staff: User = Depends(require_staff),
 ) -> None:
     car_service.delete_car(db, car_id)

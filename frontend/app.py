@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import asyncio
+
 import flet as ft
 
 from assets.styles import AppTheme
@@ -12,6 +14,12 @@ from pages.landing_page import LandingPage
 from pages.login_page import LoginPage
 from pages.register_page import RegisterPage
 from services.api_client import ApiClient
+
+
+async def _center_window(page: ft.Page) -> None:
+    """Wait for the OS window to exist, then center it on the screen."""
+    await asyncio.sleep(0.2)
+    await page.window.center()
 
 
 class DriveEaseApp:
@@ -30,6 +38,12 @@ class DriveEaseApp:
     def start(self, page: ft.Page) -> None:
         """Set up the main window and show the landing page."""
         self.page = page
+        window = page.window
+        window.width = 1180
+        window.height = 700
+        window.min_width = 900
+        window.min_height = 560
+        page.run_task(_center_window, page)
         self.show_landing()
 
     def _prepare_page(self, title: str) -> ft.Page:

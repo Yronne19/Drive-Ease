@@ -24,6 +24,7 @@ class ReservationCreate(BaseModel):
     driver_phone: str | None = Field(default=None, max_length=30)
     driver_license_no: str | None = Field(default=None, max_length=50)
     customer_id: int | None = Field(default=None, gt=0)
+    walk_in: bool = False
 
 
 class ReservationUpdate(BaseModel):
