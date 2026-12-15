@@ -39,7 +39,7 @@ Seed accounts (for local testing only):
 | Staff | `staff@driveease.ph` | `Staff@DriveEase2026` |
 | Customer | `customer@driveease.ph` | `Customer@2026` |
 
-The API documentation is available at `http://127.0.0.1:8000/docs`.
+The API documentation is available at `http://127.0.0.1:8001/docs`.
 
 `database/laragon_setup.sql` creates the database. `database/drive_ease_schema.sql`
 is an optional full schema reference. The backend creates its own tables with
