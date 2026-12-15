@@ -152,7 +152,7 @@ class LoginPage:
                         ],
                     ),
                     ft.Container(expand=True),
-                    ft.Text("drive ease", size=34, weight=ft.FontWeight.BOLD, color=BRAND_ON_DARK),
+                    ft.Text("Drive Ease", size=34, weight=ft.FontWeight.BOLD, color=BRAND_ON_DARK),
                     ft.Text(
                         "One rental desk for every trip.",
                         size=22,

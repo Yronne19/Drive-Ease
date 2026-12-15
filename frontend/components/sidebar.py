@@ -32,6 +32,9 @@ class Sidebar(Component):
         on_navigate: Callable[[str], None] | None = None,
         current_user: dict | None = None,
         on_support: Callable[[ft.ControlEvent], None] | None = None,
+        profile_picture_url: str | None = None,
+        on_profile: Callable[[ft.ControlEvent], None] | None = None,
+        on_logout: Callable[[ft.ControlEvent], None] | None = None,
     ) -> None:
         super().__init__(palette)
         self.selected = selected
@@ -40,6 +43,9 @@ class Sidebar(Component):
         self.on_navigate = on_navigate or (lambda _label: None)
         self.current_user = current_user or {}
         self.on_support = on_support
+        self.profile_picture_url = profile_picture_url
+        self.on_profile = on_profile
+        self.on_logout = on_logout
 
     def _brand(self) -> ft.Column:
         p = self.palette
@@ -94,30 +100,49 @@ class Sidebar(Component):
     def _user_footer(self) -> ft.Container:
         p = self.palette
         theme_action = self.on_toggle_theme or (lambda _event: None)
-        full_name = self.current_user.get("full_name", "DriveEase member")
+        full_name = str(self.current_user.get("full_name", "DriveEase member"))
         initials = "".join(part[0] for part in full_name.split()[:2]).upper() or "DE"
+        role = str(self.current_user.get("role", "customer")).lower()
+        role_label = {"admin": "Administrator", "staff": "Operations staff"}.get(role, "Customer")
         return ft.Container(
             padding=ft.Padding.only(top=12),
             border=ft.Border.only(top=ft.BorderSide(1, p.sidebar_border)),
             content=ft.Row(
-                spacing=9,
+                spacing=8,
+                vertical_alignment=ft.CrossAxisAlignment.CENTER,
                 controls=[
-                    ft.Container(
-                        width=28,
-                        height=28,
-                        alignment=ft.Alignment(0, 0),
+                    ft.CircleAvatar(
+                        radius=14,
                         bgcolor=p.sidebar_selected,
-                        border_radius=14,
-                        content=ft.Text(initials, size=9, weight=ft.FontWeight.BOLD, color=p.sidebar_text),
+                        color=p.sidebar_text,
+                        foreground_image_src=self.profile_picture_url,
+                        content=ft.Text(initials, size=9, weight=ft.FontWeight.BOLD),
                     ),
-                    ft.Column(
-                        spacing=1,
+                    ft.Container(
                         expand=True,
-                        controls=[
-                            ft.Text(full_name, size=11, weight=ft.FontWeight.W_600, color=p.sidebar_text),
-                            ft.Text(self.current_user.get("email", "DriveEase member"), size=9, color=p.sidebar_muted),
-                        ],
+                        on_click=self.on_profile,
+                        content=ft.Column(
+                            spacing=1,
+                            controls=[
+                                ft.Text(
+                                    full_name,
+                                    size=10,
+                                    weight=ft.FontWeight.W_600,
+                                    color=p.sidebar_text,
+                                    no_wrap=True,
+                                    overflow=ft.TextOverflow.ELLIPSIS,
+                                ),
+                                ft.Text(role_label, size=8.5, color=p.sidebar_muted, no_wrap=True),
+                            ],
+                        ),
                     ),
+                    ft.IconButton(
+                        icon=ft.Icons.LOGOUT,
+                        icon_color=p.sidebar_muted,
+                        icon_size=14,
+                        tooltip="Log out",
+                        on_click=self.on_logout,
+                    ) if self.on_logout else ft.Container(),
                     ft.IconButton(
                         icon=ft.Icons.DARK_MODE_OUTLINED if not self.is_dark else ft.Icons.LIGHT_MODE_OUTLINED,
                         icon_color=p.sidebar_muted,

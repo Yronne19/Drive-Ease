@@ -5,6 +5,10 @@ from __future__ import annotations
 from sqlalchemy import Engine, inspect, text
 
 _MISSING_COLUMNS: dict[str, tuple[tuple[str, str], ...]] = {
+    "users": (
+        ("preferences", "JSON NULL"),
+        ("profile_picture_url", "VARCHAR(500) NULL"),
+    ),
     "reservations": (
         ("payment_status", "VARCHAR(20) NOT NULL DEFAULT 'unpaid'"),
         ("amount_paid", "DECIMAL(12, 2) NOT NULL DEFAULT 0.00"),
