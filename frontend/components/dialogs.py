@@ -34,31 +34,116 @@ class CarDetailsDialog:
         self.on_book = on_book
         self.resolve_image_url = resolve_image_url
         self.format_price = format_price
+        self._gallery = self._build_gallery()
+        self._gallery_index = 0
+        self._gallery_image: ft.Image | None = None
+        self._gallery_label: ft.Text | None = None
+        self._gallery_count: ft.Text | None = None
+
+    def _build_gallery(self) -> list[tuple[str, str]]:
+        car = self.car
+        gallery: list[tuple[str, str]] = []
+        seen_urls: set[str] = set()
+
+        for image in car.get("image_gallery") or []:
+            if not isinstance(image, dict):
+                continue
+            image_url = self.resolve_image_url(image.get("url"))
+            if image_url and image_url not in seen_urls:
+                gallery.append((str(image.get("label") or "View"), image_url))
+                seen_urls.add(image_url)
+
+        main_url = self.resolve_image_url(car.get("image_url"))
+        if main_url and main_url not in seen_urls:
+            gallery.insert(0, ("Main", main_url))
+        return gallery
 
     def _photo(self) -> ft.Container:
         p = self.palette
         car = self.car
-        image_url = self.resolve_image_url(car.get("image_url"))
-        if image_url:
-            content: ft.Control = ft.Image(
+        if self._gallery:
+            label, image_url = self._gallery[0]
+            self._gallery_image = ft.Image(
                 src=image_url,
-                height=190,
-                fit=ft.BoxFit.COVER,
+                expand=True,
+                fit=ft.BoxFit.CONTAIN,
             )
+            photo_content: ft.Control = self._gallery_image
         else:
-            content = ft.Icon(
+            label = "Photo unavailable"
+            photo_content = ft.Icon(
                 category_icon(str(car.get("category", ""))),
                 size=72,
                 color=p.primary,
             )
+        self._gallery_label = ft.Text(label, size=11, color=p.muted)
+        self._gallery_count = ft.Text(
+            f"{self._gallery_index + 1} / {len(self._gallery)}" if self._gallery else "",
+            size=11,
+            color=p.muted,
+        )
+        photo_controls: list[ft.Control] = []
+        if len(self._gallery) > 1:
+            photo_controls.extend([
+                ft.IconButton(
+                    icon=ft.Icons.CHEVRON_LEFT,
+                    tooltip="Previous photo",
+                    on_click=lambda _event: self._change_gallery(-1),
+                ),
+                ft.Container(
+                    height=260,
+                    expand=True,
+                    alignment=ft.Alignment(0, 0),
+                    content=photo_content,
+                ),
+                ft.IconButton(
+                    icon=ft.Icons.CHEVRON_RIGHT,
+                    tooltip="Next photo",
+                    on_click=lambda _event: self._change_gallery(1),
+                ),
+            ])
+        else:
+            photo_controls.append(ft.Container(
+                height=260,
+                expand=True,
+                alignment=ft.Alignment(0, 0),
+                content=photo_content,
+            ))
         return ft.Container(
-            height=190,
-            alignment=ft.Alignment(0, 0),
+            padding=10,
             bgcolor=p.soft,
             border_radius=14,
-            content=content,
+            content=ft.Column(
+                spacing=4,
+                controls=[
+                    ft.Row(
+                        spacing=4,
+                        vertical_alignment=ft.CrossAxisAlignment.CENTER,
+                        controls=photo_controls,
+                    ),
+                    ft.Row(
+                        alignment=ft.MainAxisAlignment.SPACE_BETWEEN,
+                        controls=[self._gallery_label, self._gallery_count],
+                    ),
+                ],
+            ),
             clip_behavior=ft.ClipBehavior.ANTI_ALIAS,
         )
+
+    def _change_gallery(self, step: int) -> None:
+        if len(self._gallery) < 2:
+            return
+        self._gallery_index = (self._gallery_index + step) % len(self._gallery)
+        label, image_url = self._gallery[self._gallery_index]
+        if self._gallery_image is not None:
+            self._gallery_image.src = image_url
+            self._gallery_image.update()
+        if self._gallery_label is not None:
+            self._gallery_label.value = label
+            self._gallery_label.update()
+        if self._gallery_count is not None:
+            self._gallery_count.value = f"{self._gallery_index + 1} / {len(self._gallery)}"
+            self._gallery_count.update()
 
     def _specs(self) -> ft.Column:
         p = self.palette

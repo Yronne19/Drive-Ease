@@ -50,11 +50,15 @@ _UPLOADS_DIR = Path(__file__).resolve().parents[1] / "uploads"
 _UPLOADS_DIR.mkdir(parents=True, exist_ok=True)
 app.mount("/uploads", StaticFiles(directory=str(_UPLOADS_DIR)), name="uploads")
 
+_STORAGE_DIR = Path(__file__).resolve().parents[1] / "storage"
+_STORAGE_DIR.mkdir(parents=True, exist_ok=True)
+app.mount("/storage", StaticFiles(directory=str(_STORAGE_DIR)), name="storage")
+
 
 @app.get("/", tags=["Health"], summary="Check that the API is running")
 def read_root() -> dict[str, str]:
     return {
         "status": "ok",
         "app": settings.APP_NAME,
-        "docs": "Open http://127.0.0.1:8000/docs to try the endpoints",
+        "docs": "Open http://127.0.0.1:8001/docs to try the endpoints",
     }

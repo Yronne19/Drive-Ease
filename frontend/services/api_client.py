@@ -15,7 +15,7 @@ class ApiError(RuntimeError):
 
 class ApiClient:
     def __init__(self, base_url: str | None = None) -> None:
-        self.base_url = (base_url or os.getenv("API_BASE_URL", "http://127.0.0.1:8000")).rstrip("/")
+        self.base_url = (base_url or os.getenv("API_BASE_URL", "http://127.0.0.1:8001")).rstrip("/")
         self.access_token: str | None = None
 
     def _request(
@@ -182,12 +182,23 @@ class ApiClient:
             {"filename": filename, "data_base64": encoded},
         )
 
+    def upload_car_gallery_image(
+        self, car_id: int, filename: str, content: bytes, category: str
+    ) -> dict[str, Any]:
+        """Add or replace one named angle in the vehicle's photo gallery."""
+        encoded = base64.b64encode(content).decode("ascii")
+        return self._request(
+            "POST",
+            f"/cars/{car_id}/images",
+            {"filename": filename, "data_base64": encoded, "category": category},
+        )
+
     def resolve_image_url(self, image_url: str | None) -> str | None:
         if not image_url:
             return None
         if image_url.startswith(("http://", "https://", "data:")):
             return image_url
-        if image_url.startswith("/uploads/"):
+        if image_url.startswith(("/uploads/", "/storage/")):
             return f"{self.base_url}{image_url}"
         return image_url
 

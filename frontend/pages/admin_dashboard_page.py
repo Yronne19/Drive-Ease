@@ -555,7 +555,7 @@ class AdminDashboard(ConsoleShell):
             filled=True,
             fill_color=c["soft"],
         )
-        image_state: dict[str, Any] = {"name": None, "bytes": None}
+        image_state: dict[str, Any] = {"files": []}
         existing_url = self.api.resolve_image_url(car.get("image_url")) if car else None
         photo_preview = ft.Container(
             height=150,
@@ -577,25 +577,31 @@ class AdminDashboard(ConsoleShell):
 
         async def pick_photo(_e: ft.ControlEvent) -> None:
             files = await self.car_image_picker.pick_files(
-                dialog_title="Choose a vehicle photo",
+                dialog_title="Choose vehicle photos (front, side, rear, trunk, interior...)",
                 file_type=ft.FilePickerFileType.CUSTOM,
                 allowed_extensions=["png", "jpg", "jpeg", "webp"],
-                allow_multiple=False,
+                allow_multiple=True,
                 with_data=True,
                 compression_quality=85,
             )
             if not files:
                 return
-            image = files[0]
-            if image.size > 5 * 1024 * 1024:
-                self.show_message("Choose an image that is 5 MB or smaller.")
-                return
-            if not image.bytes:
-                self.show_message("The selected image could not be read.")
-                return
-            image_state["name"] = image.name
-            image_state["bytes"] = image.bytes
-            photo_label.value = f"Selected: {image.name} (uploads when you save)"
+            selected = []
+            for image in files:
+                if image.size > 5 * 1024 * 1024:
+                    self.show_message(f"{image.name} is larger than 5 MB. Choose smaller images.")
+                    return
+                if not image.bytes:
+                    self.show_message(f"The selected image {image.name} could not be read.")
+                    return
+                selected.append({"name": image.name, "bytes": image.bytes})
+            image_state["files"] = selected
+            photo_preview.content = ft.Image(
+                src=selected[0]["bytes"], fit=ft.BoxFit.CONTAIN, expand=True
+            )
+            photo_label.value = f"{len(selected)} photo(s) selected: " + ", ".join(
+                item["name"] for item in selected[:3]
+            ) + (" …" if len(selected) > 3 else "") + " (uploads when you save)"
             self.page.update()
 
         self._form_dialog(
@@ -623,6 +629,10 @@ class AdminDashboard(ConsoleShell):
                     self._form_row(fields["price_per_day"], category),
                     transmission,
                     ft.Text("The plate number must be unique in the fleet.", size=9, color=c["muted"]),
+                    ft.Text(
+                        "Tip: name photos with their angle (front, side, rear, trunk, interior, dashboard) for automatic gallery labels.",
+                        size=9, color=c["muted"],
+                    ),
                 ], ft.Icons.PAYMENTS_OUTLINED),
             ],
             submit_label="Save vehicle",
@@ -675,16 +685,30 @@ class AdminDashboard(ConsoleShell):
         except ApiError as exc:
             self.show_message(str(exc))
             return
-        if image_state and image_state.get("bytes"):
+        selected_photos = (image_state or {}).get("files", [])
+        if selected_photos:
             try:
-                self.api.upload_car_image(
-                    int(saved["id"]), str(image_state.get("name") or "photo.jpg"), image_state["bytes"]
-                )
+                for photo in selected_photos:
+                    filename = str(photo.get("name") or "photo.jpg")
+                    stem = Path(filename).stem.strip().lower()
+                    normalized = stem.replace("-", "_").replace(" ", "_")
+                    angle_aliases = (
+                        "front_left", "front_right", "front", "left_side", "right_side",
+                        "left", "right", "side", "rear", "back", "trunk",
+                        "interior", "dashboard", "engine", "main", "cover",
+                    )
+                    category_name = next(
+                        (angle for angle in angle_aliases if normalized.endswith(angle)),
+                        normalized or "photo",
+                    )
+                    self.api.upload_car_gallery_image(
+                        int(saved["id"]), filename, photo["bytes"], category_name
+                    )
             except ApiError as exc:
                 self.page.pop_dialog()
                 self.load_cars(force=True)
                 self.refresh()
-                self.show_message(f"Vehicle saved, but the photo failed: {exc}")
+                self.show_message(f"Vehicle saved, but one or more photos failed: {exc}")
                 return
         self.page.pop_dialog()
         self.load_cars(force=True)
