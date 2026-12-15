@@ -2,9 +2,8 @@
 import datetime
 
 # Date stores a calendar day without a time part.
-# Float stores money with decimals.
 # ForeignKey makes a column point at the primary key of another table.
-from sqlalchemy import Date, DateTime, Float, ForeignKey, Integer, func
+from sqlalchemy import JSON, Date, DateTime, ForeignKey, Integer, String, func
 # relationship() lets us read reservation.car and reservation.customer directly.
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
@@ -13,6 +12,7 @@ from app.models.car import Car
 from app.models.user import User
 # Every model must inherit from Base.
 from app.database.base import Base
+from app.utils.money import MoneyType
 
 
 # A reservation is ONE booking: a CUSTOMER rents a CAR from start_date to
@@ -42,8 +42,31 @@ class Reservation(Base):
     # Last day of the rental. The service refuses an end before the start.
     end_date: Mapped[datetime.date] = mapped_column(Date, nullable=False)
 
-    # Money for the whole rental, for example 12500.0 for five days.
-    total_price: Mapped[float] = mapped_column(Float, nullable=False)
+    # Money for the whole rental, for example 12500.00 for five days.
+    # Numeric(12, 2) keeps the amount exact instead of a binary float.
+    total_price: Mapped[int] = mapped_column(MoneyType(12, 2), nullable=False)
+    payment_status: Mapped[str] = mapped_column(String(20), default="unpaid", nullable=False)
+    amount_paid: Mapped[int] = mapped_column(MoneyType(12, 2), default=0, nullable=False)
+    late_fee: Mapped[int] = mapped_column(MoneyType(12, 2), default=0, nullable=False)
+    damage_fee: Mapped[int] = mapped_column(MoneyType(12, 2), default=0, nullable=False)
+
+    pickup_location: Mapped[str] = mapped_column(String(100), nullable=False)
+    dropoff_location: Mapped[str] = mapped_column(String(100), nullable=False)
+    pickup_time: Mapped[str | None] = mapped_column(String(20), nullable=True)
+    dropoff_time: Mapped[str | None] = mapped_column(String(20), nullable=True)
+    addons: Mapped[list[str]] = mapped_column(JSON, default=list, nullable=False)
+    internal_note: Mapped[str | None] = mapped_column(String(500), nullable=True)
+    driver_name: Mapped[str | None] = mapped_column(String(100), nullable=True)
+    driver_phone: Mapped[str | None] = mapped_column(String(30), nullable=True)
+    driver_license_no: Mapped[str | None] = mapped_column(String(50), nullable=True)
+    odometer_out: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    odometer_in: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    fuel_out: Mapped[str | None] = mapped_column(String(20), nullable=True)
+    fuel_in: Mapped[str | None] = mapped_column(String(20), nullable=True)
+    checked_out_at: Mapped[datetime.datetime | None] = mapped_column(DateTime, nullable=True)
+    returned_at: Mapped[datetime.datetime | None] = mapped_column(DateTime, nullable=True)
+    status: Mapped[str] = mapped_column(String(20), default="confirmed", nullable=False)
+    reference: Mapped[str] = mapped_column(String(30), unique=True, index=True, nullable=False)
 
     # When the booking was created; the database fills in the time.
     created_at: Mapped[datetime.datetime] = mapped_column(

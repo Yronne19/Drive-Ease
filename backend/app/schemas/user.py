@@ -2,6 +2,8 @@
 import datetime
 
 # BaseModel is the parent of every schema; ConfigDict and Field add rules.
+from typing import Any
+
 from pydantic import BaseModel, ConfigDict, Field
 
 
@@ -22,11 +24,13 @@ class UserBase(BaseModel):
     )
 
 
-# UserCreate is the body of POST /users. It adds nothing today, but having its
-# own class means later changes to UserBase need no second schema.
+# UserCreate is the body of POST /users and /auth/register.
 class UserCreate(UserBase):
-    # No extra fields, so the body stays empty.
-    pass
+    password: str = Field(..., min_length=8, max_length=128)
+
+
+class AdminUserCreate(UserCreate):
+    role: str = Field(default="customer", pattern="^(customer|staff|admin)$")
 
 
 # UserUpdate is the body of PUT /users/{id}.
@@ -38,6 +42,9 @@ class UserUpdate(BaseModel):
     email: str | None = Field(default=None, min_length=5, max_length=120)
     # Phone, optional.
     phone: str | None = Field(default=None, max_length=30)
+    role: str | None = Field(default=None, pattern="^(customer|staff|admin)$")
+    is_active: bool | None = None
+    preferences: dict[str, Any] | None = None
 
 
 # UserRead is what the API sends BACK to the client.
@@ -47,6 +54,15 @@ class UserRead(UserBase):
     id: int
     # When the row was created; it may be None right after an insert.
     created_at: datetime.datetime | None = None
+    role: str
+    is_active: bool
+    preferences: dict[str, Any] | None = None
+    profile_picture_url: str | None = None
     # from_attributes=True lets Pydantic read attributes of a SQLAlchemy object
     # (user.full_name, user.id, ...) instead of only dictionaries.
     model_config = ConfigDict(from_attributes=True)
+
+
+class ProfilePictureUpload(BaseModel):
+    filename: str = Field(..., min_length=3, max_length=200)
+    data_base64: str = Field(..., min_length=8, max_length=7_000_000)

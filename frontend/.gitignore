@@ -1,6 +1,6 @@
 .venv
 .freebuff
-__pycache__
-build
 
-.vscode
+__pycache__
+
+build/

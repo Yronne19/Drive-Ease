@@ -1,88 +1,119 @@
-# APIRouter groups related endpoints; Depends injects the database session;
-# Query describes query-string parameters; status gives readable status codes.
-from fastapi import APIRouter, Depends, Query, status
-# Session is only used for the type hints of the "db" parameter.
+import base64
+import binascii
+import datetime
+from pathlib import Path
+import secrets
+
+from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy.orm import Session
 
-# get_db is the dependency that opens and closes a session per request.
 from app.database.connection import get_db
-# The schemas define what goes in and what comes out.
-from app.schemas.car import CarCreate, CarRead, CarUpdate
-# The service contains the actual rules.
+from app.dependencies import require_admin
+from app.models.user import User
+from app.schemas.car import CarCreate, CarImageUpload, CarRead, CarUpdate
 from app.service.car_service import car_service
 
-# prefix="/cars" means every path below starts with /cars.
-# tags=["Cars"] groups them together in the /docs page.
 router = APIRouter(prefix="/cars", tags=["Cars"])
 
+_UPLOAD_DIR = Path(__file__).resolve().parents[2] / "uploads" / "cars"
+_ALLOWED_EXTENSIONS = {".png", ".jpg", ".jpeg", ".webp"}
+_MAX_IMAGE_BYTES = 5 * 1024 * 1024
 
-# CREATE: POST /cars
-# response_model=CarRead means the returned Car is converted to a CarRead
-# JSON object, so no extra database fields can leak out.
+
 @router.post(
     "",
     response_model=CarRead,
     status_code=status.HTTP_201_CREATED,
-    summary="Add a new car to the fleet",
+    summary="Add a new car to the fleet (admin only)",
 )
 def create_car(
-    # payload is the JSON body, already validated by CarCreate.
     payload: CarCreate,
-    # Depends(get_db) opens a session before the function runs and closes it
-    # after the response, then passes it in as "db".
     db: Session = Depends(get_db),
+    _admin: User = Depends(require_admin),
 ) -> CarRead:
-    # Hand the work to the service and return whatever it gives back.
     return car_service.create_car(db, payload)
 
 
-# READ (many): GET /cars
 @router.get("", response_model=list[CarRead], summary="List cars")
 def list_cars(
-    # Query(0, ge=0) = optional ?skip=..., default 0, must be 0 or more.
     skip: int = Query(default=0, ge=0, description="How many rows to skip"),
-    # limit caps the page size so nobody can request 1,000,000 rows at once.
     limit: int = Query(
         default=100, ge=1, le=100, description="Maximum rows to return"
     ),
-    # ?available_only=true returns only cars that are free to rent.
     available_only: bool = Query(default=False),
-    # The database session injected by FastAPI.
+    available_from: datetime.date | None = Query(default=None),
+    available_to: datetime.date | None = Query(default=None),
+    search: str | None = Query(default=None, max_length=80),
     db: Session = Depends(get_db),
 ) -> list[CarRead]:
-    # Return the page of cars.
-    return car_service.list_cars(db, skip, limit, available_only)
+    if (available_from is None) != (available_to is None):
+        raise HTTPException(422, "available_from and available_to must be provided together")
+    if available_from and available_to and available_to < available_from:
+        raise HTTPException(422, "available_to must be on or after available_from")
+    return car_service.list_cars(
+        db, skip, limit, available_only, available_from, available_to, search
+    )
 
 
-# READ (one): GET /cars/{car_id}
-# car_id is read from the URL and converted to int; a non-number gives a 422.
 @router.get("/{car_id}", response_model=CarRead, summary="Get one car")
 def get_car(car_id: int, db: Session = Depends(get_db)) -> CarRead:
-    # The service raises 404 when the id does not exist.
     return car_service.get_car(db, car_id)
 
 
-# UPDATE: PUT /cars/{car_id}
-@router.put("/{car_id}", response_model=CarRead, summary="Update a car")
+@router.put("/{car_id}", response_model=CarRead, summary="Update a car (admin only)")
 def update_car(
-    # Which car to change.
     car_id: int,
-    # Only the fields to change; the rest stay as they are.
     payload: CarUpdate,
-    # Fresh database session for this request.
     db: Session = Depends(get_db),
+    _admin: User = Depends(require_admin),
 ) -> CarRead:
-    # The service merges the changes and checks plate uniqueness.
     return car_service.update_car(db, car_id, payload)
 
 
-# DELETE: DELETE /cars/{car_id}
-# 204 No Content means "done, and there is no body to return".
+@router.post(
+    "/{car_id}/image",
+    response_model=CarRead,
+    summary="Upload or replace a vehicle photo (admin only)",
+)
+def upload_car_image(
+    car_id: int,
+    payload: CarImageUpload,
+    db: Session = Depends(get_db),
+    _admin: User = Depends(require_admin),
+) -> CarRead:
+    car = car_service.get_car(db, car_id)
+    ext = Path(payload.filename).suffix.lower()
+    if ext not in _ALLOWED_EXTENSIONS:
+        raise HTTPException(
+            422,
+            f"Unsupported image format. Allowed: {', '.join(sorted(_ALLOWED_EXTENSIONS))}",
+        )
+    raw_b64 = payload.data_base64.split(",", 1)[-1].strip()
+    try:
+        image_bytes = base64.b64decode(raw_b64, validate=True)
+    except (ValueError, binascii.Error):
+        raise HTTPException(422, "Invalid base64 image data") from None
+    if not image_bytes or len(image_bytes) > _MAX_IMAGE_BYTES:
+        raise HTTPException(422, "Image must be between 1 byte and 5 MB")
+
+    _UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
+    stored_name = f"car_{car_id}_{secrets.token_hex(6)}{ext}"
+    (_UPLOAD_DIR / stored_name).write_bytes(image_bytes)
+    return car_service.update_car(
+        db,
+        car.id,
+        CarUpdate(image_url=f"/uploads/cars/{stored_name}"),
+    )
+
+
 @router.delete(
     "/{car_id}",
     status_code=status.HTTP_204_NO_CONTENT,
-    summary="Remove a car",
+    summary="Remove a car (admin only)",
 )
-def delete_car(car_id: int, db: Session = Depends(get_db)) -> None:
-    # Permanently delete the row; a missing id raises 404.
+def delete_car(
+    car_id: int,
+    db: Session = Depends(get_db),
+    _admin: User = Depends(require_admin),
+) -> None:
     car_service.delete_car(db, car_id)

@@ -1,6 +1,5 @@
 # datetime is used for the "created_at" column type.
 import datetime
-
 # The column types we need, plus func for the database-side "now()" default.
 from sqlalchemy import Boolean, DateTime, Float, Integer, String, func
 # Mapped / mapped_column give us typed columns (SQLAlchemy 2.0 style).
@@ -8,6 +7,7 @@ from sqlalchemy.orm import Mapped, mapped_column
 
 # Every model must inherit from Base, else SQLAlchemy will not create its table.
 from app.database.base import Base
+from app.utils.money import MoneyType
 
 
 # This Python class represents the "cars" table of the database.
@@ -34,8 +34,15 @@ class Car(Base):
         String(20), unique=True, index=True, nullable=False
     )
 
-    # Rental price for one day. Float = a number with decimals.
-    price_per_day: Mapped[float] = mapped_column(Float, nullable=False)
+    # Rental price for one day. Numeric(10, 2) = exact decimal money,
+    # up to 99,999,999.99 with exactly two decimal places.
+    price_per_day: Mapped[int] = mapped_column(MoneyType(10, 2), nullable=False)
+
+    category: Mapped[str] = mapped_column(String(30), default="Sedan", nullable=False)
+    transmission: Mapped[str] = mapped_column(String(30), default="Automatic", nullable=False)
+    seats: Mapped[int] = mapped_column(Integer, default=5, nullable=False)
+    rating: Mapped[float] = mapped_column(Float, default=0, nullable=False)
+    image_url: Mapped[str | None] = mapped_column(String(500), nullable=True)
 
     # Whether the car can be rented right now. New rows default to True.
     is_available: Mapped[bool] = mapped_column(

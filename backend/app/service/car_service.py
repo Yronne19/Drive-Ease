@@ -1,11 +1,16 @@
 # HTTPException lets us stop a request and send a proper error status.
 # "status" holds readable names such as 404_NOT_FOUND.
+import datetime
+
 from fastapi import HTTPException, status
 # Session is the database conversation type for the hints below.
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 # The model, repository and schemas this service works with.
 from app.models.car import Car
+from app.models.maintenance import MaintenanceRecord
+from app.models.reservation import Reservation
 from app.repositories.car_repositories import CarRepository
 from app.schemas.car import CarCreate, CarUpdate
 
@@ -24,9 +29,14 @@ class CarService:
         skip: int,
         limit: int,
         available_only: bool,
+        available_from: datetime.date | None = None,
+        available_to: datetime.date | None = None,
+        search: str | None = None,
     ) -> list[Car]:
         # Ask the repository for the rows.
-        return car_repository.get_all(db, skip, limit, available_only)
+        return car_repository.get_all(
+            db, skip, limit, available_only, available_from, available_to, search
+        )
 
     # Find one car and fail with 404 when it does not exist.
     def get_car(self, db: Session, car_id: int) -> Car:
@@ -44,6 +54,9 @@ class CarService:
 
     # Create a car, but refuse a plate number that is already used.
     def create_car(self, db: Session, data: CarCreate) -> Car:
+        data.plate_number = data.plate_number.strip().upper()
+        data.brand = data.brand.strip()
+        data.model = data.model.strip()
         # Look for a car with the same plate.
         existing = car_repository.get_by_plate(db, data.plate_number)
         # A plate number identifies a real vehicle, so duplicates are an error.
@@ -60,6 +73,12 @@ class CarService:
     def update_car(self, db: Session, car_id: int, data: CarUpdate) -> Car:
         # Reuse get_car so a missing id gives a 404 before anything else.
         car = self.get_car(db, car_id)
+        if data.plate_number is not None:
+            data.plate_number = data.plate_number.strip().upper()
+        if data.brand is not None:
+            data.brand = data.brand.strip()
+        if data.model is not None:
+            data.model = data.model.strip()
         # Only re-check uniqueness if the client sends a DIFFERENT plate.
         if (
             data.plate_number is not None
@@ -79,10 +98,26 @@ class CarService:
         # All rules passed, so apply the changes.
         return car_repository.update(db, car, data)
 
-    # Delete a car after making sure it exists.
+    # Delete a car after making sure it exists and has no linked records.
     def delete_car(self, db: Session, car_id: int) -> None:
         # get_car raises 404 for an unknown id, so a wrong id is not silent.
         car = self.get_car(db, car_id)
+        has_reservations = db.scalar(
+            select(Reservation.id).where(Reservation.car_id == car_id).limit(1)
+        )
+        if has_reservations is not None:
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="Cannot delete a vehicle with existing reservations. Mark it unavailable instead.",
+            )
+        has_maintenance = db.scalar(
+            select(MaintenanceRecord.id).where(MaintenanceRecord.car_id == car_id).limit(1)
+        )
+        if has_maintenance is not None:
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="Cannot delete a vehicle with maintenance history. Mark it unavailable instead.",
+            )
         # Remove the row.
         car_repository.delete(db, car)
 

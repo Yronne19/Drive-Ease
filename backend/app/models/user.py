@@ -2,7 +2,7 @@
 import datetime
 
 # The column types we need, plus func for the database-side "now()" default.
-from sqlalchemy import DateTime, Integer, String, func
+from sqlalchemy import DateTime, Integer, JSON, String, func
 # Mapped / mapped_column give us typed columns (SQLAlchemy 2.0 style).
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -31,6 +31,15 @@ class User(Base):
 
     # Phone number is optional, so "str | None" allows the column to be empty.
     phone: Mapped[str | None] = mapped_column(String(30), nullable=True)
+
+    password_hash: Mapped[str] = mapped_column(String(255), nullable=False)
+
+    role: Mapped[str] = mapped_column(String(20), default="customer", nullable=False)
+
+    is_active: Mapped[bool] = mapped_column(default=True, nullable=False)
+
+    preferences: Mapped[dict | None] = mapped_column(JSON, nullable=True, default=dict)
+    profile_picture_url: Mapped[str | None] = mapped_column(String(500), nullable=True)
 
     # When the row was created. server_default=func.now() lets the DATABASE
     # fill in the current time, so Python never has to send it.

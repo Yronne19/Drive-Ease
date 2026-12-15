@@ -11,9 +11,13 @@ class Settings(BaseSettings):
     # The name shown in the automatic documentation page at /docs.
     APP_NAME: str = "Drive Ease Car Rental Management"
 
-    # Where the data is stored. "sqlite:///./drive_ease.db" = one local file.
-    # A value put in .env overrides this default automatically.
-    DATABASE_URL: str = "sqlite:///./drive_ease.db"
+    # Laragon's default MySQL connection (root with no password).
+    DATABASE_URL: str = "mysql+pymysql://root:@127.0.0.1:3306/drive_ease"
+
+    # Set a long random value in .env before deploying.
+    SECRET_KEY: str = "change-this-secret-key-in-env"
+    ACCESS_TOKEN_EXPIRE_MINUTES: int = 60 * 24
+    CORS_ORIGINS: str = "http://127.0.0.1:8550,http://localhost:8550"
 
 
 # We create ONE settings object here and import it everywhere else,
