@@ -7,6 +7,6 @@ SQLAlchemy>=2.0,<3
 # pydantic-settings: reads settings such as DATABASE_URL from the .env file.
 pydantic-settings==2.16.3
 # PyMySQL: the driver that lets SQLAlchemy connect to Laragon MySQL/MariaDB.
-pymysql==1.4.6
+PyMySQL==1.1.2
 # cryptography is needed by PyMySQL for MySQL 8 authentication.
 cryptography>=42
