@@ -44,6 +44,8 @@ class UserDashboard(SettingsPanel):
         self.reservation_page: ReservationPage | None = None
         self.cars: list[dict[str, Any]] = []
         self.reservations_data: list[dict[str, Any]] = []
+        self.payments_data: list[dict[str, Any]] = []
+        self.transaction_filter = "all"
         self.overview_data: dict[str, Any] = {}
         self.compact = (self.page.width or 1200) < 920
         self.car_search: ft.TextField | None = None
@@ -129,6 +131,7 @@ class UserDashboard(SettingsPanel):
             "overview": self.overview,
             "reservations": self.reservations,
             "reservation": self.show_reservation,
+            "transactions": self.transactions,
             "cars": self.browse_cars,
             "settings": self.settings,
         }
@@ -142,6 +145,7 @@ class UserDashboard(SettingsPanel):
             "overview": "Overview",
             "reservations": "My reservations",
             "reservation": "Create reservation",
+            "transactions": "Transactions",
             "cars": "Browse cars",
             "settings": "Settings",
         }.get(self.current_screen, "Overview")
@@ -151,6 +155,7 @@ class UserDashboard(SettingsPanel):
             "Overview": self.overview,
             "Create reservation": self.show_reservation,
             "My reservations": self.reservations,
+            "Transactions": self.transactions,
             "Browse cars": self.browse_cars,
             "Settings": self.settings,
         }
@@ -301,7 +306,7 @@ class UserDashboard(SettingsPanel):
                 controls=[
                     ft.Text("Pick-up & return point: Tagum City, Davao del Norte.", size=11, color=c["text"]),
                     ft.Text("Requirements at pickup: Valid LTO driver's license, and ₱5,000.00 refundable security deposit.", size=11, color=c["muted"]),
-                    ft.Text("Payments: GCash, Credit / Debit card (online demo), or Cash at the desk.", size=11, color=c["muted"]),
+                    ft.Text("Payments: GCash, Credit Card (online demo), or Cash at the desk.", size=11, color=c["muted"]),
                     ft.Text("Support hotline: (02) 8555-0199 · support@driveease.ph", size=11, weight=ft.FontWeight.W_600, color=c["primary"]),
                 ],
             ),
@@ -435,6 +440,15 @@ class UserDashboard(SettingsPanel):
             return True
         except ApiError as exc:
             self.reservations_data = []
+            self.show_message(str(exc))
+            return False
+
+    def _load_payments(self) -> bool:
+        try:
+            self.payments_data = self.api.list_payments() or []
+            return True
+        except ApiError as exc:
+            self.payments_data = []
             self.show_message(str(exc))
             return False
 
@@ -578,6 +592,7 @@ class UserDashboard(SettingsPanel):
         amount_paid = money_value(reservation.get("amount_paid") or 0)
         balance_due = max(0, grand_total - amount_paid)
         late_fee = money_value(reservation.get("late_fee") or 0)
+        fuel_fee = money_value(reservation.get("fuel_fee") or 0)
         damage_fee = money_value(reservation.get("damage_fee") or 0)
         c = self.c
         today_iso = datetime.date.today().isoformat()
@@ -601,8 +616,10 @@ class UserDashboard(SettingsPanel):
             extras = []
             if late_fee > 0:
                 extras.append(f"Late fee: {self._money(late_fee)}")
+            if fuel_fee > 0:
+                extras.append(f"Fuel charge: {self._money(fuel_fee)}")
             if damage_fee > 0:
-                extras.append(f"Damage/Fuel: {self._money(damage_fee)}")
+                extras.append(f"Other fees: {self._money(damage_fee)}")
             summary_line = f"Paid: {self._money(amount_paid)} · Balance: {self._money(balance_due)}"
             if extras:
                 summary_line += f" ({', '.join(extras)})"
@@ -655,7 +672,7 @@ class UserDashboard(SettingsPanel):
             value="gcash",
             options=[
                 ft.dropdown.Option("gcash", "GCash"),
-                ft.dropdown.Option("card", "Credit / Debit card"),
+                ft.dropdown.Option("card", "Credit Card"),
             ],
             text_size=12,
             height=52,
@@ -818,10 +835,23 @@ class UserDashboard(SettingsPanel):
             row("VAT (12%)", self._money(receipt.get("vat", 0))),
             row("Total amount", self._money(receipt.get("total_price", 0)), True),
         ]
+        late_minutes = int(receipt.get("late_minutes") or 0)
         if receipt.get("late_fee"):
-            lines.append(row("Late fee", self._money(receipt.get("late_fee", 0))))
+            label = f"Late fee ({late_minutes} min)" if late_minutes else "Late fee"
+            lines.append(row(label, self._money(receipt.get("late_fee", 0))))
+        if receipt.get("fuel_fee"):
+            lines.append(row("Fuel charge", self._money(receipt.get("fuel_fee", 0))))
         if receipt.get("damage_fee"):
-            lines.append(row("Damage / fuel fee", self._money(receipt.get("damage_fee", 0))))
+            lines.append(row("Other / damage fees", self._money(receipt.get("damage_fee", 0))))
+        if receipt.get("deposit_collected"):
+            lines.append(ft.Divider(height=1, color=c["border"]))
+            lines.append(row("Security deposit", self._money(receipt.get("deposit_collected", 0))))
+            if receipt.get("deposit_deducted"):
+                lines.append(row("Deposit deducted", self._money(receipt.get("deposit_deducted", 0))))
+            if receipt.get("deposit_refunded"):
+                lines.append(row("Deposit refunded", self._money(receipt.get("deposit_refunded", 0))))
+            if receipt.get("additional_payment"):
+                lines.append(row("Additional payment", self._money(receipt.get("additional_payment", 0))))
         payments = receipt.get("payments") or []
         if payments:
             lines.append(ft.Divider(height=1, color=c["border"]))
@@ -901,6 +931,157 @@ class UserDashboard(SettingsPanel):
                 ft.FilledButton("Save changes", on_click=submit, style=ft.ButtonStyle(bgcolor=c["accent"], color=c["on_accent"])),
             ],
         ))
+
+    # ---------- transactions ----------
+
+    def transactions(self, _event: ft.ControlEvent | None = None) -> None:
+        self.set_screen("transactions")
+        self._load_reservations()
+        self._load_payments()
+        c = self.c
+        items = sorted(
+            self.reservations_data,
+            key=lambda item: (str(item.get("created_at") or ""), int(item.get("id") or 0)),
+            reverse=True,
+        )
+        current_items = [
+            item for item in items
+            if str(item.get("status", "")) in {"confirmed", "on_rent"}
+        ]
+        completed_items = [
+            item for item in items
+            if str(item.get("status", "")) == "completed"
+        ]
+        selected = getattr(self, "transaction_filter", "all")
+        visible = {
+            "all": items,
+            "current": current_items,
+            "completed": completed_items,
+        }.get(selected, items)
+        visible_ids = {int(item.get("id") or 0) for item in visible}
+        payments = sorted(
+            self.payments_data,
+            key=lambda item: (
+                str(item.get("paid_at") or item.get("created_at") or ""),
+                int(item.get("id") or 0),
+            ),
+            reverse=True,
+        )
+        if selected != "all":
+            payments = [
+                payment for payment in payments
+                if int(payment.get("reservation_id") or 0) in visible_ids
+            ]
+        active_items = [
+            item for item in items
+            if str(item.get("status", "")) != "cancelled"
+        ]
+        total_paid = sum(money_value(item.get("amount_paid") or 0) for item in active_items)
+        outstanding = sum(
+            max(
+                0,
+                money_value(item.get("grand_total") or item.get("total_price") or 0)
+                - money_value(item.get("amount_paid") or 0),
+            )
+            for item in active_items
+        )
+        cards = [self._reservation_card(item) for item in visible]
+        payment_rows = [self._transaction_payment_row(payment) for payment in payments]
+        self._mount_content(self._screen(
+            "Transactions",
+            [
+                self._heading(
+                    "Transactions",
+                    "Your current bookings, completed trips, and full payment history.",
+                    "＋ Create reservation",
+                    self.show_reservation,
+                ),
+                self._metric_cards([
+                    ("Current transactions", str(len(current_items)), "Active or upcoming bookings", c["positive_text"]),
+                    ("Completed transactions", str(len(completed_items)), "Finished rentals", None),
+                    ("Total paid", self._money(total_paid), "Across your bookings", c["positive_text"]),
+                    ("Outstanding balance", self._money(outstanding), "Balance still due", c["warning_text"] if outstanding else None),
+                ]),
+                self._surface(ft.Column(spacing=12, controls=[
+                    self._tabs(
+                        (
+                            ("all", "All transactions"),
+                            ("current", "Current"),
+                            ("completed", "Completed"),
+                        ),
+                        selected,
+                        self._set_transaction_filter,
+                    ),
+                    ft.Column(spacing=8, controls=cards or [
+                        ft.Text(
+                            "No transactions in this view yet.",
+                            size=11,
+                            color=c["muted"],
+                        )
+                    ]),
+                ])),
+                self._surface(ft.Column(spacing=10, controls=[
+                    ft.Column(spacing=2, controls=[
+                        ft.Text("Payment history", size=15, weight=ft.FontWeight.BOLD, color=c["text"]),
+                        ft.Text("Every payment recorded on your bookings.", size=10, color=c["muted"]),
+                    ]),
+                    ft.Column(spacing=8, controls=payment_rows or [
+                        ft.Text("No payments recorded yet.", size=11, color=c["muted"])
+                    ]),
+                ])),
+            ],
+        ))
+        self.page.update()
+
+    def _set_transaction_filter(self, key: str) -> None:
+        self.transaction_filter = key
+        self.transactions()
+
+    def _transaction_payment_row(self, payment: dict[str, Any]) -> ft.Container:
+        c = self.c
+        method_labels = {
+            "cash": "Cash",
+            "gcash": "GCash",
+            "card": "Credit Card",
+        }
+        method = method_labels.get(
+            str(payment.get("method", "")).lower(),
+            str(payment.get("method", "—")).title(),
+        )
+        type_label = str(payment.get("payment_type", "rental")).replace("_", " ").title()
+        status_label = str(payment.get("status", "paid")).replace("_", " ").title()
+        when = str(payment.get("paid_at") or payment.get("created_at") or "").replace("T", " ")[:16] or "—"
+        reference = str(payment.get("transaction_reference") or f"PAY-{payment.get('id')}")
+        booking = str(payment.get("reservation_reference") or f"#{payment.get('reservation_id')}")
+        car = str(payment.get("car_name") or "—")
+        details = ft.Column(spacing=2, expand=True, controls=[
+            ft.Row(spacing=6, wrap=True, controls=[
+                ft.Text(reference, size=10.5, weight=ft.FontWeight.BOLD, color=c["primary"]),
+                self._status_pill(type_label),
+                self._status_pill(status_label),
+            ]),
+            ft.Text(f"{booking} · {car}", size=10, color=c["text"]),
+            ft.Text(f"{method} · {when}", size=9, color=c["muted"]),
+        ])
+        return ft.Container(
+            padding=10,
+            bgcolor=c["soft"],
+            border=ft.Border.all(1, c["border"]),
+            border_radius=9,
+            content=ft.Row(
+                spacing=10,
+                vertical_alignment=ft.CrossAxisAlignment.CENTER,
+                controls=[
+                    details,
+                    ft.Text(
+                        self._money(payment.get("amount")),
+                        size=12,
+                        weight=ft.FontWeight.BOLD,
+                        color=c["text"],
+                    ),
+                ],
+            ),
+        )
 
     # ---------- browse cars ----------
 

@@ -123,7 +123,7 @@ class RegisterPage:
     def _brand_panel(self) -> ft.Container:
         perks = (
             ("Instant date-aware booking", "See real-time vehicle availability before you reserve."),
-            ("Flexible PH payment options", "Pay online via GCash or credit/debit card, or pay cash at the Tagum City pick-up point."),
+            ("Flexible PH payment options", "Pay online via GCash or Credit Card, or pay cash at the Tagum City pick-up point."),
             ("Manage trips in one place", "Edit upcoming reservations, view receipts, and earn reward points."),
         )
         return ft.Container(

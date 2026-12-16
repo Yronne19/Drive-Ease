@@ -65,6 +65,15 @@ class StyledCheckbox(ft.Checkbox):
         )
 
 
+class NumberField(ft.TextField):
+    """A numeric input that only accepts digits."""
+
+    def __init__(self, **kwargs) -> None:
+        kwargs.setdefault("keyboard_type", ft.KeyboardType.NUMBER)
+        kwargs.setdefault("input_filter", ft.NumbersOnlyInputFilter())
+        super().__init__(**kwargs)
+
+
 class StyledSlider(ft.Slider):
     """A slider with the DriveEase accent colour."""
 

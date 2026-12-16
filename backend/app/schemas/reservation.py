@@ -9,6 +9,8 @@ from app.schemas.user import UserRead
 from app.utils.money import to_int_money
 
 Money = Annotated[int, BeforeValidator(to_int_money)]
+# New fuel levels plus the legacy levels saved by older reservations.
+FUEL_LEVEL_PATTERN = "^(Full Tank|5/6|4/6|3/6|2/6|1/6|Empty|Full|3/4|1/2|1/4)$"
 
 
 class ReservationCreate(BaseModel):
@@ -44,26 +46,25 @@ class ReservationUpdate(BaseModel):
 
 class ReservationCheckout(BaseModel):
     driver_license_no: str = Field(..., min_length=4, max_length=50)
-    odometer_out: int = Field(..., ge=0)
-    fuel_out: str = Field(default="Full", pattern="^(Full|3/4|1/2|1/4|Empty)$")
+    fuel_out: str = Field(default="Full Tank", pattern=FUEL_LEVEL_PATTERN)
     deposit_amount: Money = Field(default=0, ge=0)
-    deposit_method: str = Field(default="cash", pattern="^(cash|gcash|maya|bank_transfer|card)$")
+    deposit_method: str = Field(default="cash", pattern="^(cash|gcash|card)$")
     initial_payment_amount: Money = Field(default=0, ge=0)
-    initial_payment_method: str = Field(default="cash", pattern="^(cash|gcash|maya|bank_transfer|card)$")
+    initial_payment_method: str = Field(default="cash", pattern="^(cash|gcash|card)$")
     transaction_reference: str | None = Field(default=None, max_length=100)
     internal_note: str | None = Field(default=None, max_length=500)
 
 
 class ReservationReturn(BaseModel):
     actual_return_date: datetime.date | None = None
-    odometer_in: int = Field(..., ge=0)
-    fuel_in: str = Field(default="Full", pattern="^(Full|3/4|1/2|1/4|Empty)$")
+    fuel_in: str = Field(default="Full Tank", pattern=FUEL_LEVEL_PATTERN)
     damage_fee: Money = Field(default=0, ge=0)
     fuel_fee: Money = Field(default=0, ge=0)
     late_return: bool = False
+    late_minutes: int | None = Field(default=None, ge=0)
     late_hours: int | None = Field(default=None, ge=0)
     settlement_amount: Money = Field(default=0, ge=0)
-    settlement_method: str = Field(default="cash", pattern="^(cash|gcash|maya|bank_transfer|card)$")
+    settlement_method: str = Field(default="cash", pattern="^(cash|gcash|card)$")
     transaction_reference: str | None = Field(default=None, max_length=100)
     refund_deposit: bool = False
     internal_note: str | None = Field(default=None, max_length=500)
@@ -81,7 +82,9 @@ class ReservationRead(BaseModel):
     payment_status: str = "unpaid"
     amount_paid: int = 0
     late_fee: int = 0
+    fuel_fee: int = 0
     damage_fee: int = 0
+    late_minutes: int = 0
     pickup_time: str | None
     dropoff_time: str | None
     addons: list[str]
@@ -89,8 +92,6 @@ class ReservationRead(BaseModel):
     driver_name: str | None
     driver_phone: str | None
     driver_license_no: str | None = None
-    odometer_out: int | None = None
-    odometer_in: int | None = None
     fuel_out: str | None = None
     fuel_in: str | None = None
     checked_out_at: datetime.datetime | None = None
@@ -110,7 +111,7 @@ class ReservationRead(BaseModel):
     @computed_field
     @property
     def grand_total(self) -> int:
-        return self.total_price + self.late_fee + self.damage_fee
+        return self.total_price + self.late_fee + self.fuel_fee + self.damage_fee
 
     @computed_field
     @property
@@ -162,10 +163,16 @@ class ReceiptRead(BaseModel):
     vat: int
     total_price: int
     late_fee: int
+    fuel_fee: int = 0
     damage_fee: int
+    late_minutes: int = 0
     grand_total: int
     amount_paid: int
     balance_due: int
+    deposit_collected: int = 0
+    deposit_deducted: int = 0
+    deposit_refunded: int = 0
+    additional_payment: int = 0
     payments: list[ReceiptPayment]
 
 

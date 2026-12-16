@@ -611,31 +611,18 @@ class LandingPage:
         )
 
     def _hero_buttons(self) -> ft.Row:
-        """Two buttons that drop under each other when the window is narrow."""
+        """The hero button that scrolls to the how-it-works section."""
         return ft.Row(
             wrap=True,
             spacing=10,
             run_spacing=10,
             controls=[
                 HoverButton(
-                    "Browse cars \u2197",
-                    on_click=lambda _event: self.on_login(),
+                    "How it works \u2193",
+                    on_click=lambda _event: self._scroll_to("how-it-works"),
                     bgcolor=LIME,
                     hover_bgcolor=LIME_HOVER,
                     text_color=INK,
-                    radius=8,
-                    height=44,
-                    font_size=12,
-                    horizontal_padding=18,
-                ).build(),
-                HoverButton(
-                    "How it works \u2193",
-                    on_click=lambda _event: self._scroll_to("how-it-works"),
-                    bgcolor=ft.Colors.with_opacity(0.35, "#0F4335"),
-                    hover_bgcolor=ft.Colors.with_opacity(0.7, "#17594A"),
-                    text_color=ON_BRAND,
-                    border_color=BRAND_LINE,
-                    hover_border_color="#2C6152",
                     radius=8,
                     height=44,
                     font_size=12,

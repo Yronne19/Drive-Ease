@@ -6,16 +6,20 @@
 CREATE TABLE IF NOT EXISTS users (
     id INT AUTO_INCREMENT PRIMARY KEY,
     full_name VARCHAR(100) NOT NULL,
+    username VARCHAR(50) NULL,
     email VARCHAR(120) NOT NULL,
     phone VARCHAR(30) NULL,
+    address VARCHAR(255) NULL,
     license_number VARCHAR(50) NULL,
     password_hash VARCHAR(255) NOT NULL,
     role VARCHAR(20) NOT NULL DEFAULT 'customer',
     is_active BOOL NOT NULL DEFAULT 1,
+    status VARCHAR(20) NOT NULL DEFAULT 'active',
     preferences JSON NULL,
     profile_picture_url VARCHAR(500) NULL,
     created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
-    UNIQUE KEY uq_users_email (email)
+    UNIQUE KEY uq_users_email (email),
+    UNIQUE KEY uq_users_username (username)
 );
 
 CREATE TABLE IF NOT EXISTS cars (
@@ -35,7 +39,6 @@ CREATE TABLE IF NOT EXISTS cars (
     image_url VARCHAR(500) NULL,
     color VARCHAR(30) NULL,
     fuel_type VARCHAR(20) NOT NULL DEFAULT 'Gasoline',
-    odometer INT NOT NULL DEFAULT 0,
     is_available BOOL NOT NULL DEFAULT 1,
     status VARCHAR(20) NOT NULL DEFAULT 'available',
     created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
@@ -63,7 +66,9 @@ CREATE TABLE IF NOT EXISTS reservations (
     payment_status VARCHAR(20) NOT NULL DEFAULT 'unpaid',
     amount_paid DECIMAL(12, 2) NOT NULL DEFAULT 0,
     late_fee DECIMAL(12, 2) NOT NULL DEFAULT 0,
+    fuel_fee DECIMAL(12, 2) NOT NULL DEFAULT 0,
     damage_fee DECIMAL(12, 2) NOT NULL DEFAULT 0,
+    late_minutes INT NOT NULL DEFAULT 0,
     pickup_time VARCHAR(20) NULL,
     dropoff_time VARCHAR(20) NULL,
     addons JSON NOT NULL,
@@ -71,8 +76,6 @@ CREATE TABLE IF NOT EXISTS reservations (
     driver_name VARCHAR(100) NULL,
     driver_phone VARCHAR(30) NULL,
     driver_license_no VARCHAR(50) NULL,
-    odometer_out INT NULL,
-    odometer_in INT NULL,
     fuel_out VARCHAR(20) NULL,
     fuel_in VARCHAR(20) NULL,
     checked_out_at DATETIME NULL,

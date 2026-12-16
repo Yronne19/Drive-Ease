@@ -8,7 +8,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.logging import get_logger
 from app.database.connection import get_db
-from app.dependencies import get_current_user, require_staff
+from app.dependencies import get_current_user, require_admin, require_staff
 from app.models.user import User
 from app.schemas.user import (
     AdminUserCreate,
@@ -50,12 +50,19 @@ async def create_user(
 async def list_users(
     skip: int = Query(default=0, ge=0, description="How many rows to skip"),
     limit: int = Query(
-        default=100, ge=1, le=100, description="Maximum rows to return"
+        default=200, ge=1, le=500, description="Maximum rows to return"
+    ),
+    search: str | None = Query(default=None, max_length=100),
+    role: str | None = Query(default=None, pattern="^(customer|staff|admin)$"),
+    status_filter: str | None = Query(
+        default=None, alias="status", pattern="^(active|inactive|suspended)$"
     ),
     db: AsyncSession = Depends(get_db),
     _staff: User = Depends(require_staff),
 ) -> list[UserRead]:
-    return await user_service.list_users(db, skip, limit)
+    return await user_service.list_users(
+        db, skip, limit, search=search, role=role, status_filter=status_filter
+    )
 
 
 @router.post(
@@ -157,28 +164,40 @@ async def update_user(
         raise HTTPException(status_code=403, detail="You cannot update this customer")
     target = await user_service.get_user(db, user_id)
     if current_user.role != "admin":
-        if payload.role is not None or payload.is_active is not None:
-            raise HTTPException(status_code=403, detail="Only administrators can change roles or account status")
-        if target.role != "customer":
-            raise HTTPException(status_code=403, detail="Staff can only update customer accounts")
+        if (
+            payload.role is not None
+            or payload.is_active is not None
+            or payload.status is not None
+        ):
+            raise HTTPException(
+                status_code=403,
+                detail="Only administrators can change roles or account status",
+            )
+        if current_user.id != user_id and target.role != "customer":
+            raise HTTPException(
+                status_code=403, detail="Staff can only update customer accounts"
+            )
     if current_user.id == user_id:
-        if payload.is_active is False:
-            raise HTTPException(status_code=409, detail="You cannot deactivate your own account")
+        if payload.is_active is False or (
+            payload.status is not None and payload.status != "active"
+        ):
+            raise HTTPException(
+                status_code=409,
+                detail="You cannot deactivate or suspend your own account",
+            )
         if payload.role is not None and payload.role != current_user.role:
             raise HTTPException(status_code=409, detail="You cannot change your own role")
-    return await user_service.update_user(db, user_id, payload)
+    return await user_service.update_user(db, user_id, payload, actor=current_user)
 
 
 @router.delete(
     "/{user_id}",
-    status_code=status.HTTP_204_NO_CONTENT,
-    summary="Deactivate a user",
+    summary="Delete a user account (admin only)",
 )
 async def delete_user(
     user_id: int,
     db: AsyncSession = Depends(get_db),
-    current_user: User = Depends(require_staff),
-) -> None:
-    if current_user.id == user_id:
-        raise HTTPException(status_code=409, detail="You cannot deactivate your own account")
-    await user_service.delete_user(db, user_id)
+    current_user: User = Depends(require_admin),
+) -> dict[str, str]:
+    message = await user_service.delete_user(db, user_id, current_user)
+    return {"message": message}

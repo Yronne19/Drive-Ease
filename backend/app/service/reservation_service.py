@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import datetime
+import math
 import secrets
 
 from fastapi import HTTPException, status
@@ -40,8 +41,39 @@ from app.utils.money import to_int_money
 
 log = get_logger("reservations")
 
-# Flat charge for every hour a vehicle is returned late.
-LATE_FEE_PER_HOUR = 200
+# Flat charge for every started hour a vehicle is returned late.
+LATE_FEE_PER_HOUR = 500
+
+# Fixed fuel charges for the fuel level on return. A full tank costs nothing.
+FUEL_CHARGES: dict[str, int] = {
+    "Full Tank": 0,
+    "5/6": 300,
+    "4/6": 600,
+    "3/6": 900,
+    "2/6": 1200,
+    "1/6": 1500,
+    "Empty": 1800,
+}
+LEGACY_FUEL_LEVELS: dict[str, str] = {
+    "Full": "Full Tank",
+    "3/4": "5/6",
+    "1/2": "3/6",
+    "1/4": "2/6",
+    "Empty": "Empty",
+}
+
+
+def normalize_fuel_level(value: str | None) -> str:
+    """Return a supported fuel level, mapping legacy saved levels when needed."""
+    text = str(value or "").strip()
+    if text in FUEL_CHARGES:
+        return text
+    if text in LEGACY_FUEL_LEVELS:
+        return LEGACY_FUEL_LEVELS[text]
+    for level in FUEL_CHARGES:
+        if level.lower() == text.lower():
+            return level
+    return "Full Tank"
 
 reservation_repository = ReservationRepository()
 car_repository = CarRepository()
@@ -198,7 +230,7 @@ class ReservationService:
     def sync_payment_status(reservation: Reservation) -> None:
         if reservation.payment_status == "refunded":
             return
-        grand_total = reservation.total_price + reservation.late_fee + reservation.damage_fee
+        grand_total = reservation.grand_total
         paid = _money(reservation.amount_paid or 0)
         if paid <= 0:
             reservation.payment_status = "unpaid"
@@ -376,8 +408,7 @@ class ReservationService:
 
             now = _utc_now_naive()
             reservation.driver_license_no = data.driver_license_no.strip().upper()
-            reservation.odometer_out = data.odometer_out
-            reservation.fuel_out = data.fuel_out
+            reservation.fuel_out = normalize_fuel_level(data.fuel_out)
             reservation.checked_out_at = now
             if data.internal_note:
                 reservation.internal_note = data.internal_note.strip()
@@ -400,7 +431,7 @@ class ReservationService:
 
             if data.initial_payment_amount > 0:
                 pay_amount = _money(data.initial_payment_amount)
-                grand_total = reservation.total_price + reservation.late_fee + reservation.damage_fee
+                grand_total = reservation.grand_total
                 remaining = grand_total - _money(reservation.amount_paid or 0)
                 if pay_amount > remaining:
                     raise HTTPException(
@@ -443,60 +474,136 @@ class ReservationService:
     async def return_reservation(
         self, db: AsyncSession, reservation_id: int, data: ReservationReturn, staff_id: int
     ) -> Reservation:
-        """Atomically inspect returned vehicle, compute late/damage fees, settle balance, and free car."""
+        """Atomically inspect the returned vehicle, compute all charges, apply the
+        security deposit, collect any shortfall, and free the car.
+
+        Duplicate settlement is blocked by the status transition lock and a
+        deterministic deposit-deduction reference.
+        """
         try:
             reservation = await self._lock_reservation(db, reservation_id)
             if reservation is None:
                 raise HTTPException(404, f"Reservation with id {reservation_id} was not found")
+            if reservation.status == "completed":
+                raise HTTPException(409, "This reservation was already returned and settled")
             if reservation.status != "on_rent":
                 raise HTTPException(409, "Only active on-rent reservations can be returned")
 
-            if reservation.odometer_out is not None and data.odometer_in < reservation.odometer_out:
+            # Prevent a second deposit deduction for the same reservation.
+            deduction_ref = f"DEPUSE-REF-{reservation.reference}"
+            existing_deduction = await db.scalar(
+                select(Payment).where(Payment.transaction_reference == deduction_ref)
+            )
+            if existing_deduction is not None:
                 raise HTTPException(
-                    422,
-                    f"odometer_in ({data.odometer_in}) cannot be less than odometer_out ({reservation.odometer_out})",
+                    409, "Security deposit deduction was already recorded for this reservation"
                 )
 
             car = await self._lock_car(db, reservation.car_id)
             if car is None:
                 raise HTTPException(404, f"Car with id {reservation.car_id} was not found")
 
-            actual_return = data.actual_return_date or datetime.date.today()
-            overdue_days = max(0, (actual_return - reservation.end_date).days)
-            if data.late_hours is not None:
-                late_fee = (
-                    _money(data.late_hours * LATE_FEE_PER_HOUR)
-                    if data.late_return
-                    else 0
+            # Late charge: fixed rate per started hour from the entered minutes.
+            raw_minutes = data.late_minutes
+            if raw_minutes is None and data.late_hours is not None:
+                raw_minutes = data.late_hours * 60
+            late_minutes = max(0, int(raw_minutes or 0)) if data.late_return else 0
+            late_hours = math.ceil(late_minutes / 60) if late_minutes > 0 else 0
+            late_fee = _money(late_hours * LATE_FEE_PER_HOUR)
+
+            # Fuel charge: fixed price for the selected return fuel level.
+            fuel_level = normalize_fuel_level(data.fuel_in)
+            fuel_fee = _money(FUEL_CHARGES[fuel_level])
+            other_fee = _money(data.damage_fee)
+
+            # Outstanding rental balance before this return.
+            prior_total = (
+                _money(reservation.total_price)
+                + _money(reservation.late_fee)
+                + _money(reservation.fuel_fee)
+                + _money(reservation.damage_fee)
+            )
+            amount_paid_before = _money(reservation.amount_paid or 0)
+            total_payable = max(0, prior_total + late_fee + fuel_fee + other_fee - amount_paid_before)
+
+            # Security deposit still held for this reservation.
+            payments = list(
+                (
+                    await db.scalars(
+                        select(Payment).where(Payment.reservation_id == reservation.id)
+                    )
+                ).all()
+            )
+            deposits_paid = sum(
+                _money(p.amount)
+                for p in payments
+                if p.payment_type == "deposit" and p.status == "paid"
+            )
+            deposits_released = sum(
+                _money(p.amount)
+                for p in payments
+                if p.payment_type == "refund" and p.notes and "deposit" in p.notes.lower()
+            )
+            deposit_held = _money(max(0, deposits_paid - deposits_released))
+            deposit_applied = min(deposit_held, total_payable)
+            additional_due = total_payable - deposit_applied
+            deposit_refund = (deposit_held - deposit_applied) if data.refund_deposit else 0
+
+            if _money(data.settlement_amount or 0) != additional_due:
+                raise HTTPException(
+                    422,
+                    f"Settlement changed: additional payment required is {additional_due}. "
+                    "Reopen the return dialog and confirm the updated total.",
                 )
-            else:
-                late_fee = overdue_days * car.price_per_day
-            damage_fee = data.damage_fee + data.fuel_fee
 
             now = _utc_now_naive()
-            reservation.odometer_in = data.odometer_in
-            reservation.fuel_in = data.fuel_in
+            reservation.fuel_in = fuel_level
             reservation.late_fee = late_fee
-            reservation.damage_fee = damage_fee
+            reservation.fuel_fee = fuel_fee
+            reservation.damage_fee = other_fee
+            reservation.late_minutes = late_minutes
             reservation.returned_at = now
             if data.internal_note:
                 reservation.internal_note = data.internal_note.strip()
             reservation.status = "completed"
 
-            grand_total = reservation.total_price + late_fee + damage_fee
-            if data.settlement_amount > 0:
-                pay_amount = _money(data.settlement_amount)
-                remaining = grand_total - _money(reservation.amount_paid or 0)
-                if pay_amount > remaining:
-                    raise HTTPException(
-                        422,
-                        f"Settlement amount ({pay_amount}) exceeds remaining balance ({remaining})",
+            # Apply the security deposit to the charges and release it in the ledger.
+            if deposit_applied > 0:
+                db.add(
+                    Payment(
+                        reservation_id=reservation.id,
+                        amount=deposit_applied,
+                        method="deposit",
+                        payment_type="rental",
+                        status="paid",
+                        transaction_reference=f"DEPUSE-{reservation.reference}",
+                        notes="Security deposit applied to return charges",
+                        recorded_by_id=staff_id,
+                        paid_at=now,
                     )
+                )
+                db.add(
+                    Payment(
+                        reservation_id=reservation.id,
+                        amount=deposit_applied,
+                        method="deposit",
+                        payment_type="refund",
+                        status="refunded",
+                        transaction_reference=deduction_ref,
+                        notes="Security deposit deducted for return charges (applied to settlement)",
+                        recorded_by_id=staff_id,
+                        paid_at=now,
+                    )
+                )
+                reservation.amount_paid = amount_paid_before + deposit_applied
+
+            # Collect any amount not covered by the deposit.
+            if additional_due > 0:
                 ref = (data.transaction_reference or "").strip() or f"PAY-{secrets.token_hex(4).upper()}"
                 db.add(
                     Payment(
                         reservation_id=reservation.id,
-                        amount=pay_amount,
+                        amount=additional_due,
                         method=data.settlement_method,
                         payment_type="rental",
                         status="paid",
@@ -506,54 +613,23 @@ class ReservationService:
                         paid_at=now,
                     )
                 )
-                reservation.amount_paid = _money(reservation.amount_paid or 0) + pay_amount
+                reservation.amount_paid = _money(reservation.amount_paid or 0) + additional_due
 
-            if data.refund_deposit:
-                deposits_paid = sum(
-                    (
-                        p.amount
-                        for p in (
-                            await db.scalars(
-                                select(Payment).where(
-                                    Payment.reservation_id == reservation.id,
-                                    Payment.payment_type == "deposit",
-                                    Payment.status == "paid",
-                                )
-                            )
-                        ).all()
-                    ),
-                    0,
-                )
-                deposits_refunded = sum(
-                    (
-                        p.amount
-                        for p in (
-                            await db.scalars(
-                                select(Payment).where(
-                                    Payment.reservation_id == reservation.id,
-                                    Payment.payment_type == "refund",
-                                    Payment.notes.ilike("%deposit%"),
-                                )
-                            )
-                        ).all()
-                    ),
-                    0,
-                )
-                refundable_deposit = _money(deposits_paid - deposits_refunded)
-                if refundable_deposit > 0:
-                    db.add(
-                        Payment(
-                            reservation_id=reservation.id,
-                            amount=refundable_deposit,
-                            method=data.settlement_method,
-                            payment_type="refund",
-                            status="refunded",
-                            transaction_reference=f"REF-{secrets.token_hex(4).upper()}",
-                            notes="Security deposit refunded upon vehicle return",
-                            recorded_by_id=staff_id,
-                            paid_at=now,
-                        )
+            # Refund the remaining deposit when staff selected a refund.
+            if deposit_refund > 0:
+                db.add(
+                    Payment(
+                        reservation_id=reservation.id,
+                        amount=deposit_refund,
+                        method=data.settlement_method,
+                        payment_type="refund",
+                        status="refunded",
+                        transaction_reference=f"REF-{secrets.token_hex(4).upper()}",
+                        notes="Security deposit refunded upon vehicle return",
+                        recorded_by_id=staff_id,
+                        paid_at=now,
                     )
+                )
 
             self.sync_payment_status(reservation)
             car.is_available = True
@@ -562,9 +638,12 @@ class ReservationService:
             await db.commit()
             await db.refresh(reservation)
             log.info(
-                "Vehicle returned reservation=%s ref=%s car=%s late_fee=%s damage_fee=%s paid=%s",
+                "Vehicle returned reservation=%s ref=%s car=%s late_minutes=%s late_fee=%s "
+                "fuel=%s fuel_fee=%s other_fee=%s deposit_applied=%s deposit_refund=%s "
+                "additional_paid=%s paid=%s",
                 reservation.id, reservation.reference, car.plate_number,
-                late_fee, damage_fee, reservation.amount_paid,
+                late_minutes, late_fee, fuel_level, fuel_fee, other_fee,
+                deposit_applied, deposit_refund, additional_due, reservation.amount_paid,
             )
             return reservation
         except HTTPException:
@@ -614,8 +693,39 @@ class ReservationService:
         addons_amount = sum(item.amount for item in addons)
         subtotal = base_amount + addons_amount
         total_price = _money(reservation.total_price)
-        grand_total = total_price + _money(reservation.late_fee) + _money(reservation.damage_fee)
+        grand_total = (
+            total_price
+            + _money(reservation.late_fee)
+            + _money(reservation.fuel_fee)
+            + _money(reservation.damage_fee)
+        )
         amount_paid = _money(reservation.amount_paid)
+        deposit_collected = sum(
+            _money(p.amount)
+            for p in payments
+            if p.payment_type == "deposit" and p.status == "paid"
+        )
+        deposit_deducted = sum(
+            _money(p.amount)
+            for p in payments
+            if p.payment_type == "refund"
+            and p.notes
+            and "deducted for return charges" in p.notes.lower()
+        )
+        deposit_refunded = sum(
+            _money(p.amount)
+            for p in payments
+            if p.payment_type == "refund"
+            and p.notes
+            and "deposit refunded" in p.notes.lower()
+        )
+        additional_payment = sum(
+            _money(p.amount)
+            for p in payments
+            if p.payment_type == "rental"
+            and p.notes
+            and "final settlement collected" in p.notes.lower()
+        )
         return ReceiptRead(
             reference=reservation.reference,
             issued_at=reservation.created_at,
@@ -638,10 +748,16 @@ class ReservationService:
             vat=_money(max(0, total_price - subtotal)),
             total_price=total_price,
             late_fee=_money(reservation.late_fee),
+            fuel_fee=_money(reservation.fuel_fee),
             damage_fee=_money(reservation.damage_fee),
+            late_minutes=int(reservation.late_minutes or 0),
             grand_total=_money(grand_total),
             amount_paid=amount_paid,
             balance_due=_money(max(0, grand_total - amount_paid)),
+            deposit_collected=_money(deposit_collected),
+            deposit_deducted=_money(deposit_deducted),
+            deposit_refunded=_money(deposit_refunded),
+            additional_payment=_money(additional_payment),
             payments=[
                 ReceiptPayment(
                     id=p.id,
@@ -664,7 +780,7 @@ class ReservationService:
         if reservation is None:
             raise HTTPException(404, f"No reservation found for reference {clean}")
         car = reservation.car
-        grand_total = _money(reservation.total_price) + _money(reservation.late_fee) + _money(reservation.damage_fee)
+        grand_total = _money(reservation.grand_total)
         paid = _money(reservation.amount_paid)
         return ReservationTrack(
             reference=reservation.reference,

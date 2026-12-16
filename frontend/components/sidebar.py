@@ -15,6 +15,7 @@ NAV_LINKS = (
     ("Overview", ft.Icons.GRID_VIEW),
     ("Create reservation", ft.Icons.ADD_CIRCLE_OUTLINE),
     ("My reservations", ft.Icons.CALENDAR_MONTH),
+    ("Transactions", ft.Icons.PAYMENTS),
     ("Browse cars", ft.Icons.DIRECTIONS_CAR_FILLED),
     ("Settings", ft.Icons.SETTINGS_OUTLINED),
 )

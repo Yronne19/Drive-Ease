@@ -18,7 +18,8 @@ def main(page: ft.Page) -> None:
 
 
 if __name__ == "__main__":
-    if hasattr(ft, "run"):
-        ft.run(main)
-    else:
-        ft.app(main)
+    ft.run(main)
+    # if hasattr(ft, "run"):
+    #     ft.run(main)
+    # else:
+    #     ft.app(main)

@@ -103,7 +103,7 @@ class StaffDashboard(ConsoleShell):
                     self._card_title("Desk checklist", subtitle="Before the next customer arrives."),
                     self._check_line("Confirm vehicle is clean and fuelled"),
                     self._check_line("Check the licence and deposit"),
-                    self._check_line("Record the odometer and fuel level"),
+                    self._check_line("Record the fuel level"),
                     self._check_line("Hand over the keys and walk the car"),
                     ft.Divider(height=1, color=c["border"]),
                     ft.Text(
@@ -336,7 +336,7 @@ class StaffDashboard(ConsoleShell):
         self._mount(self._screen("Transactions", [
             self._heading(
                 "Transactions",
-                "Payment ledger across Cash, GCash, Maya, Bank Transfer, and Card.",
+                "Payment ledger across Cash, GCash, and Credit Card.",
                 "＋ Record payment",
                 lambda _e: self._record_payment_info(),
             ),
@@ -371,9 +371,7 @@ class StaffDashboard(ConsoleShell):
         method_labels = {
             "cash": "Cash",
             "gcash": "GCash",
-            "maya": "Maya",
-            "bank_transfer": "Bank transfer",
-            "card": "Card",
+            "card": "Credit Card",
         }
         method = method_labels.get(str(payment.get("method", "")), str(payment.get("method", "—")).title())
         return [
@@ -421,7 +419,7 @@ class StaffDashboard(ConsoleShell):
                 ft.dropdown.Option("rental", "Rental payment"),
                 ft.dropdown.Option("deposit", "Security deposit"),
                 ft.dropdown.Option("late_fee", "Late fee"),
-                ft.dropdown.Option("damage_fee", "Damage / fuel fee"),
+                ft.dropdown.Option("damage_fee", "Damage / other fee"),
                 ft.dropdown.Option("refund", "Refund"),
             ],
             text_size=12, height=52, border=ft.InputBorder.NONE, border_radius=8, filled=True, fill_color=c["soft"],
@@ -493,7 +491,9 @@ class StaffDashboard(ConsoleShell):
             user for user in self.users
             if not query
             or query in str(user.get("full_name", "")).lower()
+            or query in str(user.get("username", "")).lower()
             or query in str(user.get("email", "")).lower()
+            or query in str(user.get("phone", "")).lower()
             or query in str(user.get("role", "")).lower()
         ]
         rows = [self._staff_team_row(user) for user in users]
@@ -501,47 +501,53 @@ class StaffDashboard(ConsoleShell):
             "staff": sum(1 for user in self.users if user.get("role") == "staff"),
             "customer": sum(1 for user in self.users if user.get("role") == "customer"),
         }
+        active_count = sum(1 for user in self.users if self._user_status_key(user) == "active")
         self._mount(self._screen("Team & access", [
             self._heading(
                 "Team & access",
-                "Help customers reset a forgotten password. You cannot change account roles.",
+                "View accounts and help customers reset a forgotten password. Role and status changes are admin only.",
             ),
             self._metric_cards([
-                ("Accounts", str(len(self.users)), "All registered accounts", None),
+                ("Accounts", str(len(self.users)), f"{active_count} active", None),
                 ("Staff", str(counts["staff"]), "Operations access", None),
                 ("Customers", str(counts["customer"]), "Client accounts", None),
                 ("Role changes", "Admin only", "Roles stay locked for staff", c["muted"]),
             ]),
             self._surface(ft.Column(spacing=12, controls=[
-                self._card_title("Accounts", subtitle="Select Manage on a customer account to set a new password."),
-                ft.Row(controls=[self._search_box("Search by name, email or role", self._set_search)]),
+                self._card_title("Accounts", subtitle="Sharing the same account table as the admin workspace. Select Reset password on a customer account."),
+                ft.Row(controls=[self._search_box("Search by name, username, email, phone or role", self._set_search)]),
                 self._table(
-                    ("Name", "Email", "Phone", "Role", "Status", "Joined", "Actions"),
+                    ("Name", "Email", "Contact", "Role", "Status", "Joined", "Actions"),
                     rows,
-                    (14, 18, 10, 8, 7, 10, 8),
+                    (15, 18, 10, 8, 8, 9, 15),
                     empty_text="No accounts match this search.",
                 ),
             ])),
         ]))
 
     def _staff_team_row(self, user: dict[str, Any]) -> list[ft.Control]:
+        c = self.c
         is_customer = str(user.get("role", "")).lower() == "customer"
         action: ft.Control
         if is_customer:
             action = ft.TextButton(
-                "Reset password",
+                content=ft.Text("Reset password", size=9.5, color=c["primary"], weight=ft.FontWeight.W_600),
                 height=24,
                 on_click=lambda _e, u=user: self._reset_customer_password_dialog(u),
-                style=ft.ButtonStyle(color=self.c["primary"], padding=ft.Padding.symmetric(horizontal=4)),
+                style=ft.ButtonStyle(padding=ft.Padding.symmetric(horizontal=4)),
             )
         else:
             action = self._text("—", muted=True)
+        username = str(user.get("username") or "").strip()
         return [
-            self._text(user.get("full_name", "—"), bold=True),
+            ft.Column(spacing=1, controls=[
+                self._text(user.get("full_name", "—"), bold=True),
+                self._text(f"@{username}" if username else "No username", size=8.5, muted=True),
+            ]),
             self._text(user.get("email", "—")),
             self._text(user.get("phone") or "—", muted=True),
             self._text(str(user.get("role", "—")).title()),
-            self._status_pill("active" if user.get("is_active") else "inactive"),
+            self._status_pill(self._user_status_key(user)),
             self._text(self._date_text(user.get("created_at")), muted=True),
             action,
         ]
@@ -550,20 +556,30 @@ class StaffDashboard(ConsoleShell):
         c = self.c
         new_pw = self._field("New password (min 8 chars)", "", password=True, can_reveal_password=True)
         confirm_pw = self._field("Confirm new password", "", password=True, can_reveal_password=True)
+        error_text = ft.Text("", size=10, color=c["danger_text"], no_wrap=False)
+
+        def fail(message: str) -> None:
+            error_text.value = message
+            try:
+                if error_text.page is not None:
+                    error_text.update()
+            except RuntimeError:
+                pass
+            self.page.update()
 
         def submit(_e: ft.ControlEvent) -> None:
             first = new_pw.value or ""
             second = confirm_pw.value or ""
             if len(first) < 8:
-                self.show_message("New password must be at least 8 characters.")
+                fail("New password must be at least 8 characters.")
                 return
             if first != second:
-                self.show_message("New passwords do not match.")
+                fail("New passwords do not match.")
                 return
             try:
                 self.api.reset_user_password(int(user["id"]), first)
             except ApiError as exc:
-                self.show_message(str(exc))
+                fail(str(exc))
                 return
             self.page.pop_dialog()
             self.show_message(f"Password reset for {user.get('full_name', 'customer')}.")
@@ -573,21 +589,12 @@ class StaffDashboard(ConsoleShell):
             title="Reset customer password",
             subtitle="Staff can reset customer passwords only.",
             sections=[
-                ft.Container(
-                    padding=12,
-                    bgcolor=c["soft"],
-                    border_radius=10,
-                    content=ft.Column(spacing=2, controls=[
-                        ft.Text(user.get("full_name", ""), size=12, weight=ft.FontWeight.W_600, color=c["text"]),
-                        ft.Text(str(user.get("email", "")), size=10.5, color=c["muted"]),
-                        ft.Text("Role: Customer (locked)", size=9.5, color=c["muted"]),
-                    ]),
-                ),
-                new_pw,
-                confirm_pw,
+                self._account_info_card(user, "Customer role is locked for staff accounts."),
+                self._form_section("New password", [new_pw, confirm_pw], ft.Icons.LOCK_RESET),
+                error_text,
             ],
             submit_label="Reset password",
             submit=submit,
-            width=370,
+            width=420,
         )
 

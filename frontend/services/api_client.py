@@ -82,9 +82,34 @@ class ApiClient:
         """Return the profile of the signed-in user."""
         return self._request("GET", "/auth/me")
 
-    def list_users(self) -> list[dict[str, Any]]:
-        """Return every account. Staff and admins only."""
-        return self._request("GET", "/users")
+    def list_users(
+        self,
+        search: str = "",
+        role: str = "",
+        status: str = "",
+    ) -> list[dict[str, Any]]:
+        """Return every account, loading all pages. Staff and admins only."""
+        results: list[dict[str, Any]] = []
+        skip = 0
+        limit = 200
+        while True:
+            params: dict[str, Any] = {"skip": skip, "limit": limit}
+            if search.strip():
+                params["search"] = search.strip()
+            if role.strip():
+                params["role"] = role.strip()
+            if status.strip():
+                params["status"] = status.strip()
+            batch = self._request("GET", "/users", params=params) or []
+            results.extend(batch)
+            if len(batch) < limit:
+                break
+            skip += limit
+        return results
+
+    def get_user(self, user_id: int) -> dict[str, Any]:
+        """Return one full account profile."""
+        return self._request("GET", f"/users/{user_id}")
 
     def create_user(self, payload: dict[str, Any]) -> dict[str, Any]:
         """Create a customer or team member account. Staff and admins only."""
@@ -93,8 +118,12 @@ class ApiClient:
     def update_user(self, user_id: int, payload: dict[str, Any]) -> dict[str, Any]:
         return self._request("PUT", f"/users/{user_id}", payload)
 
+    def delete_user(self, user_id: int) -> dict[str, Any]:
+        """Delete an account or deactivate it when history must be kept. Admin only."""
+        return self._request("DELETE", f"/users/{user_id}")
+
     def reset_user_password(self, user_id: int, new_password: str) -> None:
-        """Set a new password for a customer account. Staff and admins only."""
+        """Set a new password for a user account. Staff and admins only."""
         self._request(
             "POST",
             f"/users/{user_id}/reset-password",
@@ -139,7 +168,7 @@ class ApiClient:
         return self._request("POST", f"/reservations/{reservation_id}/checkout", payload)
 
     def return_reservation(self, reservation_id: int, payload: dict[str, Any]) -> dict[str, Any]:
-        """Complete a rental return with odometer/fuel inspection, late fees, and settlement."""
+        """Complete a rental return with fuel inspection, late fees, and settlement."""
         return self._request("POST", f"/reservations/{reservation_id}/return", payload)
 
     def cancel_reservation(self, reservation_id: int) -> None:
@@ -156,7 +185,7 @@ class ApiClient:
         return self._request("POST", "/payments", payload)
 
     def pay_online(self, payload: dict[str, Any]) -> dict[str, Any]:
-        """Temporary static online payment (GCash or card, no gateway)."""
+        """Temporary static online payment (GCash or Credit Card, no gateway)."""
         return self._request("POST", "/payments/online", payload)
 
     def get_receipt(self, reservation_id: int) -> dict[str, Any]:

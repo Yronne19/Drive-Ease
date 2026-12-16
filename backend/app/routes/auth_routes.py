@@ -10,6 +10,7 @@ from app.dependencies import get_current_user
 from app.models.user import User
 from app.schemas.auth import AuthResponse, LoginRequest, PasswordChangeRequest
 from app.schemas.user import UserCreate, UserRead
+from app.service.user_service import user_service
 
 router = APIRouter(prefix="/auth", tags=["Authentication"])
 log = get_logger("auth")
@@ -25,20 +26,12 @@ def _auth_response(user: User) -> AuthResponse:
 
 @router.post("/register", response_model=AuthResponse, status_code=status.HTTP_201_CREATED)
 async def register(payload: UserCreate, db: AsyncSession = Depends(get_db)) -> AuthResponse:
-    email = payload.email.strip().lower()
-    existing = await db.scalar(select(User).where(User.email == email))
-    if existing is not None:
-        raise HTTPException(status_code=409, detail="Email is already registered")
-    user = User(
-        full_name=" ".join(payload.full_name.split()),
-        email=email,
-        phone=payload.phone.strip() if payload.phone else None,
-        password_hash=hash_password(payload.password),
-        role="customer",
-    )
-    db.add(user)
-    await db.commit()
-    await db.refresh(user)
+    try:
+        user = await user_service.create_user(db, payload)
+    except HTTPException as exc:
+        if exc.status_code == status.HTTP_409_CONFLICT:
+            raise HTTPException(status_code=409, detail="Email is already registered") from None
+        raise
     log.info("Customer registered id=%s email=%s", user.id, user.email)
     return _auth_response(user)
 
@@ -51,7 +44,12 @@ async def login(payload: LoginRequest, db: AsyncSession = Depends(get_db)) -> Au
         log.warning("Failed login attempt for email=%s", email)
         raise HTTPException(status_code=401, detail="Invalid email or password")
     if not user.is_active:
-        raise HTTPException(status_code=403, detail="User account is not active")
+        detail = (
+            "User account is suspended"
+            if user.status == "suspended"
+            else "User account is not active"
+        )
+        raise HTTPException(status_code=403, detail=detail)
     log.info("Login success id=%s role=%s", user.id, user.role)
     return _auth_response(user)
 

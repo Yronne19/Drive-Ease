@@ -51,7 +51,9 @@ class Reservation(Base):
     payment_status: Mapped[str] = mapped_column(String(20), default="unpaid", nullable=False)
     amount_paid: Mapped[int] = mapped_column(MoneyType(12, 2), default=0, nullable=False)
     late_fee: Mapped[int] = mapped_column(MoneyType(12, 2), default=0, nullable=False)
+    fuel_fee: Mapped[int] = mapped_column(MoneyType(12, 2), default=0, nullable=False)
     damage_fee: Mapped[int] = mapped_column(MoneyType(12, 2), default=0, nullable=False)
+    late_minutes: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
 
     pickup_time: Mapped[str | None] = mapped_column(String(20), nullable=True)
     dropoff_time: Mapped[str | None] = mapped_column(String(20), nullable=True)
@@ -60,8 +62,6 @@ class Reservation(Base):
     driver_name: Mapped[str | None] = mapped_column(String(100), nullable=True)
     driver_phone: Mapped[str | None] = mapped_column(String(30), nullable=True)
     driver_license_no: Mapped[str | None] = mapped_column(String(50), nullable=True)
-    odometer_out: Mapped[int | None] = mapped_column(Integer, nullable=True)
-    odometer_in: Mapped[int | None] = mapped_column(Integer, nullable=True)
     fuel_out: Mapped[str | None] = mapped_column(String(20), nullable=True)
     fuel_in: Mapped[str | None] = mapped_column(String(20), nullable=True)
     checked_out_at: Mapped[datetime.datetime | None] = mapped_column(DateTime, nullable=True)
@@ -81,6 +81,16 @@ class Reservation(Base):
     # the API response can still use them after the database session closes.
     car: Mapped[Car] = relationship(lazy="selectin")
     customer: Mapped[User] = relationship(lazy="selectin")
+
+    @property
+    def grand_total(self) -> int:
+        """Rental price plus late, fuel and other additional fees."""
+        return (
+            int(self.total_price or 0)
+            + int(self.late_fee or 0)
+            + int(self.fuel_fee or 0)
+            + int(self.damage_fee or 0)
+        )
 
     # Nicer debug printing, e.g. <Reservation id=1 car=2 customer=3 ...>.
     def __repr__(self) -> str:

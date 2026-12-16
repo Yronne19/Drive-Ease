@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import re
 from datetime import date, datetime
 from typing import Callable
 
@@ -15,61 +14,15 @@ from components.inputs import StyledCheckbox, StyledDropdown, StyledTextField
 from components.widgets import status_badge
 from utils.models import ADD_ONS, PICKUP_CITY, VEHICLES, ReservationDraft, Vehicle
 from utils.formatters import money
-
-PHONE_PATTERN = re.compile(r"\+639\d{9}")
-LICENSE_PATTERN = re.compile(r"[A-Za-z]\d{2}-\d{2}-\d{6}")
-ERROR_COLOR = "#B45D4A"
-
-
-def phone_error(value: str) -> str | None:
-    """Return an error message for the mobile number, or None if it is valid."""
-    text = (value or "").strip()
-    if not text:
-        return "Required"
-    if not PHONE_PATTERN.fullmatch(text):
-        return "Invalid number"
-    return None
-
-
-def license_error(value: str) -> str | None:
-    """Return an error message for the license number, or None if it is valid."""
-    text = (value or "").strip()
-    if not text:
-        return "Required"
-    if not LICENSE_PATTERN.fullmatch(text):
-        return "Invalid format"
-    return None
-
-
-PHONE_PREFIX = "+639"
-LICENSE_MAX_DIGITS = 10
-
-
-def local_phone(value: str) -> str:
-    """Return the 9 digits after +639 from a saved phone number."""
-    digits = "".join(ch for ch in str(value or "") if ch.isdigit())
-    if digits.startswith("639"):
-        digits = digits[3:]
-    elif digits.startswith("09") and len(digits) >= 11:
-        digits = digits[2:]
-    elif digits.startswith("9") and len(digits) >= 10:
-        digits = digits[-9:]
-    return digits[:9]
-
-
-def format_license(value: str) -> str:
-    """Mask a license number as Q00-00-000000 while the user types."""
-    raw = "".join(ch for ch in str(value or "").upper() if ch.isalnum())
-    if not raw or not raw[0].isalpha():
-        return ""
-    letter = raw[0]
-    digits = "".join(ch for ch in raw[1:] if ch.isdigit())[:LICENSE_MAX_DIGITS]
-    formatted = letter + digits[:2]
-    if len(digits) > 2:
-        formatted += "-" + digits[2:4]
-    if len(digits) > 4:
-        formatted += "-" + digits[4:]
-    return formatted
+from utils.validation import (
+    ERROR_COLOR,
+    LICENSE_MAX_DIGITS,
+    PHONE_PREFIX,
+    format_license,
+    license_error,
+    local_phone,
+    phone_error,
+)
 
 
 class ReservationForm(Component):
@@ -393,12 +346,8 @@ class ReservationForm(Component):
         license_value = formatted_license
         self.driver_phone.error_text = None
         self.driver_license_no.error_text = None
-        self.phone_error_text.value = (
-            phone_error(phone_value) if phone_value else ""
-        ) or ""
-        self.license_error_text.value = (
-            license_error(license_value) if license_value else ""
-        ) or ""
+        self.phone_error_text.value = phone_error(phone_value) or ""
+        self.license_error_text.value = license_error(license_value) or ""
         self.on_change()
 
     # ----- data -----

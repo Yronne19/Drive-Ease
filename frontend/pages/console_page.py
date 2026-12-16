@@ -18,17 +18,27 @@ import flet as ft
 from assets.styles import AppTheme
 from components.browser import CarBrowser
 from components.datetime_fields import DateField, TimeField
-from components.reservation_form import (
-    ERROR_COLOR,
-    PHONE_PREFIX,
-    format_license,
-    license_error,
-    phone_error,
-)
+from components.inputs import NumberField
 from components.state import BrowseFilters
 from pages.settings_panel import SettingsPanel
 from services.api_client import ApiClient, ApiError
 from utils.formatters import money_value, parse_money_input
+from utils.models import (
+    FUEL_CHARGES,
+    FUEL_LEVELS,
+    LATE_FEE_PER_HOUR,
+    PAYMENT_METHODS,
+    normalize_fuel_level,
+)
+from utils.settlement import calculate_settlement, deposit_held_from_payments
+from utils.validation import (
+    ERROR_COLOR,
+    PHONE_PREFIX,
+    format_license,
+    license_error,
+    local_phone,
+    phone_error,
+)
 
 
 class ConsoleShell(SettingsPanel):
@@ -677,6 +687,7 @@ class ConsoleShell(SettingsPanel):
             "in_progress": (c["blue_soft"], c["blue_text"], "In progress"),
             "active": (c["positive"], c["positive_text"], "Active"),
             "inactive": (c["danger_soft"], c["danger_text"], "Inactive"),
+            "suspended": (c["warning"], c["warning_text"], "Suspended"),
             "late": (c["danger_soft"], c["danger_text"], "Late return"),
             "available": (c["positive"], c["positive_text"], "Available"),
             "rented": (c["warning"], c["warning_text"], "Rented"),
@@ -730,14 +741,93 @@ class ConsoleShell(SettingsPanel):
                 alignment=ft.Alignment(0, 0),
                 content=ft.Icon(icon, size=19, color=c["primary"]),
             ))
-        texts = [ft.Text(title, size=15.5, weight=ft.FontWeight.BOLD, color=c["text"])]
+        texts: list[ft.Control] = [ft.Text(
+            title, size=15.5, weight=ft.FontWeight.BOLD, color=c["text"],
+            no_wrap=False, overflow=ft.TextOverflow.ELLIPSIS, max_lines=2,
+        )]
         if subtitle:
-            texts.append(ft.Text(subtitle, size=10, color=c["muted"], no_wrap=False))
+            texts.append(ft.Text(
+                subtitle, size=10, color=c["muted"],
+                no_wrap=False, overflow=ft.TextOverflow.ELLIPSIS, max_lines=2,
+            ))
         parts.append(ft.Column(spacing=1, tight=True, expand=True, controls=texts))
         return ft.Row(
             spacing=11,
             vertical_alignment=ft.CrossAxisAlignment.CENTER,
             controls=parts,
+        )
+
+    def _dialog_shell(self, **kwargs: Any) -> ft.AlertDialog:
+        """Build an AlertDialog with shared spacing, shape, and padding."""
+        c = self.c
+        options: dict[str, Any] = {
+            "modal": True,
+            "bgcolor": c["card"],
+            "shape": ft.RoundedRectangleBorder(radius=16),
+            "inset_padding": 16,
+            "title_padding": ft.Padding.only(left=20, right=20, top=18, bottom=4),
+            "content_padding": ft.Padding.only(left=20, right=20, top=4, bottom=4),
+            "actions_padding": ft.Padding.only(left=20, right=20, top=4, bottom=16),
+            "actions_alignment": ft.MainAxisAlignment.END,
+        }
+        options.update(kwargs)
+        return ft.AlertDialog(**options)
+
+    @staticmethod
+    def _user_status_key(user: dict[str, Any]) -> str:
+        """Return active, suspended or inactive for an account."""
+        status = str(user.get("status") or "").strip().lower()
+        if status in {"active", "inactive", "suspended"}:
+            return status
+        return "active" if user.get("is_active", True) else "inactive"
+
+    def _account_info_card(self, user: dict[str, Any], note: str = "") -> ft.Container:
+        """Shared compact account header used in dialogs."""
+        c = self.c
+        name = str(user.get("full_name") or "Account")
+        initials = "".join(part[0] for part in name.split()[:2]).upper() or "DE"
+        email = str(user.get("email") or "")
+        username = str(user.get("username") or "").strip()
+        subtitle = f"@{username} · {email}" if username else email
+        role = str(user.get("role") or "customer").title()
+        status_key = self._user_status_key(user)
+        return ft.Container(
+            padding=12,
+            bgcolor=c["soft"],
+            border_radius=10,
+            content=ft.Row(
+                spacing=10,
+                vertical_alignment=ft.CrossAxisAlignment.CENTER,
+                controls=[
+                    ft.CircleAvatar(
+                        radius=18,
+                        bgcolor=c["card"],
+                        foreground_image_src=self.api.resolve_image_url(
+                            user.get("profile_picture_url")
+                        ),
+                        content=ft.Text(initials, size=10, weight=ft.FontWeight.BOLD, color=c["primary"]),
+                    ),
+                    ft.Column(spacing=2, tight=True, expand=True, controls=[
+                        ft.Text(
+                            name, size=12, weight=ft.FontWeight.W_600, color=c["text"],
+                            no_wrap=True, overflow=ft.TextOverflow.ELLIPSIS,
+                        ),
+                        ft.Text(
+                            subtitle, size=10, color=c["muted"],
+                            no_wrap=True, overflow=ft.TextOverflow.ELLIPSIS,
+                        ),
+                        *( [ft.Text(note, size=9, color=c["muted"], no_wrap=False)] if note else [] ),
+                    ]),
+                    ft.Column(spacing=4, tight=True, horizontal_alignment=ft.CrossAxisAlignment.END, controls=[
+                        ft.Container(
+                            padding=ft.Padding.symmetric(horizontal=7, vertical=3),
+                            bgcolor=c["card"], border_radius=5,
+                            content=ft.Text(role, size=8, weight=ft.FontWeight.W_600, color=c["text"], no_wrap=True),
+                        ),
+                        self._status_pill(status_key),
+                    ]),
+                ],
+            ),
         )
 
     def _form_section(
@@ -772,15 +862,17 @@ class ConsoleShell(SettingsPanel):
         width: int = 420,
     ) -> None:
         c = self.c
-        dialog = ft.AlertDialog(
-            modal=True,
-            scrollable=True,
-            bgcolor=c["card"],
-            shape=ft.RoundedRectangleBorder(radius=16),
+        dialog = self._dialog_shell(
             title=self._dialog_title(icon, title, subtitle),
             content=ft.Container(
                 width=self._dialog_width(width),
-                content=ft.Column(tight=True, spacing=16, controls=sections),
+                max_height=self._dialog_max_height(),
+                content=ft.Column(
+                    tight=True,
+                    spacing=14,
+                    scroll=ft.ScrollMode.AUTO,
+                    controls=sections,
+                ),
             ),
             actions=[
                 ft.TextButton("Cancel", on_click=lambda _e: self.page.pop_dialog()),
@@ -1004,16 +1096,17 @@ class ConsoleShell(SettingsPanel):
 
     def _confirm_status(self, reservation: dict[str, Any], status: str) -> None:
         c = self.c
-        self.page.show_dialog(ft.AlertDialog(
-            modal=True,
-            scrollable=True,
-            bgcolor=c["card"],
-            title=ft.Text("Cancel this reservation?", color=c["text"]),
-            content=ft.Text(
-                f"{reservation.get('reference', 'Reservation')} for {self._customer_name(reservation)} "
-                "will be marked as cancelled and kept in the rental history.",
-                size=11,
-                color=c["muted"],
+        self.page.show_dialog(self._dialog_shell(
+            title=ft.Text("Cancel this reservation?", color=c["text"], weight=ft.FontWeight.BOLD, no_wrap=False),
+            content=ft.Container(
+                width=self._dialog_width(400),
+                content=ft.Text(
+                    f"{reservation.get('reference', 'Reservation')} for {self._customer_name(reservation)} "
+                    "will be marked as cancelled and kept in the rental history.",
+                    size=11,
+                    color=c["muted"],
+                    no_wrap=False,
+                ),
             ),
             actions=[
                 ft.TextButton("Keep reservation", on_click=lambda _e: self.page.pop_dialog()),
@@ -1101,10 +1194,9 @@ class ConsoleShell(SettingsPanel):
         remaining = max(0, grand_total - already_paid)
 
         license_field = self._field("Driver's license no. (LTO)", str(reservation.get("driver_license_no") or ""))
-        odo_field = self._field("Odometer out (km)", "0")
         fuel_drop = ft.Dropdown(
             label="Fuel level out",
-            value="Full",
+            value=normalize_fuel_level(str(reservation.get("fuel_out") or "Full Tank")),
             options=[ft.dropdown.Option(level) for level in FUEL_LEVELS],
             text_size=12, height=52, border=ft.InputBorder.NONE, border_radius=8, filled=True, fill_color=c["soft"],
         )
@@ -1130,21 +1222,19 @@ class ConsoleShell(SettingsPanel):
                 self.show_message("Enter the driver's LTO license number (min 4 characters).")
                 return
             try:
-                odo_out = int(odo_field.value or 0)
                 dep_amt = parse_money_input(deposit_field.value)
                 pay_amt = parse_money_input(pay_field.value)
                 if dep_amt is None or pay_amt is None:
                     raise ValueError
             except ValueError:
-                self.show_message("Odometer, deposit, and payment must be numbers.")
+                self.show_message("Deposit and payment must be numbers.")
                 return
             try:
                 self.api.checkout_reservation(
                     int(reservation["id"]),
                     {
                         "driver_license_no": lic,
-                        "odometer_out": odo_out,
-                        "fuel_out": fuel_drop.value or "Full",
+                        "fuel_out": fuel_drop.value or "Full Tank",
                         "deposit_amount": dep_amt,
                         "deposit_method": deposit_method.value or "cash",
                         "initial_payment_amount": pay_amt,
@@ -1161,20 +1251,17 @@ class ConsoleShell(SettingsPanel):
             self.show_message(f"{reservation.get('reference', 'Reservation')} checked out. Vehicle handed over.")
             self.refresh()
 
-        self.page.show_dialog(ft.AlertDialog(
-            modal=True,
-            scrollable=True,
-            bgcolor=c["card"],
-            title=ft.Text(f"Vehicle handover · {reservation.get('reference', '')}", color=c["text"]),
+        self.page.show_dialog(self._dialog_shell(
+            title=ft.Text(f"Vehicle handover · {reservation.get('reference', '')}", color=c["text"], weight=ft.FontWeight.BOLD, no_wrap=False),
             content=ft.Container(
                 width=self._dialog_width(520),
-                content=ft.Column(tight=True, spacing=10, controls=[
-                    ft.Text(f"{self._customer_name(reservation)} · {self._car_name(reservation)}", size=11, weight=ft.FontWeight.W_600, color=c["primary"]),
+                max_height=self._dialog_max_height(),
+                content=ft.Column(tight=True, spacing=10, scroll=ft.ScrollMode.AUTO, controls=[
+                    ft.Text(f"{self._customer_name(reservation)} · {self._car_name(reservation)}", size=11, weight=ft.FontWeight.W_600, color=c["primary"], no_wrap=False),
                     ft.Text(f"Balance due: {self._money(remaining)}", size=10, color=c["muted"]),
-                    ft.ResponsiveRow(spacing=10, controls=[
-                        ft.Container(col={"xs": 12, "sm": 6}, content=license_field),
-                        ft.Container(col={"xs": 12, "sm": 3}, content=odo_field),
-                        ft.Container(col={"xs": 12, "sm": 3}, content=fuel_drop),
+                    ft.ResponsiveRow(spacing=10, run_spacing=10, controls=[
+                        ft.Container(col={"xs": 12, "sm": 7}, content=license_field),
+                        ft.Container(col={"xs": 12, "sm": 5}, content=fuel_drop),
                         ft.Container(col={"xs": 12, "sm": 6}, content=deposit_field),
                         ft.Container(col={"xs": 12, "sm": 6}, content=deposit_method),
                         ft.Container(col={"xs": 12, "sm": 6}, content=pay_field),
@@ -1185,144 +1272,361 @@ class ConsoleShell(SettingsPanel):
             ),
             actions=[
                 ft.TextButton("Cancel", on_click=lambda _e: self.page.pop_dialog()),
-                ft.FilledButton("Confirm handover", on_click=submit, style=ft.ButtonStyle(bgcolor=c["accent"], color=c["on_accent"])),
+                ft.FilledButton("Confirm handover", on_click=submit, style=ft.ButtonStyle(bgcolor=c["accent"], color=c["on_accent"], shape=ft.RoundedRectangleBorder(radius=8))),
             ],
         ))
 
     def _return_dialog(self, reservation: dict[str, Any]) -> None:
-        from utils.models import FUEL_LEVELS, PAYMENT_METHODS
-
         c = self.c
-        today_iso = datetime.date.today().isoformat()
-        end_str = str(reservation.get("end_date") or today_iso)[:10]
-        end_time = str(reservation.get("dropoff_time") or "11:59 PM")
-        scheduled_end = self._end_datetime(end_str, end_time)
-        overdue_hours = self._late_hours(datetime.datetime.now(), scheduled_end)
-        late_rate = 200
-        base_total = money_value(reservation.get("grand_total") or reservation.get("total_price") or 0)
-        paid = money_value(reservation.get("amount_paid") or 0)
-        odo_out = int(reservation.get("odometer_out") or 0)
+        try:
+            reservation_payments = self.api.list_payments(int(reservation["id"])) or []
+        except ApiError as exc:
+            self.show_message(str(exc))
+            return
 
-        fuel_drop = ft.Dropdown(
-            label="Fuel level in",
-            value=str(reservation.get("fuel_out") or "Full"),
-            options=[ft.dropdown.Option(level) for level in FUEL_LEVELS],
-            text_size=12, height=52, border=ft.InputBorder.NONE, border_radius=8, filled=True, fill_color=c["soft"],
+        today_iso = datetime.date.today().isoformat()
+        deposit_held = deposit_held_from_payments(reservation_payments)
+        grand_total = money_value(reservation.get("grand_total") or reservation.get("total_price") or 0)
+        paid = money_value(reservation.get("amount_paid") or 0)
+        outstanding = max(0, grand_total - paid)
+        initial_fuel = normalize_fuel_level(str(reservation.get("fuel_out") or "Full Tank"))
+        selected_fuel = {"level": initial_fuel}
+
+        def field_kwargs(label: str, value: str) -> dict[str, Any]:
+            return {
+                "label": label,
+                "value": value,
+                "height": 52,
+                "text_size": 12,
+                "content_padding": ft.Padding.symmetric(horizontal=12, vertical=10),
+                "label_style": ft.TextStyle(size=10, color=c["muted"]),
+                "text_style": ft.TextStyle(size=12, color=c["text"]),
+                "border": ft.InputBorder.NONE,
+                "border_radius": 8,
+                "filled": True,
+                "fill_color": c["soft"],
+            }
+
+        date_field = DateField(
+            c, "Actual return date", today_iso,
+            date_format="%Y-%m-%d", plain=True,
+            on_change=lambda: recalc(),
         )
-        settle_field = self._field("Total settlement (PHP)", "0.00", read_only=True)
+        late_check = ft.Checkbox(value=False)
+        late_minutes_field = NumberField(**field_kwargs("Late minutes", "0"))
+        other_fee_field = self._field("Other additional fees (PHP)", "0", on_change=lambda _e: recalc())
         settle_method = ft.Dropdown(
             label="Settlement method",
             value="cash",
             options=[ft.dropdown.Option(k, lbl) for k, lbl in PAYMENT_METHODS],
             text_size=12, height=52, border=ft.InputBorder.NONE, border_radius=8, filled=True, fill_color=c["soft"],
         )
-        refund_dep = ft.Checkbox(label="Refund held security deposit upon return", value=True)
-        late_check = ft.Checkbox(label="Late return", value=overdue_hours > 0)
-        late_rate_field = self._field("Late return fee/s (per hour)", str(late_rate), read_only=True)
-        late_rate_field.visible = bool(late_check.value)
-        fuel_fee_field = self._field("Fuel surcharge (PHP)", "0.00", on_change=lambda _e: recalc())
+        refund_dep = ft.Checkbox(value=True)
         note_field = self._field("Return inspection notes", "")
-        date_field = DateField(
-            c, "Actual return date", today_iso,
-            date_format="%Y-%m-%d", plain=True,
-            on_change=lambda: recalc(),
-        )
-        summary = ft.Text("", size=10.5, weight=ft.FontWeight.W_600)
 
-        def current_late_hours() -> int:
-            try:
-                picked = datetime.date.fromisoformat((date_field.value or "").strip() or today_iso)
-            except ValueError:
-                picked = datetime.date.today()
-            now = datetime.datetime.now()
-            if picked == now.date():
-                actual = now
+        def checkbox_control(
+            box: ft.Checkbox, text: str, *, height: int = 52, size: float = 11
+        ) -> ft.Container:
+            """Place a checkbox and wrapped label inside a fixed-height container."""
+            return ft.Container(
+                height=height,
+                alignment=ft.Alignment(-1, 0),
+                content=ft.Row(
+                    spacing=4,
+                    vertical_alignment=ft.CrossAxisAlignment.CENTER,
+                    controls=[
+                        box,
+                        ft.Container(
+                            expand=True,
+                            content=ft.Text(text, size=size, color=c["text"], max_lines=2),
+                        ),
+                    ],
+                ),
+            )
+
+        fuel_boxes: dict[str, ft.Checkbox] = {}
+        for level in FUEL_LEVELS:
+            fuel_boxes[level] = ft.Checkbox(value=level == initial_fuel)
+
+        def fuel_changed(level: str) -> None:
+            box = fuel_boxes[level]
+            if box.value:
+                selected_fuel["level"] = level
+                for key, other in fuel_boxes.items():
+                    if key != level:
+                        other.value = False
             else:
-                actual = datetime.datetime.combine(picked, datetime.time(23, 59))
-            return self._late_hours(actual, scheduled_end)
+                # Keep one fuel level selected at all times.
+                box.value = True
+            recalc()
+
+        for level, box in fuel_boxes.items():
+            box.on_change = lambda _e, level=level: fuel_changed(level)
+
+        def value_text(initial: str = "₱0.00", bold: bool = False, color: str | None = None) -> ft.Text:
+            return ft.Text(
+                initial,
+                size=12 if bold else 11,
+                weight=ft.FontWeight.BOLD if bold else ft.FontWeight.W_600,
+                color=color or c["text"],
+            )
+
+        def summary_row(label: ft.Control | str, value: ft.Control) -> ft.Row:
+            label_control = (
+                label if isinstance(label, ft.Control)
+                else ft.Text(label, size=10.5, color=c["muted"])
+            )
+            return ft.Row(
+                alignment=ft.MainAxisAlignment.SPACE_BETWEEN,
+                vertical_alignment=ft.CrossAxisAlignment.CENTER,
+                controls=[ft.Container(expand=True, content=label_control), value],
+            )
+
+        header_text = ft.Text("", size=10.5, weight=ft.FontWeight.W_600, color=c["primary"])
+        outstanding_value = value_text(self._money(outstanding))
+        late_label = ft.Text("Late return charge", size=10.5, color=c["muted"])
+        late_value = value_text()
+        fuel_value = value_text()
+        other_value = value_text()
+        total_value = value_text(bold=True, color=c["primary"])
+        deposit_held_value = value_text()
+        deposit_used_value = value_text(color=c["warning_text"])
+        refund_label = ft.Text("Refundable deposit", size=10.5, color=c["muted"])
+        refund_value = value_text(color=c["primary"])
+        additional_value = value_text(bold=True, color=c["warning_text"])
+
+        def read_breakdown() -> Any:
+            late_enabled = bool(late_check.value)
+            raw_minutes = (late_minutes_field.value or "").strip()
+            minutes = int(raw_minutes) if raw_minutes.isdigit() else 0
+            raw_other = (other_fee_field.value or "").strip() or "0"
+            parsed_other = parse_money_input(raw_other)
+            return calculate_settlement(
+                outstanding_balance=outstanding,
+                late_enabled=late_enabled,
+                late_minutes=minutes,
+                fuel_level=selected_fuel["level"],
+                other_fees=parsed_other if parsed_other is not None else 0,
+                deposit_held=deposit_held,
+                refund_deposit=bool(refund_dep.value),
+            )
 
         def recalc() -> None:
-            fuel_fee = parse_money_input(fuel_fee_field.value) or 0
-            hours = current_late_hours() if late_check.value else 0
-            late_fee = hours * late_rate
-            total = max(0, base_total + fuel_fee + late_fee - paid)
-            settle_field.value = f"{total:.2f}"
-            late_rate_field.visible = bool(late_check.value)
-            if late_check.value:
-                summary.value = (
-                    f"Late hours: {hours} (late fee: {self._money(late_fee)}) · "
-                    f"Total settlement: {self._money(total)}"
-                )
-            else:
-                summary.value = f"On-time return · Total settlement: {self._money(total)}"
-            summary.color = c["warning_text"] if hours else c["primary"]
+            late_minutes_field.disabled = not bool(late_check.value)
+            b = read_breakdown()
+            outstanding_value.value = self._money(b.outstanding_balance)
+            late_label.value = (
+                f"Late return charge ({b.late_minutes} min · {b.late_hours} hr)"
+                if b.late_enabled else "Late return charge"
+            )
+            late_value.value = self._money(b.late_fee)
+            fuel_value.value = f"{b.fuel_level} · {self._money(b.fuel_fee)}"
+            other_value.value = self._money(b.other_fees)
+            total_value.value = self._money(b.total_payable)
+            deposit_held_value.value = self._money(b.deposit_held)
+            deposit_used_value.value = self._money(b.deposit_applied)
+            remaining_refund = b.deposit_held - b.deposit_applied
+            refund_label.value = "Refundable deposit" if b.refund_deposit else "Refundable deposit (not refunded now)"
+            refund_value.value = self._money(remaining_refund)
+            additional_value.value = self._money(b.additional_payment)
+            header_text.value = (
+                f"Total payable: {self._money(b.total_payable)} · "
+                f"Additional payment: {self._money(b.additional_payment)}"
+            )
+            header_text.color = c["warning_text"] if b.additional_payment > 0 else c["primary"]
             try:
                 self.page.update()
             except RuntimeError:
                 pass
 
         late_check.on_change = lambda _e: recalc()
+        late_minutes_field.on_change = lambda _e: recalc()
+        refund_dep.on_change = lambda _e: recalc()
         recalc()
 
         def submit(_e: ft.ControlEvent) -> None:
-            fuel_fee = parse_money_input(fuel_fee_field.value)
-            if fuel_fee is None:
-                self.show_message("Fuel surcharge must be a valid number.")
+            late_enabled = bool(late_check.value)
+            raw_minutes = (late_minutes_field.value or "").strip()
+            minutes = int(raw_minutes) if raw_minutes.isdigit() else 0
+            if late_enabled and minutes <= 0:
+                self.show_message("Enter the late return minutes (greater than 0).")
                 return
-            hours = current_late_hours() if late_check.value else 0
-            late_fee = hours * late_rate
-            total = max(0, base_total + fuel_fee + late_fee - paid)
-            try:
-                self.api.return_reservation(
-                    int(reservation["id"]),
-                    {
-                        "actual_return_date": (date_field.value or "").strip() or today_iso,
-                        "odometer_in": odo_out,
-                        "fuel_in": fuel_drop.value or "Full",
-                        "damage_fee": 0,
-                        "fuel_fee": fuel_fee,
-                        "late_return": bool(late_check.value),
-                        "late_hours": hours,
-                        "settlement_amount": total,
-                        "settlement_method": settle_method.value or "cash",
-                        "refund_deposit": bool(refund_dep.value),
-                        "internal_note": (note_field.value or "").strip() or None,
-                    },
-                )
-            except ApiError as exc:
-                self.show_message(str(exc))
+            raw_other = (other_fee_field.value or "").strip() or "0"
+            other_fees = parse_money_input(raw_other)
+            if other_fees is None:
+                self.show_message("Other additional fees must be a whole peso amount.")
                 return
-            self.page.pop_dialog()
-            self.load_reservations(force=True)
-            self.load_cars(force=True)
-            self.show_message(f"{reservation.get('reference', 'Reservation')} returned and settled.")
-            self.refresh()
+            b = read_breakdown()
+            return_date = (date_field.value or "").strip() or today_iso
+            method_value = settle_method.value or "cash"
+            method_label = dict(PAYMENT_METHODS).get(method_value, method_value)
+            refund_checked = bool(refund_dep.value)
+            note_value = (note_field.value or "").strip() or None
 
-        self.page.show_dialog(ft.AlertDialog(
-            modal=True,
-            scrollable=True,
-            bgcolor=c["card"],
-            title=ft.Text(f"Return & settlement · {reservation.get('reference', '')}", color=c["text"]),
+            confirm_lines: list[tuple[str, str]] = [
+                ("Outstanding rental balance", self._money(b.outstanding_balance)),
+                (
+                    f"Late return charge ({b.late_minutes} min · {b.late_hours} hr)"
+                    if b.late_enabled else "Late return charge",
+                    self._money(b.late_fee),
+                ),
+                (f"Fuel charge ({b.fuel_level})", self._money(b.fuel_fee)),
+                ("Other additional fees", self._money(b.other_fees)),
+                ("Total amount payable", self._money(b.total_payable)),
+                ("Deducted from security deposit", self._money(b.deposit_applied)),
+                (
+                    "Remaining refundable deposit"
+                    if refund_checked else "Deposit held (not refunded now)",
+                    self._money(b.deposit_held - b.deposit_applied),
+                ),
+                ("Additional payment required", self._money(b.additional_payment)),
+                ("Settlement method", method_label),
+            ]
+
+            def finalize(_confirm_event: ft.ControlEvent) -> None:
+                self.page.pop_dialog()
+                try:
+                    self.api.return_reservation(
+                        int(reservation["id"]),
+                        {
+                            "actual_return_date": return_date,
+                            "fuel_in": b.fuel_level,
+                            "damage_fee": b.other_fees,
+                            "fuel_fee": b.fuel_fee,
+                            "late_return": b.late_enabled,
+                            "late_minutes": b.late_minutes,
+                            "late_hours": b.late_hours,
+                            "settlement_amount": b.additional_payment,
+                            "settlement_method": method_value,
+                            "refund_deposit": refund_checked,
+                            "internal_note": note_value,
+                        },
+                    )
+                except ApiError as exc:
+                    self.show_message(str(exc))
+                    return
+                self.page.pop_dialog()
+                self.load_reservations(force=True)
+                self.load_cars(force=True)
+                self.load_payments(force=True)
+                self.load_payment_summary(force=True)
+                self.show_message(
+                    f"{reservation.get('reference', 'Reservation')} returned and settled. "
+                    f"Deposit deducted {self._money(b.deposit_applied)}, refunded "
+                    f"{self._money(b.deposit_refund if refund_checked else 0)}, "
+                    f"additional payment {self._money(b.additional_payment)}."
+                )
+                self.refresh()
+
+            confirm = self._dialog_shell(
+                title=ft.Text("Confirm return settlement", color=c["text"], weight=ft.FontWeight.BOLD, no_wrap=False),
+                content=ft.Container(
+                    width=self._dialog_width(420),
+                    max_height=self._dialog_max_height(),
+                    content=ft.Column(tight=True, spacing=8, scroll=ft.ScrollMode.AUTO, controls=[
+                        ft.Text(
+                            f"{self._customer_name(reservation)} · {self._car_name(reservation)}",
+                            size=11, weight=ft.FontWeight.W_600, color=c["primary"], no_wrap=False,
+                        ),
+                        *[
+                            ft.Row(
+                                alignment=ft.MainAxisAlignment.SPACE_BETWEEN,
+                                controls=[
+                                    ft.Text(label, size=10.5, color=c["muted"], expand=True, no_wrap=False),
+                                    ft.Text(
+                                        value, size=11,
+                                        weight=ft.FontWeight.BOLD if label.startswith(("Total amount", "Additional payment")) else ft.FontWeight.W_600,
+                                        color=c["primary"] if label.startswith("Total amount") else (c["warning_text"] if label.startswith("Additional payment") else c["text"]),
+                                    ),
+                                ],
+                            )
+                            for label, value in confirm_lines
+                        ],
+                        ft.Text(
+                            "Confirm to finalize the charges and deposit deduction.",
+                            size=9.5, color=c["muted"], no_wrap=False,
+                        ),
+                    ]),
+                ),
+                actions=[
+                    ft.TextButton("Go back", on_click=lambda _e: self.page.pop_dialog()),
+                    ft.FilledButton(
+                        "Confirm & finalize",
+                        on_click=finalize,
+                        style=ft.ButtonStyle(bgcolor=c["accent"], color=c["on_accent"], shape=ft.RoundedRectangleBorder(radius=8)),
+                    ),
+                ],
+            )
+            self.page.show_dialog(confirm)
+
+        summary_card = ft.Container(
+            padding=12,
+            bgcolor=c["soft"],
+            border_radius=10,
+            content=ft.Column(spacing=6, controls=[
+                summary_row("Outstanding rental balance", outstanding_value),
+                summary_row(late_label, late_value),
+                summary_row("Fuel charge", fuel_value),
+                summary_row("Other additional fees", other_value),
+                ft.Divider(height=1, color=c["border"]),
+                summary_row("Total amount payable", total_value),
+                ft.Divider(height=1, color=c["border"]),
+                summary_row("Security deposit held", deposit_held_value),
+                summary_row("Deducted from deposit", deposit_used_value),
+                summary_row(refund_label, refund_value),
+                summary_row("Additional payment required", additional_value),
+            ]),
+        )
+
+        self.page.show_dialog(self._dialog_shell(
+            title=ft.Text(f"Return & settlement · {reservation.get('reference', '')}", color=c["text"], weight=ft.FontWeight.BOLD, no_wrap=False),
             content=ft.Container(
-                width=self._dialog_width(540),
-                content=ft.Column(tight=True, spacing=10, controls=[
-                    summary,
-                    ft.ResponsiveRow(spacing=10, controls=[
+                width=self._dialog_width(560),
+                max_height=self._dialog_max_height(),
+                content=ft.Column(tight=True, spacing=12, scroll=ft.ScrollMode.AUTO, controls=[
+                    header_text,
+                    summary_card,
+                    ft.ResponsiveRow(spacing=10, run_spacing=10, controls=[
                         ft.Container(col={"xs": 12, "sm": 6}, content=date_field),
-                        ft.Container(col={"xs": 12, "sm": 6}, content=fuel_drop),
-                        ft.Container(col={"xs": 12}, content=late_check),
-                        ft.Container(col={"xs": 12, "sm": 6}, content=late_rate_field),
-                        ft.Container(col={"xs": 12, "sm": 6}, content=fuel_fee_field),
-                        ft.Container(col={"xs": 12, "sm": 6}, content=settle_field),
+                        ft.Container(
+                            col={"xs": 12, "sm": 6},
+                            content=checkbox_control(
+                                late_check,
+                                f"Late return charge ({self._money(LATE_FEE_PER_HOUR)} per hour)",
+                            ),
+                        ),
+                        ft.Container(col={"xs": 12, "sm": 6}, content=late_minutes_field),
+                        ft.Container(col={"xs": 12, "sm": 6}, content=other_fee_field),
+                        ft.Container(col={"xs": 12}, content=ft.Column(spacing=5, controls=[
+                            ft.Text("Fuel level in (select one)", size=10, color=c["muted"]),
+                            ft.ResponsiveRow(spacing=6, run_spacing=4, controls=[
+                                ft.Container(
+                                    col={"xs": 6, "sm": 4},
+                                    content=checkbox_control(
+                                        fuel_boxes[level],
+                                        f"{level} · {self._money(FUEL_CHARGES[level])}",
+                                        height=40,
+                                        size=10.5,
+                                    ),
+                                )
+                                for level in FUEL_LEVELS
+                            ]),
+                        ])),
+                        ft.Container(col={"xs": 12}, content=ft.Divider(height=1, color=c["border"])),
                         ft.Container(col={"xs": 12, "sm": 6}, content=settle_method),
-                        ft.Container(col={"xs": 12}, content=refund_dep),
+                        ft.Container(
+                            col={"xs": 12, "sm": 6},
+                            content=checkbox_control(
+                                refund_dep, "Refund remaining security deposit upon return"
+                            ),
+                        ),
                         ft.Container(col={"xs": 12}, content=note_field),
                     ]),
                 ]),
             ),
             actions=[
                 ft.TextButton("Cancel", on_click=lambda _e: self.page.pop_dialog()),
-                ft.FilledButton("Complete return", on_click=submit, style=ft.ButtonStyle(bgcolor=c["accent"], color=c["on_accent"])),
+                ft.FilledButton("Complete return", on_click=submit, style=ft.ButtonStyle(bgcolor=c["accent"], color=c["on_accent"], shape=ft.RoundedRectangleBorder(radius=8))),
             ],
         ))
 
@@ -1390,10 +1694,23 @@ class ConsoleShell(SettingsPanel):
             row("VAT (12%)", self._money(receipt.get("vat", 0))),
             row("Total amount", self._money(receipt.get("total_price", 0)), True),
         ]
+        late_minutes = int(receipt.get("late_minutes") or 0)
         if receipt.get("late_fee"):
-            lines.append(row("Late fee", self._money(receipt.get("late_fee", 0))))
+            label = f"Late fee ({late_minutes} min)" if late_minutes else "Late fee"
+            lines.append(row(label, self._money(receipt.get("late_fee", 0))))
+        if receipt.get("fuel_fee"):
+            lines.append(row("Fuel charge", self._money(receipt.get("fuel_fee", 0))))
         if receipt.get("damage_fee"):
-            lines.append(row("Damage / fuel fee", self._money(receipt.get("damage_fee", 0))))
+            lines.append(row("Other / damage fees", self._money(receipt.get("damage_fee", 0))))
+        if receipt.get("deposit_collected"):
+            lines.append(ft.Divider(height=1, color=c["border"]))
+            lines.append(row("Security deposit", self._money(receipt.get("deposit_collected", 0))))
+            if receipt.get("deposit_deducted"):
+                lines.append(row("Deposit deducted", self._money(receipt.get("deposit_deducted", 0))))
+            if receipt.get("deposit_refunded"):
+                lines.append(row("Deposit refunded", self._money(receipt.get("deposit_refunded", 0))))
+            if receipt.get("additional_payment"):
+                lines.append(row("Additional payment", self._money(receipt.get("additional_payment", 0))))
         payments = receipt.get("payments") or []
         if payments:
             lines.append(ft.Divider(height=1, color=c["border"]))
@@ -1413,27 +1730,24 @@ class ConsoleShell(SettingsPanel):
                 True,
                 c["warning_text"] if receipt.get("balance_due") else c["primary"],
             ))
-        self.page.show_dialog(ft.AlertDialog(
-            modal=True,
-            scrollable=True,
-            bgcolor=c["card"],
-            shape=ft.RoundedRectangleBorder(radius=18),
+        self.page.show_dialog(self._dialog_shell(
             title=ft.Row(spacing=8, controls=[
                 ft.Icon(ft.Icons.RECEIPT_LONG_OUTLINED, color=c["primary"], size=22),
-                ft.Text(f"Receipt {receipt.get('reference', '')}", color=c["text"], weight=ft.FontWeight.BOLD),
+                ft.Text(f"Receipt {receipt.get('reference', '')}", color=c["text"], weight=ft.FontWeight.BOLD, no_wrap=False, expand=True),
             ]),
             content=ft.Container(
                 width=self._dialog_width(440),
+                max_height=self._dialog_max_height(),
                 padding=14,
                 bgcolor=c["soft"],
                 border=ft.Border.all(1, c["border"]),
                 border_radius=12,
-                content=ft.Column(tight=True, spacing=7, controls=lines),
+                content=ft.Column(tight=True, spacing=7, scroll=ft.ScrollMode.AUTO, controls=lines),
             ),
             actions=[ft.FilledButton(
                 "Close",
                 on_click=lambda _e: self.page.pop_dialog(),
-                style=ft.ButtonStyle(bgcolor=c["accent"], color=c["on_accent"]),
+                style=ft.ButtonStyle(bgcolor=c["accent"], color=c["on_accent"], shape=ft.RoundedRectangleBorder(radius=8)),
             )],
         ))
 
@@ -1450,7 +1764,7 @@ class ConsoleShell(SettingsPanel):
             value="gcash",
             options=[
                 ft.dropdown.Option("gcash", "GCash"),
-                ft.dropdown.Option("card", "Credit / Debit card"),
+                ft.dropdown.Option("card", "Credit Card"),
             ],
             text_size=12,
             height=52,
@@ -1551,15 +1865,12 @@ class ConsoleShell(SettingsPanel):
             )
             self._receipt_dialog(updated)
 
-        self.page.show_dialog(ft.AlertDialog(
-            modal=True,
-            scrollable=True,
-            bgcolor=c["card"],
-            shape=ft.RoundedRectangleBorder(radius=18),
-            title=ft.Text(f"Pay {reservation.get('reference', '')}", color=c["text"], weight=ft.FontWeight.BOLD),
+        self.page.show_dialog(self._dialog_shell(
+            title=ft.Text(f"Pay {reservation.get('reference', '')}", color=c["text"], weight=ft.FontWeight.BOLD, no_wrap=False),
             content=ft.Container(
                 width=self._dialog_width(430),
-                content=ft.Column(tight=True, spacing=10, controls=[
+                max_height=self._dialog_max_height(),
+                content=ft.Column(tight=True, spacing=10, scroll=ft.ScrollMode.AUTO, controls=[
                     ft.Container(
                         padding=10,
                         bgcolor=c["soft"],
@@ -1568,6 +1879,7 @@ class ConsoleShell(SettingsPanel):
                             "Demo payment only. No real payment gateway is used and no money is charged.",
                             size=10,
                             color=c["muted"],
+                            no_wrap=False,
                         ),
                     ),
                     ft.Text(f"Amount due: {self._money(remaining)}", size=12, weight=ft.FontWeight.BOLD, color=c["primary"]),
@@ -1581,7 +1893,7 @@ class ConsoleShell(SettingsPanel):
                 ft.FilledButton(
                     f"Pay {self._money(remaining)}",
                     on_click=submit,
-                    style=ft.ButtonStyle(bgcolor=c["accent"], color=c["on_accent"]),
+                    style=ft.ButtonStyle(bgcolor=c["accent"], color=c["on_accent"], shape=ft.RoundedRectangleBorder(radius=8)),
                 ),
             ],
         ))
@@ -1614,23 +1926,24 @@ class ConsoleShell(SettingsPanel):
         field.on_change = handle
         return field, error
 
-    def _phone_field(self, label: str) -> tuple[ft.TextField, ft.Text]:
+    def _phone_field(self, label: str, value: str = "") -> tuple[ft.TextField, ft.Text]:
         """Return the mobile field (with +639 prefix) and the red error text."""
+        digits = local_phone(value)
         field = self._field(
             label,
-            "",
+            digits,
             prefix=ft.Text(PHONE_PREFIX, size=12, color=self.c["text"]),
             hint_text="9XXXXXXXX",
             keyboard_type=ft.KeyboardType.PHONE,
         )
-        field.value = ""
+        field.value = digits
         error = ft.Text("", size=10, color=ERROR_COLOR)
 
         def handle(_e: ft.ControlEvent | None = None) -> None:
             raw = field.value or ""
-            digits = "".join(ch for ch in raw if ch.isdigit())[:9]
-            field.value = digits
-            phone = f"{PHONE_PREFIX}{digits}" if digits else ""
+            current = "".join(ch for ch in raw if ch.isdigit())[:9]
+            field.value = current
+            phone = f"{PHONE_PREFIX}{current}" if current else ""
             error.value = phone_error(phone) or ""
             try:
                 field.update()
@@ -1707,6 +2020,9 @@ class ConsoleShell(SettingsPanel):
         existing_license, existing_license_error = self._license_field(
             "Driver's license no. (LTO)", str(first_customer.get("license_number") or "")
         )
+        existing_phone, existing_phone_error = self._phone_field(
+            "Mobile number", str(first_customer.get("phone") or "")
+        )
         customer_drop = self._booking_dropdown(
             "Customer account",
             [
@@ -1724,13 +2040,16 @@ class ConsoleShell(SettingsPanel):
             )
             customer_drop.value = str(chosen.get("id", ""))
             existing_license.value = self._display_license(str(chosen.get("license_number") or ""))
+            existing_phone.value = local_phone(str(chosen.get("phone") or ""))
             existing_license_error.value = ""
+            existing_phone_error.value = ""
             self.page.update()
 
         customer_drop.on_select = sync_customer_license
 
         guest_name = self._field("Full name", "")
         guest_name.value = ""
+        guest_name_error = ft.Text("", size=10, color=ERROR_COLOR)
         guest_phone, guest_phone_error = self._phone_field("Mobile number")
         guest_license, guest_license_error = self._license_field("Driver's license no. (LTO)")
         guest_license.value = ""
@@ -1745,11 +2064,14 @@ class ConsoleShell(SettingsPanel):
         )
         existing_block = ft.Column(spacing=10, visible=default_mode == "existing", controls=[
             customer_drop,
-            ft.Column(spacing=3, controls=[existing_license, existing_license_error]),
+            self._form_row(
+                ft.Column(spacing=3, controls=[existing_phone, existing_phone_error]),
+                ft.Column(spacing=3, controls=[existing_license, existing_license_error]),
+            ),
         ])
         guest_block = ft.Column(spacing=10, visible=default_mode == "walkin", controls=[
             self._form_row(
-                guest_name,
+                ft.Column(spacing=3, controls=[guest_name, guest_name_error]),
                 ft.Column(spacing=3, controls=[guest_phone, guest_phone_error]),
             ),
             ft.Column(spacing=3, controls=[guest_license, guest_license_error]),
@@ -1847,15 +2169,19 @@ class ConsoleShell(SettingsPanel):
                     first_customer,
                 )
                 license_no = (existing_license.value or "").strip().upper()
+                digits = "".join(ch for ch in (existing_phone.value or "") if ch.isdigit())[:9]
+                phone = f"{PHONE_PREFIX}{digits}" if digits else ""
+                phone_err = phone_error(phone)
                 lic_err = license_error(license_no)
+                existing_phone_error.value = phone_err or ""
                 existing_license_error.value = lic_err or ""
-                if lic_err:
+                if phone_err or lic_err:
                     self.page.update()
                     return
                 payload.update(
                     customer_id=int(chosen["id"]),
                     driver_name=str(chosen.get("full_name") or ""),
-                    driver_phone=str(chosen.get("phone") or ""),
+                    driver_phone=phone,
                     driver_license_no=license_no,
                 )
             else:
@@ -1863,15 +2189,13 @@ class ConsoleShell(SettingsPanel):
                 digits = "".join(ch for ch in (guest_phone.value or "") if ch.isdigit())[:9]
                 phone = f"{PHONE_PREFIX}{digits}" if digits else ""
                 license_no = (guest_license.value or "").strip().upper()
+                name_err = "Please enter the driver's full name" if not name else None
                 phone_err = phone_error(phone)
                 lic_err = license_error(license_no)
+                guest_name_error.value = name_err or ""
                 guest_phone_error.value = phone_err or ""
                 guest_license_error.value = lic_err or ""
-                if len(name) < 2:
-                    self.show_message("Enter the walk-in customer's full name.")
-                    self.page.update()
-                    return
-                if phone_err or lic_err:
+                if name_err or phone_err or lic_err:
                     self.page.update()
                     return
                 payload.update(
@@ -1984,7 +2308,7 @@ class ConsoleShell(SettingsPanel):
         self._mount(self._screen("Transactions", [
             self._heading(
                 "Transactions",
-                "Payment ledger across Cash, GCash, Maya, Bank Transfer, and Card.",
+                "Payment ledger across Cash, GCash, and Credit Card.",
                 "＋ Record payment",
                 lambda _e: self._record_payment_info(),
             ),
@@ -2019,9 +2343,7 @@ class ConsoleShell(SettingsPanel):
         method_labels = {
             "cash": "Cash",
             "gcash": "GCash",
-            "maya": "Maya",
-            "bank_transfer": "Bank transfer",
-            "card": "Card",
+            "card": "Credit Card",
         }
         method = method_labels.get(str(payment.get("method", "")), str(payment.get("method", "—")).title())
         return [

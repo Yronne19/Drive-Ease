@@ -25,9 +25,7 @@ payment_repository = PaymentRepository()
 METHOD_LABELS = {
     "cash": "Cash",
     "gcash": "GCash",
-    "maya": "Maya",
-    "bank_transfer": "Bank transfer",
-    "card": "Credit / Debit card",
+    "card": "Credit Card",
 }
 
 
@@ -103,7 +101,7 @@ class PaymentService:
         for res in reservations:
             if res.status == "cancelled":
                 continue
-            grand_total = res.total_price + res.late_fee + res.damage_fee
+            grand_total = res.grand_total
             due = grand_total - _money(res.amount_paid or 0)
             if due > 0:
                 pending_balance += due
@@ -202,7 +200,7 @@ class PaymentService:
                 if reservation.status == "cancelled":
                     raise HTTPException(409, "Cannot record payment on a cancelled reservation")
                 if data.payment_type in {"rental", "late_fee", "damage_fee"}:
-                    grand_total = reservation.total_price + reservation.late_fee + reservation.damage_fee
+                    grand_total = reservation.grand_total
                     remaining = _money(grand_total - _money(reservation.amount_paid or 0))
                     if amount > remaining:
                         raise HTTPException(
@@ -244,7 +242,7 @@ class PaymentService:
     async def pay_online(
         self, db: AsyncSession, data: OnlinePaymentCreate, current_user: User
     ) -> Payment:
-        """Static online payment (GCash or card). No real gateway is called."""
+        """Static online payment (GCash or Credit Card). No real gateway is called."""
         is_staff = current_user.role in {"admin", "staff"}
         # Validate the demo payment details before touching the database.
         if data.method == "gcash":
@@ -263,7 +261,7 @@ class PaymentService:
             if not re.fullmatch(r"\d{3,4}", _digits(data.card_cvv)):
                 raise HTTPException(422, "Enter the 3-digit CVV.")
             note = (
-                "Static online payment via credit/debit card "
+                "Static online payment via credit card "
                 f"(demo, no gateway, card ending {number[-4:]})"
             )
 
@@ -276,7 +274,7 @@ class PaymentService:
             if reservation.status == "cancelled":
                 raise HTTPException(409, "Cannot pay for a cancelled reservation")
 
-            grand_total = reservation.total_price + reservation.late_fee + reservation.damage_fee
+            grand_total = reservation.grand_total
             balance = max(0, _money(grand_total - _money(reservation.amount_paid or 0)))
             if balance <= 0:
                 raise HTTPException(409, "This reservation is already fully paid")

@@ -117,8 +117,8 @@ class LoginPage:
 
     def _brand_panel(self) -> ft.Container:
         highlights = (
-            ("Live fleet availability", "Reserve sedans, SUVs, and vans across Metro Manila & Cebu."),
-            ("Transparent PHP billing", "12% VAT breakdown, GCash, Maya, Bank Transfer, and Cash."),
+            ("Live fleet availability", "Reserve sedans, SUVs, vans, sports cars across Tagum City."),
+            ("Transparent PHP billing", "12% VAT breakdown, Cash, GCash, and Credit Card."),
             ("Role-based workspaces", "Dedicated desks for customers, rental staff, and admins."),
         )
         return ft.Container(

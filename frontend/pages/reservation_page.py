@@ -16,6 +16,7 @@ from utils.models import ReservationDraft
 from utils.pricing import PriceBreakdown, PricingCalculator
 from utils.models import ADD_ONS, PICKUP_CITY, VEHICLES, Vehicle
 from utils.formatters import money, money_value
+from utils.validation import license_error, phone_error
 from services.api_client import ApiClient, ApiError
 
 
@@ -132,7 +133,7 @@ class ReservationPage:
                 controls=[
                     ft.Text("Good to know", size=12, weight=ft.FontWeight.BOLD, color=p.text),
                     ft.Text(
-                        "Pay online via GCash or credit/debit card (demo mode, no real charge), or pay cash at the Tagum City pick-up point.",
+                        "Pay online via GCash or Credit Card (demo mode, no real charge), or pay cash at the Tagum City pick-up point.",
                         size=10,
                         color=p.muted,
                     ),
@@ -461,7 +462,7 @@ class ReservationPage:
             value="gcash",
             options=[
                 ft.dropdown.Option("gcash", "GCash"),
-                ft.dropdown.Option("card", "Credit / Debit card"),
+                ft.dropdown.Option("card", "Credit Card"),
             ],
             text_size=12,
             height=52,

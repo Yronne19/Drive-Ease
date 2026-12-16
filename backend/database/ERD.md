@@ -17,12 +17,15 @@ erDiagram
     USERS {
         int id PK
         string full_name
+        string username UK
         string email UK
         string phone
+        string address
         string license_number
         string password_hash
         string role "customer|staff|admin"
         bool is_active
+        string status "active|inactive|suspended"
         json preferences
         string profile_picture_url
         datetime created_at
@@ -41,7 +44,6 @@ erDiagram
         string image_url
         string color
         string fuel_type
-        int odometer
         bool is_available
         string status "available|rented|maintenance|unavailable"
         datetime created_at
@@ -56,15 +58,15 @@ erDiagram
         string payment_status "unpaid|partial|paid|refunded"
         decimal amount_paid
         decimal late_fee
+        decimal fuel_fee
         decimal damage_fee
+        int late_minutes
         string pickup_time
         string dropoff_time
         json addons
         string driver_name
         string driver_phone
         string driver_license_no
-        int odometer_out
-        int odometer_in
         string fuel_out
         string fuel_in
         datetime checked_out_at
@@ -77,7 +79,7 @@ erDiagram
         int id PK
         int reservation_id FK
         decimal amount
-        string method "cash|gcash|card|maya|bank_transfer"
+        string method "cash|gcash|card"
         string payment_type "rental|deposit|late_fee|damage_fee|refund"
         string status
         string transaction_reference UK
