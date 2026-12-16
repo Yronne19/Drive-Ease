@@ -26,7 +26,7 @@ class PaymentCreate(BaseModel):
 
 
 class OnlinePaymentCreate(BaseModel):
-    """Desk payment: Cash, or static demo online payment (GCash / Credit Card)."""
+    """Counter payment (cash) or static online payment (GCash / card, no gateway)."""
 
     reservation_id: int = Field(..., gt=0)
     method: str = Field(..., pattern="^(cash|gcash|card)$")

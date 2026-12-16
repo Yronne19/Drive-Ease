@@ -1,25 +1,21 @@
 -- DriveEase schema reference (Tagum City, Davao del Norte).
 -- The backend creates these tables automatically on startup.
 -- Single location: no branches table and no pickup/dropoff location columns.
--- Driver license numbers are stored per reservation, never in users.
 -- For a clean database run: python database/reset_db.py
 
 CREATE TABLE IF NOT EXISTS users (
     id INT AUTO_INCREMENT PRIMARY KEY,
     full_name VARCHAR(100) NOT NULL,
-    username VARCHAR(50) NULL,
     email VARCHAR(120) NOT NULL,
     phone VARCHAR(30) NULL,
-    address VARCHAR(255) NULL,
+    license_number VARCHAR(50) NULL,
     password_hash VARCHAR(255) NOT NULL,
     role VARCHAR(20) NOT NULL DEFAULT 'customer',
     is_active BOOL NOT NULL DEFAULT 1,
-    status VARCHAR(20) NOT NULL DEFAULT 'active',
     preferences JSON NULL,
     profile_picture_url VARCHAR(500) NULL,
     created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
-    UNIQUE KEY uq_users_email (email),
-    UNIQUE KEY uq_users_username (username)
+    UNIQUE KEY uq_users_email (email)
 );
 
 CREATE TABLE IF NOT EXISTS cars (
@@ -66,9 +62,7 @@ CREATE TABLE IF NOT EXISTS reservations (
     payment_status VARCHAR(20) NOT NULL DEFAULT 'unpaid',
     amount_paid DECIMAL(12, 2) NOT NULL DEFAULT 0,
     late_fee DECIMAL(12, 2) NOT NULL DEFAULT 0,
-    fuel_fee DECIMAL(12, 2) NOT NULL DEFAULT 0,
     damage_fee DECIMAL(12, 2) NOT NULL DEFAULT 0,
-    late_minutes INT NOT NULL DEFAULT 0,
     pickup_time VARCHAR(20) NULL,
     dropoff_time VARCHAR(20) NULL,
     addons JSON NOT NULL,

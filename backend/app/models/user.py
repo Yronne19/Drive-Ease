@@ -23,11 +23,6 @@ class User(Base):
     # Full name, for example "Maria Santos". It cannot be NULL in the database.
     full_name: Mapped[str] = mapped_column(String(100), nullable=False)
 
-    # Username is optional for old rows, but unique when present.
-    username: Mapped[str | None] = mapped_column(
-        String(50), unique=True, index=True, nullable=True
-    )
-
     # Email address. unique=True makes the database itself reject duplicates,
     # and index=True keeps the "find by email" search fast.
     email: Mapped[str] = mapped_column(
@@ -36,15 +31,12 @@ class User(Base):
 
     # Phone number is optional, so "str | None" allows the column to be empty.
     phone: Mapped[str | None] = mapped_column(String(30), nullable=True)
-    address: Mapped[str | None] = mapped_column(String(255), nullable=True)
 
     password_hash: Mapped[str] = mapped_column(String(255), nullable=False)
 
     role: Mapped[str] = mapped_column(String(20), default="customer", nullable=False)
 
     is_active: Mapped[bool] = mapped_column(default=True, nullable=False)
-    # active | inactive | suspended. Kept in sync with is_active.
-    status: Mapped[str] = mapped_column(String(20), default="active", nullable=False)
 
     preferences: Mapped[dict | None] = mapped_column(JSON, nullable=True, default=dict)
     profile_picture_url: Mapped[str | None] = mapped_column(String(500), nullable=True)

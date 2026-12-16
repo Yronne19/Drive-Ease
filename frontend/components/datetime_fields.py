@@ -12,6 +12,8 @@ from typing import Any, Callable
 
 import flet as ft
 
+from utils.notify import close_dialog
+
 
 DATE_FORMATS = ("%b %d, %Y", "%Y-%m-%d", "%B %d, %Y", "%m/%d/%Y", "%Y/%m/%d")
 TIME_FORMATS = ("%I:%M %p", "%I:%M:%S %p", "%H:%M", "%H:%M:%S", "%I %p", "%I:%M%p")
@@ -193,6 +195,7 @@ class TimeField(ft.Dropdown):
             "options": [ft.dropdown.Option(item, item) for item in labels],
             "leading_icon": ft.Icons.ACCESS_TIME,
             "menu_height": 280,
+            "expand": "width" not in kwargs,
             "on_select": self._handle_select,
         }
         if plain:
@@ -251,7 +254,7 @@ def _open_calendar_dialog(
     month_title = ft.Text("", size=13, weight=ft.FontWeight.BOLD, color=colors["text"])
 
     def choose(picked: datetime.date) -> None:
-        page.pop_dialog()
+        close_dialog(page)
         page.update()
         on_pick(picked)
 
@@ -396,7 +399,7 @@ def _open_calendar_dialog(
             ),
             ft.TextButton(
                 "Cancel",
-                on_click=lambda _e: page.pop_dialog(),
+                on_click=lambda _e: close_dialog(page),
                 style=ft.ButtonStyle(color=colors["muted"]),
             ),
         ],

@@ -102,6 +102,8 @@ async def update_reservation(
         and (existing.status != "confirmed" or existing.start_date <= datetime.date.today())
     ):
         raise HTTPException(409, "Customers can only update future confirmed reservations")
+    if current_user.role not in {"admin", "staff"} and existing.payment_status == "paid":
+        raise HTTPException(409, "Paid reservations can no longer be edited")
     if payload.status is not None and current_user.role not in {"admin", "staff"}:
         raise HTTPException(403, "Only staff can change reservation status")
     return await reservation_service.update_reservation(db, reservation_id, payload)

@@ -7,6 +7,9 @@ from typing import Any, Callable
 
 import flet as ft
 
+from utils.notify import close_dialog, show_snack
+from components.dialogs import confirm_payment, payment_account_label
+
 from assets.styles import AppTheme
 from components.datetime_fields import DateField
 from components.state import BrowseFilters
@@ -44,8 +47,6 @@ class UserDashboard(SettingsPanel):
         self.reservation_page: ReservationPage | None = None
         self.cars: list[dict[str, Any]] = []
         self.reservations_data: list[dict[str, Any]] = []
-        self.payments_data: list[dict[str, Any]] = []
-        self.transaction_filter = "all"
         self.overview_data: dict[str, Any] = {}
         self.compact = (self.page.width or 1200) < 920
         self.car_search: ft.TextField | None = None
@@ -131,8 +132,8 @@ class UserDashboard(SettingsPanel):
             "overview": self.overview,
             "reservations": self.reservations,
             "reservation": self.show_reservation,
-            "transactions": self.transactions,
             "cars": self.browse_cars,
+            "transactions": self.transactions,
             "settings": self.settings,
         }
         try:
@@ -145,8 +146,8 @@ class UserDashboard(SettingsPanel):
             "overview": "Overview",
             "reservations": "My reservations",
             "reservation": "Create reservation",
-            "transactions": "Transactions",
             "cars": "Browse cars",
+            "transactions": "Transactions",
             "settings": "Settings",
         }.get(self.current_screen, "Overview")
 
@@ -155,8 +156,8 @@ class UserDashboard(SettingsPanel):
             "Overview": self.overview,
             "Create reservation": self.show_reservation,
             "My reservations": self.reservations,
-            "Transactions": self.transactions,
             "Browse cars": self.browse_cars,
+            "Transactions": self.transactions,
             "Settings": self.settings,
         }
         actions.get(label, lambda: None)()
@@ -198,7 +199,6 @@ class UserDashboard(SettingsPanel):
 
     def _topbar(self, section: str) -> ft.Container:
         c = self.c
-        name = self.current_user.get("full_name", "DriveEase member")
         controls: list[ft.Control] = [
             ft.Row(
                 spacing=8,
@@ -242,51 +242,6 @@ class UserDashboard(SettingsPanel):
                     on_click=self._open_notifications_dialog,
                 ),
             ])
-        user_menu = ft.PopupMenuButton(
-            tooltip="Open profile menu",
-            menu_position=ft.PopupMenuPosition.UNDER,
-            popup_animation_style=ft.AnimationStyle(
-                duration=220,
-                reverse_duration=180,
-                curve=ft.AnimationCurve.EASE_OUT,
-                reverse_curve=ft.AnimationCurve.EASE_IN,
-            ),
-            bgcolor=c["card"],
-            shape=ft.RoundedRectangleBorder(radius=12),
-            content=ft.Container(
-                padding=ft.Padding.symmetric(horizontal=8, vertical=4),
-                bgcolor=c["soft"],
-                border_radius=20,
-                content=ft.Row(
-                    tight=True,
-                    spacing=6,
-                    vertical_alignment=ft.CrossAxisAlignment.CENTER,
-                    controls=[
-                        self._profile_avatar(11),
-                        ft.Text(name, size=10, weight=ft.FontWeight.W_600, color=c["text"]),
-                        ft.Icon(ft.Icons.ARROW_DROP_DOWN, size=16, color=c["muted"]),
-                    ],
-                ),
-            ),
-            items=[
-                ft.PopupMenuItem(
-                    content="Profile & Settings",
-                    icon=ft.Icons.PERSON_OUTLINE,
-                    on_click=lambda _e: self.settings(),
-                ),
-                ft.PopupMenuItem(
-                    content="My reservations",
-                    icon=ft.Icons.CALENDAR_MONTH,
-                    on_click=lambda _e: self.reservations(),
-                ),
-                ft.PopupMenuItem(
-                    content="Log out",
-                    icon=ft.Icons.LOGOUT,
-                    on_click=lambda _e: self._end_session(),
-                ),
-            ],
-        )
-        controls.append(user_menu)
         return ft.Container(
             height=56,
             padding=ft.Padding.symmetric(horizontal=16 if self.compact else 26),
@@ -306,11 +261,11 @@ class UserDashboard(SettingsPanel):
                 controls=[
                     ft.Text("Pick-up & return point: Tagum City, Davao del Norte.", size=11, color=c["text"]),
                     ft.Text("Requirements at pickup: Valid LTO driver's license, and ₱5,000.00 refundable security deposit.", size=11, color=c["muted"]),
-                    ft.Text("Payments: GCash, Credit Card (online demo), or Cash at the desk.", size=11, color=c["muted"]),
+                    ft.Text("Payments: GCash, Credit / Debit card (online demo), or Cash at the desk.", size=11, color=c["muted"]),
                     ft.Text("Support hotline: (02) 8555-0199 · support@driveease.ph", size=11, weight=ft.FontWeight.W_600, color=c["primary"]),
                 ],
             ),
-            actions=[ft.FilledButton("Close", on_click=lambda _e: self.page.pop_dialog())],
+            actions=[ft.FilledButton("Close", on_click=lambda _e: close_dialog(self.page))],
         ))
 
     def _open_notifications_dialog(self, _event: ft.ControlEvent | None = None) -> None:
@@ -343,8 +298,8 @@ class UserDashboard(SettingsPanel):
             title=ft.Text("Notifications", color=c["text"]),
             content=ft.Container(width=self._dialog_width(420), content=ft.Column(tight=True, spacing=8, controls=notices[:8])),
             actions=[
-                ft.TextButton("View reservations", on_click=lambda _e: (self.page.pop_dialog(), self.reservations())),
-                ft.FilledButton("Close", on_click=lambda _e: self.page.pop_dialog()),
+                ft.TextButton("View reservations", on_click=lambda _e: (close_dialog(self.page), self.reservations())),
+                ft.FilledButton("Close", on_click=lambda _e: close_dialog(self.page)),
             ],
         ))
 
@@ -440,15 +395,6 @@ class UserDashboard(SettingsPanel):
             return True
         except ApiError as exc:
             self.reservations_data = []
-            self.show_message(str(exc))
-            return False
-
-    def _load_payments(self) -> bool:
-        try:
-            self.payments_data = self.api.list_payments() or []
-            return True
-        except ApiError as exc:
-            self.payments_data = []
             self.show_message(str(exc))
             return False
 
@@ -562,7 +508,7 @@ class UserDashboard(SettingsPanel):
                 color=self.c["muted"],
             ),
             actions=[
-                ft.TextButton("Keep reservation", on_click=lambda _e: self.page.pop_dialog()),
+                ft.TextButton("Keep reservation", on_click=lambda _e: close_dialog(self.page)),
                 ft.FilledButton(
                     "Cancel reservation",
                     on_click=lambda _e: self._cancel_reservation(reservation_id),
@@ -575,24 +521,24 @@ class UserDashboard(SettingsPanel):
     def _cancel_reservation(self, reservation_id: int) -> None:
         try:
             self.api.cancel_reservation(reservation_id)
-            self.page.pop_dialog()
+            close_dialog(self.page)
             self.show_message("Reservation cancelled.")
             self.reservations_data = self.api.list_reservations()
             self.refresh_screen()
         except ApiError as exc:
-            self.page.pop_dialog()
+            close_dialog(self.page)
             self.show_message(str(exc))
 
     def _reservation_card(self, reservation: dict[str, Any], compact: bool = False) -> ft.Container:
         car_name = self._car_name(reservation)
         raw_status = str(reservation.get("status", "confirmed"))
         status = raw_status.replace("_", " ").title()
-        pay_status = str(reservation.get("payment_status", "unpaid")).replace("_", " ").title()
+        raw_pay_status = str(reservation.get("payment_status", "unpaid"))
+        pay_status = raw_pay_status.replace("_", " ").title()
         grand_total = money_value(reservation.get("grand_total") or reservation.get("total_price") or 0)
         amount_paid = money_value(reservation.get("amount_paid") or 0)
         balance_due = max(0, grand_total - amount_paid)
         late_fee = money_value(reservation.get("late_fee") or 0)
-        fuel_fee = money_value(reservation.get("fuel_fee") or 0)
         damage_fee = money_value(reservation.get("damage_fee") or 0)
         c = self.c
         today_iso = datetime.date.today().isoformat()
@@ -616,10 +562,8 @@ class UserDashboard(SettingsPanel):
             extras = []
             if late_fee > 0:
                 extras.append(f"Late fee: {self._money(late_fee)}")
-            if fuel_fee > 0:
-                extras.append(f"Fuel charge: {self._money(fuel_fee)}")
             if damage_fee > 0:
-                extras.append(f"Other fees: {self._money(damage_fee)}")
+                extras.append(f"Damage/Fuel: {self._money(damage_fee)}")
             summary_line = f"Paid: {self._money(amount_paid)} · Balance: {self._money(balance_due)}"
             if extras:
                 summary_line += f" ({', '.join(extras)})"
@@ -639,11 +583,12 @@ class UserDashboard(SettingsPanel):
                     style=ft.ButtonStyle(bgcolor=c["accent"], color=c["on_accent"], padding=ft.Padding.symmetric(horizontal=10)),
                 ))
             if is_future_confirmed:
-                action_buttons.append(ft.TextButton(
-                    "Edit",
-                    on_click=lambda _e, item=reservation: self._edit_reservation_dialog(item),
-                    style=ft.ButtonStyle(color=c["primary"]),
-                ))
+                if raw_pay_status != "paid":
+                    action_buttons.append(ft.TextButton(
+                        "Edit",
+                        on_click=lambda _e, item=reservation: self._edit_reservation_dialog(item),
+                        style=ft.ButtonStyle(color=c["primary"]),
+                    ))
                 action_buttons.append(ft.TextButton(
                     "Cancel reservation",
                     on_click=lambda _e, rid=int(reservation["id"]): self._confirm_cancel(rid),
@@ -668,11 +613,12 @@ class UserDashboard(SettingsPanel):
         remaining = max(0, grand_total - paid)
         error_text = ft.Text("", size=10, color=c["danger_text"])
         method = ft.Dropdown(
+            expand=True,
             label="Payment method",
             value="gcash",
             options=[
                 ft.dropdown.Option("gcash", "GCash"),
-                ft.dropdown.Option("card", "Credit Card"),
+                ft.dropdown.Option("card", "Credit / Debit card"),
             ],
             text_size=12,
             height=52,
@@ -686,7 +632,7 @@ class UserDashboard(SettingsPanel):
         card_name = self._field("Name on card", "JUAN DELA CRUZ")
         card_expiry = self._field("Expiry (MM/YY)", "12/28")
         card_cvv = self._field("CVV", "123")
-        fields = ft.Column(tight=True, spacing=10, controls=[phone_field])
+        fields = ft.Column(tight=True, spacing=10, horizontal_alignment=ft.CrossAxisAlignment.STRETCH, controls=[phone_field])
 
         def refresh_fields(event: ft.ControlEvent | None = None) -> None:
             selected = getattr(event, "data", None)
@@ -746,20 +692,33 @@ class UserDashboard(SettingsPanel):
                     show_error("Enter a valid GCash mobile number (09XXXXXXXXX).")
                     return
                 payload["gcash_phone"] = phone
-            try:
-                self.api.pay_online(payload)
-            except ApiError as exc:
-                show_error(str(exc))
-                return
-            self.page.pop_dialog()
-            self.show_message("Payment successful. Your receipt is ready.")
-            self.reservations_data = self.api.list_reservations()
-            self.refresh_screen()
-            # Keep the booking dict in sync so the receipt shows the new balance.
-            for item in self.reservations_data:
-                if item.get("id") == reservation.get("id"):
-                    self._receipt_dialog(item)
-                    break
+
+            def send_payment() -> None:
+                try:
+                    self.api.pay_online(payload)
+                except ApiError as exc:
+                    show_error(str(exc))
+                    return
+                close_dialog(self.page)
+                self.show_message("Payment successful. Your receipt is ready.")
+                self.reservations_data = self.api.list_reservations()
+                self.refresh_screen()
+                # Keep the booking dict in sync so the receipt shows the new balance.
+                for item in self.reservations_data:
+                    if item.get("id") == reservation.get("id"):
+                        self._receipt_dialog(item)
+                        break
+
+            confirm_payment(
+                self.page,
+                amount_text=self._money(remaining),
+                account_text=payment_account_label(payload),
+                colors={
+                    "card": c["card"], "text": c["text"], "muted": c["muted"],
+                    "accent": c["accent"], "on_accent": c["on_accent"],
+                },
+                on_confirm=send_payment,
+            )
 
         refresh_fields()
         self.page.show_dialog(ft.AlertDialog(
@@ -770,7 +729,7 @@ class UserDashboard(SettingsPanel):
             title=ft.Text(f"Pay reservation {reservation.get('reference', '')}", color=c["text"], weight=ft.FontWeight.BOLD),
             content=ft.Container(
                 width=self._dialog_width(430),
-                content=ft.Column(tight=True, spacing=10, controls=[
+                content=ft.Column(tight=True, spacing=10, horizontal_alignment=ft.CrossAxisAlignment.STRETCH, controls=[
                     ft.Container(
                         padding=10, bgcolor=c["soft"], border_radius=10,
                         content=ft.Text("Demo payment only. No real payment gateway is used and no money is charged.", size=10, color=c["muted"]),
@@ -782,7 +741,7 @@ class UserDashboard(SettingsPanel):
                 ]),
             ),
             actions=[
-                ft.TextButton("Cancel", on_click=lambda _e: self.page.pop_dialog()),
+                ft.TextButton("Cancel", on_click=lambda _e: close_dialog(self.page)),
                 ft.FilledButton(f"Pay {self._money(remaining)}", on_click=submit, style=ft.ButtonStyle(bgcolor=c["accent"], color=c["on_accent"])),
             ],
         ))
@@ -835,30 +794,28 @@ class UserDashboard(SettingsPanel):
             row("VAT (12%)", self._money(receipt.get("vat", 0))),
             row("Total amount", self._money(receipt.get("total_price", 0)), True),
         ]
-        late_minutes = int(receipt.get("late_minutes") or 0)
         if receipt.get("late_fee"):
-            label = f"Late fee ({late_minutes} min)" if late_minutes else "Late fee"
-            lines.append(row(label, self._money(receipt.get("late_fee", 0))))
-        if receipt.get("fuel_fee"):
-            lines.append(row("Fuel charge", self._money(receipt.get("fuel_fee", 0))))
+            lines.append(row("Late fee", self._money(receipt.get("late_fee", 0))))
         if receipt.get("damage_fee"):
-            lines.append(row("Other / damage fees", self._money(receipt.get("damage_fee", 0))))
-        if receipt.get("deposit_collected"):
-            lines.append(ft.Divider(height=1, color=c["border"]))
-            lines.append(row("Security deposit", self._money(receipt.get("deposit_collected", 0))))
-            if receipt.get("deposit_deducted"):
-                lines.append(row("Deposit deducted", self._money(receipt.get("deposit_deducted", 0))))
-            if receipt.get("deposit_refunded"):
-                lines.append(row("Deposit refunded", self._money(receipt.get("deposit_refunded", 0))))
-            if receipt.get("additional_payment"):
-                lines.append(row("Additional payment", self._money(receipt.get("additional_payment", 0))))
+            lines.append(row("Damage / fuel fee", self._money(receipt.get("damage_fee", 0))))
         payments = receipt.get("payments") or []
         if payments:
             lines.append(ft.Divider(height=1, color=c["border"]))
             for p in payments:
                 method_label = str(p.get("method", "")).replace("_", " ").upper()
                 ref = str(p.get("transaction_reference") or "—")
-                lines.append(row(f"Payment · {method_label}", f"{self._money(p.get('amount', 0))} · {ref}"))
+                kind = str(p.get("payment_type") or "rental")
+                kind_label = {
+                    "deposit": "Deposit",
+                    "refund": "Refund",
+                    "late_fee": "Late fee",
+                    "damage_fee": "Damage fee",
+                }.get(kind, "Payment")
+                sign = "−" if kind == "refund" else ""
+                lines.append(row(
+                    f"{kind_label} · {method_label}",
+                    f"{sign}{self._money(p.get('amount', 0))} · {ref}",
+                ))
         if is_cancelled:
             lines.append(row("Status", "Cancelled · no payment due", True, c["danger_text"]))
         else:
@@ -885,7 +842,7 @@ class UserDashboard(SettingsPanel):
                 border_radius=12,
                 content=ft.Column(tight=True, spacing=7, controls=lines),
             ),
-            actions=[ft.FilledButton("Close", on_click=lambda _e: self.page.pop_dialog(), style=ft.ButtonStyle(bgcolor=c["accent"], color=c["on_accent"]))],
+            actions=[ft.FilledButton("Close", on_click=lambda _e: close_dialog(self.page), style=ft.ButtonStyle(bgcolor=c["accent"], color=c["on_accent"]))],
         ))
 
     def _edit_reservation_dialog(self, reservation: dict[str, Any]) -> None:
@@ -913,7 +870,7 @@ class UserDashboard(SettingsPanel):
             except ApiError as exc:
                 self.show_message(str(exc))
                 return
-            self.page.pop_dialog()
+            close_dialog(self.page)
             self.show_message("Reservation updated.")
             self.reservations_data = self.api.list_reservations()
             self.refresh_screen()
@@ -924,164 +881,13 @@ class UserDashboard(SettingsPanel):
             title=ft.Text(f"Edit {reservation.get('reference', 'Reservation')}", color=c["text"]),
             content=ft.Container(
                 width=self._dialog_width(440),
-                content=ft.Column(tight=True, spacing=10, controls=[start_field, end_field, note_field]),
+                content=ft.Column(tight=True, spacing=10, horizontal_alignment=ft.CrossAxisAlignment.STRETCH, controls=[start_field, end_field, note_field]),
             ),
             actions=[
-                ft.TextButton("Cancel", on_click=lambda _e: self.page.pop_dialog()),
+                ft.TextButton("Cancel", on_click=lambda _e: close_dialog(self.page)),
                 ft.FilledButton("Save changes", on_click=submit, style=ft.ButtonStyle(bgcolor=c["accent"], color=c["on_accent"])),
             ],
         ))
-
-    # ---------- transactions ----------
-
-    def transactions(self, _event: ft.ControlEvent | None = None) -> None:
-        self.set_screen("transactions")
-        self._load_reservations()
-        self._load_payments()
-        c = self.c
-        items = sorted(
-            self.reservations_data,
-            key=lambda item: (str(item.get("created_at") or ""), int(item.get("id") or 0)),
-            reverse=True,
-        )
-        current_items = [
-            item for item in items
-            if str(item.get("status", "")) in {"confirmed", "on_rent"}
-        ]
-        completed_items = [
-            item for item in items
-            if str(item.get("status", "")) == "completed"
-        ]
-        selected = getattr(self, "transaction_filter", "all")
-        visible = {
-            "all": items,
-            "current": current_items,
-            "completed": completed_items,
-        }.get(selected, items)
-        visible_ids = {int(item.get("id") or 0) for item in visible}
-        payments = sorted(
-            self.payments_data,
-            key=lambda item: (
-                str(item.get("paid_at") or item.get("created_at") or ""),
-                int(item.get("id") or 0),
-            ),
-            reverse=True,
-        )
-        if selected != "all":
-            payments = [
-                payment for payment in payments
-                if int(payment.get("reservation_id") or 0) in visible_ids
-            ]
-        active_items = [
-            item for item in items
-            if str(item.get("status", "")) != "cancelled"
-        ]
-        total_paid = sum(money_value(item.get("amount_paid") or 0) for item in active_items)
-        outstanding = sum(
-            max(
-                0,
-                money_value(item.get("grand_total") or item.get("total_price") or 0)
-                - money_value(item.get("amount_paid") or 0),
-            )
-            for item in active_items
-        )
-        cards = [self._reservation_card(item) for item in visible]
-        payment_rows = [self._transaction_payment_row(payment) for payment in payments]
-        self._mount_content(self._screen(
-            "Transactions",
-            [
-                self._heading(
-                    "Transactions",
-                    "Your current bookings, completed trips, and full payment history.",
-                    "＋ Create reservation",
-                    self.show_reservation,
-                ),
-                self._metric_cards([
-                    ("Current transactions", str(len(current_items)), "Active or upcoming bookings", c["positive_text"]),
-                    ("Completed transactions", str(len(completed_items)), "Finished rentals", None),
-                    ("Total paid", self._money(total_paid), "Across your bookings", c["positive_text"]),
-                    ("Outstanding balance", self._money(outstanding), "Balance still due", c["warning_text"] if outstanding else None),
-                ]),
-                self._surface(ft.Column(spacing=12, controls=[
-                    self._tabs(
-                        (
-                            ("all", "All transactions"),
-                            ("current", "Current"),
-                            ("completed", "Completed"),
-                        ),
-                        selected,
-                        self._set_transaction_filter,
-                    ),
-                    ft.Column(spacing=8, controls=cards or [
-                        ft.Text(
-                            "No transactions in this view yet.",
-                            size=11,
-                            color=c["muted"],
-                        )
-                    ]),
-                ])),
-                self._surface(ft.Column(spacing=10, controls=[
-                    ft.Column(spacing=2, controls=[
-                        ft.Text("Payment history", size=15, weight=ft.FontWeight.BOLD, color=c["text"]),
-                        ft.Text("Every payment recorded on your bookings.", size=10, color=c["muted"]),
-                    ]),
-                    ft.Column(spacing=8, controls=payment_rows or [
-                        ft.Text("No payments recorded yet.", size=11, color=c["muted"])
-                    ]),
-                ])),
-            ],
-        ))
-        self.page.update()
-
-    def _set_transaction_filter(self, key: str) -> None:
-        self.transaction_filter = key
-        self.transactions()
-
-    def _transaction_payment_row(self, payment: dict[str, Any]) -> ft.Container:
-        c = self.c
-        method_labels = {
-            "cash": "Cash",
-            "gcash": "GCash",
-            "card": "Credit Card",
-        }
-        method = method_labels.get(
-            str(payment.get("method", "")).lower(),
-            str(payment.get("method", "—")).title(),
-        )
-        type_label = str(payment.get("payment_type", "rental")).replace("_", " ").title()
-        status_label = str(payment.get("status", "paid")).replace("_", " ").title()
-        when = str(payment.get("paid_at") or payment.get("created_at") or "").replace("T", " ")[:16] or "—"
-        reference = str(payment.get("transaction_reference") or f"PAY-{payment.get('id')}")
-        booking = str(payment.get("reservation_reference") or f"#{payment.get('reservation_id')}")
-        car = str(payment.get("car_name") or "—")
-        details = ft.Column(spacing=2, expand=True, controls=[
-            ft.Row(spacing=6, wrap=True, controls=[
-                ft.Text(reference, size=10.5, weight=ft.FontWeight.BOLD, color=c["primary"]),
-                self._status_pill(type_label),
-                self._status_pill(status_label),
-            ]),
-            ft.Text(f"{booking} · {car}", size=10, color=c["text"]),
-            ft.Text(f"{method} · {when}", size=9, color=c["muted"]),
-        ])
-        return ft.Container(
-            padding=10,
-            bgcolor=c["soft"],
-            border=ft.Border.all(1, c["border"]),
-            border_radius=9,
-            content=ft.Row(
-                spacing=10,
-                vertical_alignment=ft.CrossAxisAlignment.CENTER,
-                controls=[
-                    details,
-                    ft.Text(
-                        self._money(payment.get("amount")),
-                        size=12,
-                        weight=ft.FontWeight.BOLD,
-                        color=c["text"],
-                    ),
-                ],
-            ),
-        )
 
     # ---------- browse cars ----------
 
@@ -1109,12 +915,10 @@ class UserDashboard(SettingsPanel):
                 side=ft.BorderSide(color=self.c["primary"]),
             ),
         }
-        search_width = max(180, min(420, int((self.page.width or 1200) - 300)))
         self.car_search = ft.TextField(
             hint_text="Search by brand, model, or category",
             value=search,
             prefix_icon=ft.Icons.SEARCH,
-            width=search_width,
             height=46,
             on_submit=lambda _e: self.browse_cars(),
             border=border_style,
@@ -1122,12 +926,12 @@ class UserDashboard(SettingsPanel):
         self.car_from_date = DateField(
             self.c, "From date", from_val,
             date_format="%Y-%m-%d", plain=True,
-            width=165, height=46, min_date=datetime.date.today(),
+            height=46, min_date=datetime.date.today(),
         )
         self.car_to_date = DateField(
             self.c, "To date", to_val,
             date_format="%Y-%m-%d", plain=True,
-            width=165, height=46, min_date=datetime.date.today(),
+            height=46, min_date=datetime.date.today(),
         )
         self._render_browse_cars()
 
@@ -1137,14 +941,23 @@ class UserDashboard(SettingsPanel):
         to_val = (self.car_to_date.value or "").strip() if self.car_to_date else ""
         controls: list[ft.Control] = [
             self._heading("Browse cars", "Find the perfect vehicle for your next trip."),
-            ft.Row(
+            ft.ResponsiveRow(
                 spacing=8,
-                wrap=True,
+                run_spacing=8,
+                vertical_alignment=ft.CrossAxisAlignment.CENTER,
                 controls=[
-                    self.car_search,
-                    self.car_from_date,
-                    self.car_to_date,
-                    ft.FilledButton("Search", on_click=lambda _e: self.browse_cars()),
+                    ft.Container(col={"xs": 12, "md": 6}, content=self.car_search),
+                    ft.Container(col={"xs": 6, "md": 2.4}, content=self.car_from_date),
+                    ft.Container(col={"xs": 6, "md": 2.4}, content=self.car_to_date),
+                    ft.Container(
+                        col={"xs": 12, "md": 1.2},
+                        content=ft.FilledButton(
+                            "Search",
+                            height=46,
+                            expand=True,
+                            on_click=lambda _e: self.browse_cars(),
+                        ),
+                    ),
                 ],
             ),
         ]
@@ -1227,6 +1040,160 @@ class UserDashboard(SettingsPanel):
     def _reservation_created(self, reservation: dict[str, Any]) -> None:
         self.reservations_data.insert(0, reservation)
 
+    # ---------- transactions ----------
+
+    TRANSACTION_FILTERS = (
+        ("all", "All"),
+        ("payments", "Payments"),
+        ("deposit", "Deposits"),
+        ("refund", "Refunds"),
+    )
+    PAYMENT_TYPE_LABELS = {
+        "rental": "Payment",
+        "deposit": "Deposit",
+        "refund": "Refund",
+        "late_fee": "Late fee",
+        "damage_fee": "Damage fee",
+    }
+    PAYMENT_METHOD_LABELS = {
+        "cash": "Cash",
+        "gcash": "GCash",
+        "maya": "Maya",
+        "bank_transfer": "Bank transfer",
+        "card": "Card",
+    }
+
+    def transactions(self, _event: ft.ControlEvent | None = None) -> None:
+        """Every payment, deposit and refund on the customer's bookings."""
+        self.set_screen("transactions")
+        c = self.c
+        try:
+            payments = self.api.list_payments()
+            summary = self.api.get_payment_summary()
+        except ApiError as exc:
+            payments, summary = [], {}
+            self.show_message(str(exc))
+
+        selected = getattr(self, "transaction_filter", "all")
+        if selected == "payments":
+            shown = [p for p in payments if p.get("payment_type") not in ("deposit", "refund")]
+        elif selected != "all":
+            shown = [p for p in payments if p.get("payment_type") == selected]
+        else:
+            shown = payments
+
+        paid = sum(
+            money_value(p.get("amount") or 0)
+            for p in payments
+            if p.get("payment_type") not in ("deposit", "refund")
+        )
+        rows = [self._transaction_card(p) for p in shown]
+        empty = "No transactions yet." if not payments else "No transactions of this type."
+
+        self._mount_content(self._screen("Transactions", [
+            self._heading("Transactions", "Every payment, deposit and refund on your bookings."),
+            self._metric_cards([
+                ("Total paid", self._money(paid), f"{len(payments)} transaction(s)", c["positive_text"]),
+                ("Balance due", self._money(summary.get("pending_balance") or 0), "Still to pay on your bookings", c["warning_text"]),
+                ("Deposits held", self._money(summary.get("deposits_held") or 0), "Returned after the rental", None),
+                ("Refunded", self._money(summary.get("total_refunded") or 0), "Sent back to you", c["danger_text"]),
+            ]),
+            self._surface(ft.Column(spacing=10, controls=[
+                self._transaction_filter_row(selected),
+                ft.Column(spacing=8, controls=rows or [ft.Text(empty, size=11, color=c["muted"])]),
+            ])),
+        ]))
+        self.page.update()
+
+    def _transaction_filter_row(self, selected: str) -> ft.Row:
+        c = self.c
+
+        def choose(key: str) -> Callable[[ft.ControlEvent], None]:
+            def handler(_event: ft.ControlEvent) -> None:
+                self.transaction_filter = key
+                self.transactions()
+            return handler
+
+        chips = []
+        for key, label in self.TRANSACTION_FILTERS:
+            active = key == selected
+            chips.append(ft.Container(
+                padding=ft.Padding.symmetric(horizontal=12, vertical=6),
+                border_radius=16,
+                bgcolor=c["accent"] if active else c["soft"],
+                on_click=choose(key),
+                content=ft.Text(
+                    label,
+                    size=11,
+                    weight=ft.FontWeight.BOLD if active else ft.FontWeight.NORMAL,
+                    color=c["on_accent"] if active else c["text"],
+                ),
+            ))
+        return ft.Row(spacing=8, wrap=True, controls=chips)
+
+    def _transaction_card(self, payment: dict[str, Any]) -> ft.Container:
+        c = self.c
+        kind = str(payment.get("payment_type") or "rental")
+        kind_label = self.PAYMENT_TYPE_LABELS.get(kind, "Payment")
+        method = str(payment.get("method") or "")
+        method_label = self.PAYMENT_METHOD_LABELS.get(method, method.replace("_", " ").title() or "—")
+        reservation = payment.get("reservation") or {}
+        is_refund = kind == "refund"
+        amount = f"{'−' if is_refund else ''}{self._money(payment.get('amount') or 0)}"
+        # created_at is local (Philippine) time; paid_at is stored in UTC.
+        when = str(payment.get("created_at") or payment.get("paid_at") or "")
+        when_text = self._date_text(when[:10]) if when else "—"
+        if len(when) >= 16:
+            try:
+                when_text += " · " + datetime.datetime.fromisoformat(when[:19]).strftime("%I:%M %p")
+            except ValueError:
+                pass
+
+        def open_receipt(_event: ft.ControlEvent) -> None:
+            if reservation.get("id"):
+                self._receipt_dialog(reservation)
+
+        return ft.Container(
+            padding=14,
+            border_radius=10,
+            border=ft.Border.all(1, c["border"]),
+            content=ft.ResponsiveRow(
+                spacing=10,
+                run_spacing=6,
+                vertical_alignment=ft.CrossAxisAlignment.CENTER,
+                controls=[
+                    ft.Column(col={"xs": 12, "md": 5}, spacing=3, controls=[
+                        ft.Text(
+                            str(payment.get("transaction_reference") or f"PAY-{payment.get('id')}"),
+                            size=11, weight=ft.FontWeight.BOLD, color=c["primary"],
+                        ),
+                        ft.Text(
+                            f"{payment.get('reservation_reference') or '—'} · {self._car_name(reservation) if reservation else '—'}",
+                            size=12, weight=ft.FontWeight.W_600, color=c["text"],
+                        ),
+                        ft.Text(f"{when_text} · {method_label}", size=10, color=c["muted"]),
+                    ]),
+                    ft.Row(col={"xs": 6, "md": 3}, spacing=6, controls=[
+                        self._status_pill("Refunded" if is_refund else kind_label),
+                        self._status_pill(str(payment.get("status") or "paid").title()),
+                    ]),
+                    ft.Text(
+                        amount,
+                        col={"xs": 6, "md": 2},
+                        size=14,
+                        weight=ft.FontWeight.BOLD,
+                        color=c["danger_text"] if is_refund else c["text"],
+                        text_align=ft.TextAlign.RIGHT,
+                    ),
+                    ft.Row(
+                        col={"xs": 12, "md": 2},
+                        alignment=ft.MainAxisAlignment.END,
+                        controls=[ft.TextButton("Receipt", on_click=open_receipt, disabled=not reservation.get("id"))],
+                    ),
+                ],
+            ),
+        )
+
     # ---------- settings ----------
 
     def settings(self, _event: ft.ControlEvent | None = None) -> None:
@@ -1266,9 +1233,7 @@ class UserDashboard(SettingsPanel):
         return ft.Container(padding=ft.Padding.symmetric(horizontal=8, vertical=4), bgcolor=background, border_radius=5, content=ft.Text(status, size=8, color=foreground))
 
     def show_message(self, message: str) -> None:
-        self.page.snack_bar = ft.SnackBar(ft.Text(message))
-        self.page.snack_bar.open = True
-        self.page.update()
+        show_snack(self.page, message)
 
 
 DriveEaseDashboard = UserDashboard

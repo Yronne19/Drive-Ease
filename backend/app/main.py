@@ -12,11 +12,7 @@ from app.core.config import SERVICE_CITY, settings
 from app.core.logging import get_logger, setup_logging
 from app.database.base import Base
 from app.database.connection import engine, ensure_database
-from app.database.migrations import (
-    ensure_car_columns,
-    ensure_user_columns,
-    remove_legacy_branch_and_user_license_schema,
-)
+from app.database.migrations import ensure_car_columns
 from app.routes.auth_routes import router as auth_router
 from app.routes.car_routes import router as car_router
 from app.routes.dashboard_routes import router as dashboard_router
@@ -35,9 +31,7 @@ async def lifespan(_app: FastAPI):
     await ensure_database()
     async with engine.begin() as conn:
         await conn.run_sync(Base.metadata.create_all)
-    await remove_legacy_branch_and_user_license_schema()
     await ensure_car_columns()
-    await ensure_user_columns()
     log.info("DriveEase API started. Service area: %s", SERVICE_CITY)
     try:
         yield
@@ -52,7 +46,7 @@ app = FastAPI(
         "Transactional backend for the DriveEase Car Rental Management System "
         "(Tagum City, Davao del Norte). Supports vehicle fleet & maintenance, "
         "date-aware reservations, atomic check-out/return handover settlement, "
-        "a full payment ledger, and static demo online payments (GCash / Credit Card)."
+        "a full payment ledger, and static demo online payments (GCash / card)."
     ),
     version="3.0.0",
     lifespan=lifespan,

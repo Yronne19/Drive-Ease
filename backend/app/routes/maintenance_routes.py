@@ -6,7 +6,7 @@ from fastapi import APIRouter, Depends, Query, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.database.connection import get_db
-from app.dependencies import require_admin
+from app.dependencies import require_admin, require_staff
 from app.models.user import User
 from app.schemas.maintenance import MaintenanceCreate, MaintenanceRead, MaintenanceUpdate
 from app.service.maintenance_service import maintenance_service
@@ -20,7 +20,7 @@ async def list_maintenance(
     limit: int = Query(default=100, ge=1, le=200),
     car_id: int | None = Query(default=None, gt=0),
     db: AsyncSession = Depends(get_db),
-    _admin: User = Depends(require_admin),
+    _staff: User = Depends(require_staff),
 ) -> list[MaintenanceRead]:
     return await maintenance_service.list_records(db, skip, limit, car_id)
 

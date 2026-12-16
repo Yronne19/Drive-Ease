@@ -14,35 +14,21 @@ from app.models.user import User
 
 SEED_USERS: tuple[dict[str, str], ...] = (
     {
-        "full_name": "Marco Reyes",
+        "full_name": "Admin User",
         "email": "admin@driveease.ph",
         "phone": "09171000001",
         "password": "Admin@DriveEase2026",
         "role": "admin",
     },
     {
-        "full_name": "Elena Santos",
-        "email": "admin2@driveease.ph",
-        "phone": "09171000002",
-        "password": "DriveEaseAdmin!2026",
-        "role": "admin",
-    },
-    {
-        "full_name": "Carlo Mendoza",
+        "full_name": "Staff User",
         "email": "staff@driveease.ph",
         "phone": "09172000001",
         "password": "Staff@DriveEase2026",
         "role": "staff",
     },
     {
-        "full_name": "Bea Villanueva",
-        "email": "staff2@driveease.ph",
-        "phone": "09172000002",
-        "password": "DriveEaseStaff!2026",
-        "role": "staff",
-    },
-    {
-        "full_name": "Juan Dela Cruz",
+        "full_name": "Customer User",
         "email": "customer@driveease.ph",
         "phone": "09173000001",
         "password": "Customer@2026",

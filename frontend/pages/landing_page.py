@@ -109,7 +109,9 @@ class LandingPage:
     COMPACT_WIDTH = 900
     FADE = ft.Animation(600, ft.AnimationCurve.EASE_OUT)
     MENU_ANIM = ft.Animation(220, ft.AnimationCurve.EASE_OUT)
-    SCROLL = ft.AnimationCurve.EASE_OUT
+    # Starts moving at once and slows down gently near the section.
+    SCROLL = ft.AnimationCurve.EASE_OUT_CUBIC
+    SCROLL_MS = 850
     # Seconds between two automatic carousel slides.
     SLIDE_SECONDS = 6.0
 
@@ -129,6 +131,8 @@ class LandingPage:
         self._entrances: list[tuple[ft.Control, float]] = []
         self._pending: list[ft.Control] = []
         self._reveal_done = 0
+        # True while a menu or button scroll is animating.
+        self._auto_scrolling = False
         self._scroll: ft.Column | None = None
         self._hero_box: ft.Container | None = None
         self._arrow_box: ft.Container | None = None
@@ -239,10 +243,21 @@ class LandingPage:
 
     async def _scroll_safely(self, key: str) -> None:
         """Scroll to the key and ignore it if the page was replaced meanwhile."""
+        # Pause scroll-driven updates and the carousel while the page glides,
+        # so no other redraw lands in the middle of the animation.
+        self._auto_scrolling = True
         try:
-            await self._scroll.scroll_to(scroll_key=key, duration=600, curve=self.SCROLL)
+            await self._scroll.scroll_to(
+                scroll_key=ft.ScrollKey(key), duration=self.SCROLL_MS, curve=self.SCROLL
+            )
+            await asyncio.sleep(self.SCROLL_MS / 1000 + 0.1)
         except RuntimeError:
             pass
+        finally:
+            self._auto_scrolling = False
+        # Scroll events were skipped during the glide, so show the sections
+        # that are now in view (everything below the target is near the end).
+        self._reveal_up_to(len(self._pending))
 
     @staticmethod
     def _is_on_page(control: ft.Control) -> bool:
@@ -309,14 +324,17 @@ class LandingPage:
         count = min(count, len(self._pending))
         if count <= self._reveal_done:
             return
-        for control in self._pending[self._reveal_done:count]:
+        shown = self._pending[self._reveal_done:count]
+        for control in shown:
             control.opacity = 1
             control.offset = ft.Offset(0, 0)
         self._reveal_done = count
-        try:
-            self.page.update()
-        except RuntimeError:
-            pass
+        # Update only the revealed sections, not the whole page.
+        for control in shown:
+            try:
+                control.update()
+            except RuntimeError:
+                pass
 
     def _reset_reveal(self) -> None:
         """Hide the sections again, so the next scroll animates them."""
@@ -333,6 +351,8 @@ class LandingPage:
 
     def _on_scroll(self, event: ft.ControlEvent) -> None:
         """Show the next section as the user scrolls down."""
+        if self._auto_scrolling:
+            return
         pixels = float(getattr(event, "pixels", 0) or 0)
         if pixels <= 4:
             self._reset_reveal()
@@ -560,13 +580,13 @@ class LandingPage:
 
     def _hero_text(self) -> ft.Column:
         """The hero copy: label, two-line headline, text and buttons."""
-        size = 30 if self.compact else 46
+        size = 38 if self.compact else 64
         label = self._fade_in(
             ft.Container(
-                padding=ft.Padding.symmetric(horizontal=12, vertical=6),
+                padding=ft.Padding.symmetric(horizontal=16, vertical=8),
                 bgcolor=ft.Colors.with_opacity(0.22, "#FFFFFF"),
-                border_radius=14,
-                content=self._eyebrow("A BETTER WAY TO GET THERE", "#D8F5B4", 8),
+                border_radius=18,
+                content=self._eyebrow("A BETTER WAY TO GET THERE", "#D8F5B4", 11),
             ),
             0.15,
         )
@@ -594,9 +614,9 @@ class LandingPage:
         subtext = self._fade_in(
             ft.Text(
                 self.SUBTEXT,
-                size=13,
+                size=15 if self.compact else 18,
                 color="#D3E4DA",
-                width=None if self.compact else 430,
+                width=None if self.compact else 600,
             ),
             0.40,
         )
@@ -606,16 +626,13 @@ class LandingPage:
             controls += [ft.Container(height=4), self._fade_in(self._hero_ctrl_row(), 0.60)]
         return ft.Column(
             tight=True,
-            spacing=18 if self.compact else 22,
+            spacing=20 if self.compact else 28,
             controls=controls,
         )
 
     def _hero_buttons(self) -> ft.Row:
-        """The hero button that scrolls to the how-it-works section."""
+        """The hero call to action."""
         return ft.Row(
-            wrap=True,
-            spacing=10,
-            run_spacing=10,
             controls=[
                 HoverButton(
                     "How it works \u2193",
@@ -623,10 +640,10 @@ class LandingPage:
                     bgcolor=LIME,
                     hover_bgcolor=LIME_HOVER,
                     text_color=INK,
-                    radius=8,
-                    height=44,
-                    font_size=12,
-                    horizontal_padding=18,
+                    radius=10,
+                    height=48 if self.compact else 56,
+                    font_size=15 if self.compact else 17,
+                    horizontal_padding=24 if self.compact else 30,
                 ).build(),
             ],
         )
@@ -664,7 +681,7 @@ class LandingPage:
             hero = self._hero_box
             if hero is None or not self._is_on_page(hero):
                 return
-            if time.monotonic() - self._last_slide < self.SLIDE_SECONDS:
+            if self._auto_scrolling or time.monotonic() - self._last_slide < self.SLIDE_SECONDS:
                 continue
             self._show_slide(self._slide_index + 1)
 
@@ -701,8 +718,12 @@ class LandingPage:
         if box is None:
             return
         height = self._hero_height()
-        box.height = height
-        box.padding = ft.Padding.only(left=14, right=14, bottom=int(height * 0.3))
+        # Only a thin strip at arrow height, so the box never covers the
+        # hero text and buttons and steals their clicks.
+        strip = 56
+        box.top = max(0, int(height * 0.35) - strip // 2)
+        box.height = strip
+        box.padding = ft.Padding.symmetric(horizontal=14)
 
     def _hero_ctrl_row(self) -> ft.Row:
         """The two carousel arrows, used on a narrow window."""
@@ -775,7 +796,7 @@ class LandingPage:
             self._place_arrows()
             layers.append(self._fade_in(self._arrow_box, 0.60))
         self._hero_box = ft.Container(
-            key="home",
+            key=ft.ScrollKey("home"),
             height=self._hero_height(),
             bgcolor=HERO_DARK,
             content=ft.Stack(expand=True, controls=layers),
@@ -805,7 +826,7 @@ class LandingPage:
 
     def _section(self, key: str, label: str, heading: str, text: str, body: ft.Control) -> ft.Container:
         box = ft.Container(
-            key=key,
+            key=ft.ScrollKey(key),
             bgcolor=self.SECTION_BG,
             padding=ft.Padding.symmetric(
                 horizontal=self._pad(),
@@ -953,7 +974,7 @@ class LandingPage:
                 ],
             )
         box = ft.Container(
-            key="faq",
+            key=ft.ScrollKey("faq"),
             bgcolor=self.SECTION_CARD if self.theme.is_dark else self.SECTION_BG,
             padding=ft.Padding.symmetric(
                 horizontal=self._pad(),

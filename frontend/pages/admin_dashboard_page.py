@@ -9,21 +9,18 @@ from __future__ import annotations
 import csv
 import datetime
 from pathlib import Path
-from typing import Any, Callable
+from typing import Any
 
 import flet as ft
 
+from utils.notify import close_dialog
+
 from components.browser import CarBrowser
 from components.datetime_fields import DateField, TimeField
+from components.reservation_form import license_error, phone_error, typed_phone_digits
 from pages.console_page import ConsoleShell
 from services.api_client import ApiError
 from utils.formatters import money_value, parse_money_input
-from utils.validation import (
-    contact_phone_error,
-    email_error,
-    normalize_contact_phone,
-    username_error,
-)
 
 CAR_CATEGORIES = ("Sedan", "SUV", "Pickup", "Hatchback", 
                   "Luxury", "Van", "Comfort", "Sports", "Electric",
@@ -42,7 +39,7 @@ class AdminDashboard(ConsoleShell):
         ("browse", "Browse cars", ft.Icons.SEARCH),
         ("transactions", "Transactions", ft.Icons.PAYMENTS),
         ("history", "Rental history", ft.Icons.HISTORY),
-        ("team", "Account management", ft.Icons.MANAGE_ACCOUNTS_OUTLINED),
+        ("team", "Team & access", ft.Icons.GROUP),
         ("settings", "Settings", ft.Icons.SETTINGS_OUTLINED),
     )
 
@@ -69,7 +66,8 @@ class AdminDashboard(ConsoleShell):
         reservations = self.reservations
         active = [item for item in reservations if item.get("status") == "on_rent"]
         completed = [item for item in reservations if item.get("status") == "completed"]
-        collected = money_value(summary.get("total_collected") or 0)
+        # Money kept after refunds, so a refunded booking is not counted as revenue.
+        collected = money_value(summary.get("net_revenue", summary.get("total_collected")) or 0)
         available = [car for car in self.cars if car.get("is_available")]
         pickups = [
             item for item in reservations
@@ -92,7 +90,7 @@ class AdminDashboard(ConsoleShell):
                 ("Total bookings", str(len(reservations)), "All reservations in the system", None),
                 ("Active rentals", str(len(active)), "Cars on the road now", c["warning_text"]),
                 ("Fleet available", f"{len(available)} / {len(self.cars)}", "Ready to rent", c["positive_text"]),
-                ("Revenue collected", self._money(collected), f"{len(completed)} completed rentals", c["positive_text"]),
+                ("Revenue collected", self._money(collected), f"After refunds · {len(completed)} completed rentals", c["positive_text"]),
             ]),
             self._columns(
                 self._surface(ft.Column(spacing=10, controls=[
@@ -166,21 +164,6 @@ class AdminDashboard(ConsoleShell):
                 ft.Text(label, size=10, color=self.c["muted"]),
                 ft.Text(str(value), size=13, weight=ft.FontWeight.BOLD, color=color),
             ],
-        )
-
-    def _booking_dropdown(
-        self,
-        label: str,
-        options: list[tuple[str, str]],
-        value: str,
-        on_change: Any = None,
-    ) -> ft.Dropdown:
-        return ft.Dropdown(
-            label=label,
-            value=value,
-            options=[ft.dropdown.Option(key, text) for key, text in options],
-            text_size=12, height=52, border=ft.InputBorder.NONE, border_radius=8,
-            filled=True, fill_color=self.c["soft"], on_select=on_change,
         )
 
     # ---------- reservations ----------
@@ -316,7 +299,7 @@ class AdminDashboard(ConsoleShell):
                     "Edit",
                     height=24,
                     on_click=lambda _e, item=car: self._car_dialog(item),
-                    style=ft.ButtonStyle(color=c["primary"], padding=ft.Padding.symmetric(horizontal=5)),
+                    style=ft.ButtonStyle(color=c["primary"], padding=ft.Padding.symmetric(horizontal=4)),
                 ),
                 ft.TextButton(
                     "Service",
@@ -342,7 +325,7 @@ class AdminDashboard(ConsoleShell):
         if not existing_plates and car.get("plate_number"):
             existing_plates = [str(car.get("plate_number"))]
         plate_state: dict[str, Any] = {"fields": [], "values": existing_plates}
-        plate_box = ft.Column(spacing=6, controls=[])
+        plate_box = ft.Column(spacing=6, horizontal_alignment=ft.CrossAxisAlignment.STRETCH, controls=[])
         fields = {
             "brand": self._field("Brand", str(car.get("brand", ""))),
             "model": self._field("Model", str(car.get("model", ""))),
@@ -398,6 +381,7 @@ class AdminDashboard(ConsoleShell):
             if item != primary_category
         }
         category = ft.Dropdown(
+            expand=True,
             label="Category",
             value=str(car.get("category", CAR_CATEGORIES[0])),
             options=[ft.dropdown.Option(item) for item in CAR_CATEGORIES],
@@ -410,6 +394,7 @@ class AdminDashboard(ConsoleShell):
             menu_height=220,
         )
         transmission = ft.Dropdown(
+            expand=True,
             label="Transmission",
             value=str(car.get("transmission", TRANSMISSIONS[0])),
             options=[ft.dropdown.Option(item) for item in TRANSMISSIONS],
@@ -626,12 +611,12 @@ class AdminDashboard(ConsoleShell):
                         int(saved["id"]), filename, photo["bytes"], slot_key
                     )
             except ApiError as exc:
-                self.page.pop_dialog()
+                close_dialog(self.page)
                 self.load_cars(force=True)
                 self.refresh()
                 self.show_message(f"Vehicle saved, but one or more photos failed: {exc}")
                 return
-        self.page.pop_dialog()
+        close_dialog(self.page)
         self.load_cars(force=True)
         self.refresh()
         self.show_message(f"{brand} {model} saved.")
@@ -676,24 +661,22 @@ class AdminDashboard(ConsoleShell):
     def _confirm_delete_car(self, car: dict[str, Any]) -> None:
         c = self.c
         name = f"{car.get('brand', '')} {car.get('model', '')}".strip()
-        self.page.show_dialog(self._dialog_shell(
-            title=ft.Text("Remove this vehicle?", color=c["text"], weight=ft.FontWeight.BOLD, no_wrap=False),
-            content=ft.Container(
-                width=self._dialog_width(420),
-                content=ft.Text(
-                    f"{name} ({car.get('plate_number', '')}) will be removed from the fleet. "
-                    "Existing reservations keep their record.",
-                    size=11,
-                    color=c["muted"],
-                    no_wrap=False,
-                ),
+        self.page.show_dialog(ft.AlertDialog(
+            modal=True,
+            bgcolor=c["card"],
+            title=ft.Text("Remove this vehicle?", color=c["text"]),
+            content=ft.Text(
+                f"{name} ({car.get('plate_number', '')}) will be removed from the fleet. "
+                "Existing reservations keep their record.",
+                size=11,
+                color=c["muted"],
             ),
             actions=[
-                ft.TextButton("Keep vehicle", on_click=lambda _e: self.page.pop_dialog()),
+                ft.TextButton("Keep vehicle", on_click=lambda _e: close_dialog(self.page)),
                 ft.FilledButton(
                     "Remove vehicle",
                     on_click=lambda _e: self._delete_car(car),
-                    style=ft.ButtonStyle(bgcolor=c["danger_text"], color="#FFFFFF", shape=ft.RoundedRectangleBorder(radius=8)),
+                    style=ft.ButtonStyle(bgcolor=c["danger_text"], color="#FFFFFF"),
                 ),
             ],
         ))
@@ -702,10 +685,10 @@ class AdminDashboard(ConsoleShell):
         try:
             self.api.delete_car(int(car["id"]))
         except ApiError as exc:
-            self.page.pop_dialog()
+            close_dialog(self.page)
             self.show_message(str(exc))
             return
-        self.page.pop_dialog()
+        close_dialog(self.page)
         self.load_cars(force=True)
         self.refresh()
         self.show_message("Vehicle removed from the fleet.")
@@ -798,7 +781,7 @@ class AdminDashboard(ConsoleShell):
             except ApiError as exc:
                 fail(str(exc))
                 return
-            self.page.pop_dialog()
+            close_dialog(self.page)
             self.load_cars(force=True)
             self.load_maintenance(force=True)
             self.show_message(f"{units} unit(s) marked as in service.")
@@ -876,7 +859,7 @@ class AdminDashboard(ConsoleShell):
         self._mount(self._screen("Transactions", [
             self._heading(
                 "Transactions",
-                "Real-time Philippine payment ledger across Cash, GCash, and Credit Card.",
+                "Real-time Philippine payment ledger across Cash, GCash, and Card.",
                 "＋ Record payment",
                 lambda _e: self._record_payment_info(),
             ),
@@ -911,7 +894,9 @@ class AdminDashboard(ConsoleShell):
         method_labels = {
             "cash": "Cash",
             "gcash": "GCash",
-            "card": "Credit Card",
+            "maya": "Maya",
+            "bank_transfer": "Bank transfer",
+            "card": "Card",
         }
         method = method_labels.get(str(payment.get("method", "")), str(payment.get("method", "—")).title())
         return [
@@ -922,7 +907,7 @@ class AdminDashboard(ConsoleShell):
             ]),
             self._text(method),
             self._status_pill(str(payment.get("payment_type", "rental"))),
-            self._text(self._date_text(payment.get("paid_at") or payment.get("created_at")), muted=True),
+            self._text(self._date_text(payment.get("created_at") or payment.get("paid_at")), muted=True),
             self._text(self._money(payment.get("amount")), bold=True),
             self._status_pill(str(payment.get("status", "paid"))),
         ]
@@ -936,36 +921,53 @@ class AdminDashboard(ConsoleShell):
 
         c = self.c
         self.load_reservations(force=True)
-        eligible = [r for r in self._sorted_reservations()]
+        # Bookings with money still due come first; cancelled ones stay last
+        # (they can only be refunded).
+        eligible = sorted(
+            self._sorted_reservations(),
+            key=lambda r: (
+                r.get("status") == "cancelled",
+                money_value(r.get("balance_due") or 0) <= 0,
+            ),
+        )
         if not eligible:
             self.show_message("No reservations available to record a payment against.")
             return
 
         res_drop = ft.Dropdown(
+            expand=True,
+            menu_height=240,
             label="Reservation",
             value=str(eligible[0]["id"]),
             options=[
                 ft.dropdown.Option(
                     str(r["id"]),
-                    f"{r.get('reference', '')} · {self._customer_name(r)} (Bal: {self._money(r.get('balance_due', 0))})",
+                    f"{r.get('reference', '')} · {self._customer_name(r)} "
+                    + (
+                        "(Cancelled)"
+                        if r.get("status") == "cancelled"
+                        else f"(Bal: {self._money(r.get('balance_due', 0))})"
+                    ),
                 )
                 for r in eligible
             ],
             text_size=12, height=52, border=ft.InputBorder.NONE, border_radius=8, filled=True, fill_color=c["soft"],
         )
         type_drop = ft.Dropdown(
+            expand=True,
             label="Transaction type",
             value="rental",
             options=[
                 ft.dropdown.Option("rental", "Rental payment"),
                 ft.dropdown.Option("deposit", "Security deposit"),
                 ft.dropdown.Option("late_fee", "Late fee"),
-                ft.dropdown.Option("damage_fee", "Damage / other fee"),
+                ft.dropdown.Option("damage_fee", "Damage / fuel fee"),
                 ft.dropdown.Option("refund", "Refund"),
             ],
             text_size=12, height=52, border=ft.InputBorder.NONE, border_radius=8, filled=True, fill_color=c["soft"],
         )
         method_drop = ft.Dropdown(
+            expand=True,
             label="Payment method",
             value="gcash",
             options=[ft.dropdown.Option(k, lbl) for k, lbl in PAYMENT_METHODS],
@@ -973,6 +975,24 @@ class AdminDashboard(ConsoleShell):
         )
         amount_field = self._field("Amount (PHP)", str(money_value(eligible[0].get("balance_due") or 0)))
         ref_field = self._field("Reference no. (optional, e.g. GCash ref)", "")
+
+        def follow_reservation(_e: ft.ControlEvent | None = None) -> None:
+            chosen = next(
+                (r for r in eligible if str(r["id"]) == str(res_drop.value)), eligible[0]
+            )
+            if chosen.get("status") == "cancelled":
+                type_drop.value = "refund"
+                amount_field.value = str(money_value(chosen.get("amount_paid") or 0))
+            else:
+                if type_drop.value == "refund":
+                    type_drop.value = "rental"
+                amount_field.value = str(money_value(chosen.get("balance_due") or 0))
+            try:
+                self.page.update()
+            except RuntimeError:
+                pass
+
+        res_drop.on_select = follow_reservation
         notes_field = self._field("Notes (optional)", "")
 
         def submit(_e: ft.ControlEvent) -> None:
@@ -998,7 +1018,7 @@ class AdminDashboard(ConsoleShell):
             except ApiError as exc:
                 self.show_message(str(exc))
                 return
-            self.page.pop_dialog()
+            close_dialog(self.page)
             self.load_payments(force=True)
             self.load_payment_summary(force=True)
             self.load_reservations(force=True)
@@ -1142,591 +1162,184 @@ class AdminDashboard(ConsoleShell):
             return
         self.show_message(f"Report saved to {path.resolve()}")
 
-    # ---------- account management ----------
-
-    ROLE_OPTIONS = (
-        ("customer", "Customer"),
-        ("staff", "Staff"),
-        ("admin", "Admin"),
-    )
-    ROLE_FILTERS = (("all", "All roles"), *ROLE_OPTIONS)
-    STATUS_OPTIONS = (
-        ("active", "Active"),
-        ("suspended", "Suspended"),
-        ("inactive", "Inactive"),
-    )
-    STATUS_FILTERS = (("all", "All statuses"), *STATUS_OPTIONS)
+    # ---------- team ----------
 
     def team(self) -> None:
         c = self.c
         self.load_users(force=True)
         query = self.search_text.strip().lower()
-        role_filter = getattr(self, "account_role_filter", "all")
-        status_filter = getattr(self, "account_status_filter", "all")
-        filtered: list[dict[str, Any]] = []
-        for user in self.users:
-            if role_filter != "all" and str(user.get("role", "")).lower() != role_filter:
-                continue
-            if status_filter != "all" and self._user_status_key(user) != status_filter:
-                continue
-            if query:
-                haystack = " ".join(
-                    str(user.get(key) or "")
-                    for key in (
-                        "full_name", "username", "email", "phone",
-                        "address", "role", "status",
-                    )
-                ).lower()
-                if query not in haystack:
-                    continue
-            filtered.append(user)
-        rows = [self._team_row(user) for user in filtered]
+        users = [
+            user for user in self.users
+            if not query
+            or query in str(user.get("full_name", "")).lower()
+            or query in str(user.get("email", "")).lower()
+            or query in str(user.get("role", "")).lower()
+        ]
+        rows = [self._team_row(user) for user in users]
         counts = {
             "admin": sum(1 for user in self.users if user.get("role") == "admin"),
             "staff": sum(1 for user in self.users if user.get("role") == "staff"),
             "customer": sum(1 for user in self.users if user.get("role") == "customer"),
         }
-        active_count = sum(1 for user in self.users if self._user_status_key(user) == "active")
-        filter_controls: list[ft.Control] = [
-            self._search_box("Search name, username, email, phone or address", self._set_search, width=280),
-            self._account_filter_dropdown("Role", role_filter, self.ROLE_FILTERS, self._set_account_role_filter),
-            self._account_filter_dropdown("Status", status_filter, self.STATUS_FILTERS, self._set_account_status_filter),
-        ]
-        if query or role_filter != "all" or status_filter != "all":
-            filter_controls.append(ft.TextButton(
-                content=ft.Text("Clear filters", size=10, color=c["primary"], weight=ft.FontWeight.W_600),
-                height=34,
-                on_click=lambda _e: self._clear_account_filters(),
-            ))
-        self._mount(self._screen("Account management", [
+        self._mount(self._screen("Team & access", [
             self._heading(
-                "Account management",
-                "View, create, edit, and manage customer, staff, and admin accounts.",
-                "＋ New account",
+                "Team & access",
+                "Manage staff, administrator, and customer accounts.",
+                "＋ Add account",
                 lambda _e: self._add_user_dialog(),
             ),
             self._metric_cards([
-                ("Accounts", str(len(self.users)), f"{active_count} active", None),
+                ("Accounts", str(len(self.users)), "All registered accounts", None),
                 ("Admins", str(counts["admin"]), "Full workspace access", None),
                 ("Staff", str(counts["staff"]), "Operations access", None),
                 ("Customers", str(counts["customer"]), "Client accounts", None),
             ]),
             self._surface(ft.Column(spacing=12, controls=[
-                self._card_title(
-                    "Accounts",
-                    subtitle=f"Showing {len(filtered)} of {len(self.users)} registered accounts.",
-                ),
-                ft.Row(spacing=10, run_spacing=8, wrap=True, vertical_alignment=ft.CrossAxisAlignment.CENTER, controls=filter_controls),
+                self._card_title("Accounts", subtitle="Admins can update roles and account activation."),
+                ft.Row(controls=[self._search_box("Search by name, email or role", self._set_search)]),
                 self._table(
-                    ("Name", "Email", "Contact", "Role", "Status", "Joined", "Actions"),
+                    ("Name", "Email", "Phone", "Role", "Status", "Joined", "Actions"),
                     rows,
-                    (15, 18, 10, 8, 8, 9, 15),
-                    empty_text="No accounts match these filters.",
+                    (14, 18, 10, 8, 7, 10, 8),
+                    empty_text="No accounts match this search.",
                 ),
             ])),
         ]))
 
-    def _set_account_role_filter(self, key: str) -> None:
-        self.account_role_filter = key
-        self.refresh()
-
-    def _set_account_status_filter(self, key: str) -> None:
-        self.account_status_filter = key
-        self.refresh()
-
-    def _clear_account_filters(self) -> None:
-        self.search_text = ""
-        self.account_role_filter = "all"
-        self.account_status_filter = "all"
-        self.refresh()
-
-    def _account_filter_dropdown(
-        self,
-        label: str,
-        value: str,
-        options: tuple[tuple[str, str], ...],
-        on_select: Callable[[str], None],
-    ) -> ft.Dropdown:
-        c = self.c
-
-        def changed(event: ft.ControlEvent) -> None:
-            selected = getattr(event, "data", None)
-            if not isinstance(selected, str) or not selected:
-                selected = getattr(getattr(event, "control", None), "value", value)
-            if selected:
-                on_select(str(selected))
-
-        return ft.Dropdown(
-            label=label,
-            value=value,
-            options=[ft.dropdown.Option(key, text) for key, text in options],
-            width=155,
-            height=36,
-            text_size=10,
-            border=ft.InputBorder.NONE,
-            border_radius=7,
-            filled=True,
-            fill_color=c["soft"],
-            on_select=changed,
-        )
-
-    def _account_dropdown(
-        self,
-        label: str,
-        value: str,
-        options: tuple[tuple[str, str], ...],
-        disabled: bool = False,
-    ) -> ft.Dropdown:
-        c = self.c
-        return ft.Dropdown(
-            label=label,
-            value=value,
-            options=[ft.dropdown.Option(key, text) for key, text in options],
-            disabled=disabled,
-            text_size=12,
-            height=52,
-            border=ft.InputBorder.NONE,
-            border_radius=8,
-            filled=True,
-            fill_color=c["soft"],
-        )
-
-    def _account_button(self, label: str, color: str, handler: Callable) -> ft.TextButton:
-        return ft.TextButton(
-            content=ft.Text(label, size=9.5, color=color, weight=ft.FontWeight.W_600),
-            height=24,
-            on_click=handler,
-            style=ft.ButtonStyle(padding=ft.Padding.symmetric(horizontal=4)),
-        )
-
     def _team_row(self, user: dict[str, Any]) -> list[ft.Control]:
-        c = self.c
-        user_id = int(user.get("id") or 0)
-        current_id = int(self.current_user.get("id") or 0)
-        username = str(user.get("username") or "").strip()
-        actions: list[ft.Control] = [
-            self._account_button("View", c["primary"], lambda _e, u=user: self._view_user_profile(u)),
-            self._account_button("Manage", c["primary"], lambda _e, u=user: self._edit_user_dialog(u)),
-        ]
-        if user_id != current_id:
-            actions.append(self._account_button(
-                "Delete", c["danger_text"], lambda _e, u=user: self._confirm_delete_user(u)
-            ))
         return [
-            ft.Column(spacing=1, controls=[
-                self._text(user.get("full_name", "—"), bold=True),
-                self._text(f"@{username}" if username else "No username", size=8.5, muted=True),
-            ]),
+            self._text(user.get("full_name", "—"), bold=True),
             self._text(user.get("email", "—")),
             self._text(user.get("phone") or "—", muted=True),
             self._text(str(user.get("role", "—")).title()),
-            self._status_pill(self._user_status_key(user)),
+            self._status_pill("active" if user.get("is_active") else "inactive"),
             self._text(self._date_text(user.get("created_at")), muted=True),
-            ft.Row(spacing=0, controls=actions),
+            ft.TextButton(
+                "Manage",
+                height=24,
+                on_click=lambda _e, u=user: self._edit_user_dialog(u),
+                style=ft.ButtonStyle(color=self.c["primary"], padding=ft.Padding.symmetric(horizontal=4)),
+            ),
         ]
-
-    def _account_detail_row(self, label: str, value: Any) -> ft.Container:
-        c = self.c
-        text_value = str(value) if value not in (None, "") else "—"
-        return ft.Container(
-            padding=ft.Padding.symmetric(vertical=6),
-            border=ft.Border.only(bottom=ft.BorderSide(1, c["border"])),
-            content=ft.Row(
-                vertical_alignment=ft.CrossAxisAlignment.START,
-                spacing=10,
-                controls=[
-                    ft.Text(label, size=10, color=c["muted"], width=120),
-                    ft.Text(text_value, size=11, color=c["text"], expand=True, no_wrap=False),
-                ],
-            ),
-        )
-
-    def _view_user_profile(self, user: dict[str, Any]) -> None:
-        c = self.c
-        try:
-            fresh = self.api.get_user(int(user["id"]))
-            if fresh:
-                user = fresh
-        except ApiError as exc:
-            self.show_message(str(exc))
-            return
-        username = str(user.get("username") or "").strip()
-        status_label = self._user_status_key(user).title()
-        details = [
-            self._account_detail_row("Account ID", f"#{user.get('id')}"),
-            self._account_detail_row("Full name", user.get("full_name")),
-            self._account_detail_row("Username", f"@{username}" if username else "Not set"),
-            self._account_detail_row("Email address", user.get("email")),
-            self._account_detail_row("Contact number", user.get("phone")),
-            self._account_detail_row("Address", user.get("address") or "Not provided"),
-            self._account_detail_row("Account role", str(user.get("role", "—")).title()),
-            self._account_detail_row("Account status", status_label),
-            self._account_detail_row("Registration date", self._date_text(user.get("created_at"))),
-        ]
-
-        def reset_password(_e: ft.ControlEvent) -> None:
-            self.page.pop_dialog()
-            self._reset_password_dialog(user)
-
-        def edit_account(_e: ft.ControlEvent) -> None:
-            self.page.pop_dialog()
-            self._edit_user_dialog(user)
-
-        self.page.show_dialog(ft.AlertDialog(
-            modal=True,
-            scrollable=False,
-            bgcolor=c["card"],
-            shape=ft.RoundedRectangleBorder(radius=16),
-            inset_padding=16,
-            title_padding=ft.Padding.only(left=20, right=20, top=18, bottom=4),
-            content_padding=ft.Padding.only(left=20, right=20, top=4, bottom=4),
-            actions_padding=ft.Padding.only(left=20, right=20, top=4, bottom=16),
-            actions_alignment=ft.MainAxisAlignment.END,
-            title=self._dialog_title(
-                ft.Icons.ACCOUNT_CIRCLE_OUTLINED,
-                str(user.get("full_name") or "Account profile"),
-                f"Account #{user.get('id')} · {str(user.get('role', '')).title()}",
-            ),
-            content=ft.Container(
-                width=self._dialog_width(470),
-                max_height=self._dialog_max_height(),
-                content=ft.Column(
-                    tight=True,
-                    spacing=14,
-                    scroll=ft.ScrollMode.AUTO,
-                    controls=[
-                        self._account_info_card(user),
-                        self._form_section(
-                            "Account details",
-                            [ft.Column(spacing=0, controls=details)],
-                            ft.Icons.BADGE_OUTLINED,
-                        ),
-                    ],
-                ),
-            ),
-            actions=[
-                ft.TextButton("Reset password", on_click=reset_password),
-                ft.TextButton("Close", on_click=lambda _e: self.page.pop_dialog()),
-                ft.FilledButton(
-                    "Edit account",
-                    on_click=edit_account,
-                    style=ft.ButtonStyle(
-                        bgcolor=c["accent"],
-                        color=c["on_accent"],
-                        shape=ft.RoundedRectangleBorder(radius=8),
-                    ),
-                ),
-            ],
-        ))
 
     def _add_user_dialog(self) -> None:
         c = self.c
         name_field = self._field("Full name", "")
-        username_field = self._field("Username (optional, auto from email)", "")
-        email_field = self._field("Email address", "")
-        phone_field = self._field("Contact number (09XXXXXXXXX)", "")
-        address_field = self._field("Address (optional)", "")
-        role_drop = self._account_dropdown("Role", "staff", self.ROLE_OPTIONS)
+        email_field = self._field("Email", "")
+        phone_field = self._field("Phone", "")
         pw_field = self._field("Password (min 8 chars)", "", password=True, can_reveal_password=True)
-        confirm_field = self._field("Confirm password", "", password=True, can_reveal_password=True)
-        error_text = ft.Text("", size=10, color=c["danger_text"], no_wrap=False)
-
-        def fail(message: str) -> None:
-            error_text.value = message
-            try:
-                if error_text.page is not None:
-                    error_text.update()
-            except RuntimeError:
-                pass
-            self.page.update()
+        role_drop = ft.Dropdown(
+            expand=True,
+            label="Role",
+            value="staff",
+            options=[
+                ft.dropdown.Option("customer", "Customer"),
+                ft.dropdown.Option("staff", "Staff"),
+                ft.dropdown.Option("admin", "Admin"),
+            ],
+            text_size=12, height=52, border=ft.InputBorder.NONE, border_radius=8, filled=True, fill_color=c["soft"],
+        )
 
         def submit(_e: ft.ControlEvent) -> None:
-            full_name = " ".join((name_field.value or "").split())
-            username = (username_field.value or "").strip().lower()
-            email = (email_field.value or "").strip().lower()
-            phone_raw = phone_field.value or ""
-            address = (address_field.value or "").strip() or None
-            password = pw_field.value or ""
-            confirm = confirm_field.value or ""
-            if len(full_name) < 2:
-                fail("Enter the account holder's full name.")
-                return
-            username_message = username_error(username, required=False)
-            if username_message:
-                fail(username_message)
-                return
-            email_message = email_error(email)
-            if email_message:
-                fail(f"Email: {email_message.lower()}.")
-                return
-            phone_message = contact_phone_error(phone_raw)
-            if phone_message:
-                fail(f"Contact number: {phone_message.lower()}.")
-                return
-            if len(password) < 8:
-                fail("Password must be at least 8 characters.")
-                return
-            if password != confirm:
-                fail("Passwords do not match.")
+            if len((name_field.value or "").strip()) < 2 or "@" not in (email_field.value or "") or len(pw_field.value or "") < 8:
+                self.show_message("Enter valid name, email, and password (min 8 chars).")
                 return
             try:
                 self.api.create_user({
-                    "full_name": full_name,
-                    "username": username or None,
-                    "email": email,
-                    "phone": normalize_contact_phone(phone_raw) or None,
-                    "address": address,
-                    "password": password,
-                    "role": role_drop.value or "staff",
+                    "full_name": (name_field.value or "").strip(),
+                    "email": (email_field.value or "").strip(),
+                    "phone": (phone_field.value or "").strip() or None,
+                    "password": pw_field.value or "",
+                    "role": role_drop.value or "customer",
                 })
             except ApiError as exc:
-                fail(str(exc))
+                self.show_message(str(exc))
                 return
-            self.page.pop_dialog()
+            close_dialog(self.page)
             self.load_users(force=True)
-            self.show_message(f"{role_drop.value.title()} account created for {full_name}.")
+            self.show_message("Account created.")
             self.refresh()
 
         self._form_dialog(
             icon=ft.Icons.PERSON_ADD_ALT_1_OUTLINED,
             title="Create account",
-            subtitle="Add a staff, customer or administrator account.",
+            subtitle="Add a customer, staff member or administrator.",
             sections=[
                 self._form_section("Account details", [
-                    self._form_row(name_field, username_field),
-                    self._form_row(email_field, phone_field),
-                    address_field,
+                    self._form_row(name_field, email_field),
+                    self._form_row(phone_field, role_drop),
+                    pw_field,
                 ], ft.Icons.BADGE_OUTLINED),
-                self._form_section("Role & password", [
-                    role_drop,
-                    self._form_row(pw_field, confirm_field),
-                ], ft.Icons.SHIELD_OUTLINED),
-                error_text,
             ],
             submit_label="Create account",
             submit=submit,
-            width=520,
+            width=480,
         )
 
     def _edit_user_dialog(self, user: dict[str, Any]) -> None:
         c = self.c
-        is_self = int(user.get("id") or 0) == int(self.current_user.get("id") or 0)
-        name_field = self._field("Full name", str(user.get("full_name") or ""))
-        username_field = self._field("Username", str(user.get("username") or ""))
-        email_field = self._field("Email address", str(user.get("email") or ""))
-        phone_field = self._field("Contact number (09XXXXXXXXX)", str(user.get("phone") or ""))
-        address_field = self._field("Address (optional)", str(user.get("address") or ""))
-        role_drop = self._account_dropdown(
-            "Role", str(user.get("role") or "customer"), self.ROLE_OPTIONS, disabled=is_self
+        role_drop = ft.Dropdown(
+            expand=True,
+            label="Role",
+            value=str(user.get("role", "customer")),
+            options=[
+                ft.dropdown.Option("customer", "Customer"),
+                ft.dropdown.Option("staff", "Staff"),
+                ft.dropdown.Option("admin", "Admin"),
+            ],
+            text_size=12, height=52, border=ft.InputBorder.NONE, border_radius=8, filled=True, fill_color=c["soft"],
         )
-        status_drop = self._account_dropdown(
-            "Account status", self._user_status_key(user), self.STATUS_OPTIONS, disabled=is_self
-        )
-        new_pw = self._field("New password (optional)", "", password=True, can_reveal_password=True)
-        confirm_pw = self._field("Confirm new password", "", password=True, can_reveal_password=True)
-        error_text = ft.Text("", size=10, color=c["danger_text"], no_wrap=False)
-
-        def fail(message: str) -> None:
-            error_text.value = message
-            try:
-                if error_text.page is not None:
-                    error_text.update()
-            except RuntimeError:
-                pass
-            self.page.update()
+        active_switch = ft.Switch(label="Account active", value=bool(user.get("is_active", True)), active_color=c["primary"])
+        new_pw = self._field("Reset password (optional, min 8 chars)", "", password=True, can_reveal_password=True)
 
         def submit(_e: ft.ControlEvent) -> None:
-            full_name = " ".join((name_field.value or "").split())
-            username = (username_field.value or "").strip().lower()
-            email = (email_field.value or "").strip().lower()
-            phone_raw = phone_field.value or ""
-            address = (address_field.value or "").strip() or None
             password = new_pw.value or ""
-            confirm = confirm_pw.value or ""
-            if len(full_name) < 2:
-                fail("Enter the account holder's full name.")
+            if password and len(password) < 8:
+                self.show_message("New password must be at least 8 characters.")
                 return
-            username_message = username_error(username, required=True)
-            if username_message:
-                fail(username_message)
-                return
-            email_message = email_error(email)
-            if email_message:
-                fail(f"Email: {email_message.lower()}.")
-                return
-            phone_message = contact_phone_error(phone_raw)
-            if phone_message:
-                fail(f"Contact number: {phone_message.lower()}.")
-                return
-            if password:
-                if len(password) < 8:
-                    fail("New password must be at least 8 characters.")
-                    return
-                if password != confirm:
-                    fail("New passwords do not match.")
-                    return
-            payload: dict[str, Any] = {
-                "full_name": full_name,
-                "username": username,
-                "email": email,
-                "phone": normalize_contact_phone(phone_raw) or None,
-                "address": address,
-            }
-            if not is_self:
-                payload["role"] = role_drop.value or user.get("role") or "customer"
-                payload["status"] = status_drop.value or self._user_status_key(user)
-            reset_done = False
             try:
-                self.api.update_user(int(user["id"]), payload)
+                self.api.update_user(
+                    int(user["id"]),
+                    {"role": role_drop.value, "is_active": bool(active_switch.value)},
+                )
                 if password:
                     self.api.reset_user_password(int(user["id"]), password)
-                    reset_done = True
             except ApiError as exc:
-                fail(str(exc))
+                self.show_message(str(exc))
                 return
-            self.page.pop_dialog()
+            close_dialog(self.page)
             self.load_users(force=True)
-            message = "Account updated."
-            if reset_done:
-                message += " Password was reset."
-            self.show_message(message)
+            self.show_message("Account updated.")
             self.refresh()
 
-        sections: list[ft.Control] = [
-            self._account_info_card(
-                user,
-                "Your own role and status are locked." if is_self else "",
-            ),
-            self._form_section("Account information", [
-                self._form_row(name_field, username_field),
-                self._form_row(email_field, phone_field),
-                address_field,
-            ], ft.Icons.BADGE_OUTLINED),
-            self._form_section("Role & access", [
-                self._form_row(role_drop, status_drop),
-                ft.Text(
-                    "Active accounts can sign in. Suspended accounts are blocked until reactivated. "
-                    "Inactive accounts cannot sign in but stay in the records.",
-                    size=9, color=c["muted"], no_wrap=False,
-                ),
-            ], ft.Icons.SHIELD_OUTLINED),
-            self._form_section("Password reset (optional)", [
-                self._form_row(new_pw, confirm_pw),
-                ft.Text("Leave both password fields blank to keep the current password.", size=9, color=c["muted"], no_wrap=False),
-            ], ft.Icons.LOCK_RESET),
-            error_text,
-        ]
         self._form_dialog(
             icon=ft.Icons.MANAGE_ACCOUNTS_OUTLINED,
             title="Manage account",
-            subtitle=f"@{username_field.value} · {email_field.value}",
-            sections=sections,
-            submit_label="Save changes",
-            submit=submit,
-            width=540,
-        )
-
-    def _reset_password_dialog(self, user: dict[str, Any]) -> None:
-        c = self.c
-        new_pw = self._field("New password (min 8 chars)", "", password=True, can_reveal_password=True)
-        confirm_pw = self._field("Confirm new password", "", password=True, can_reveal_password=True)
-        error_text = ft.Text("", size=10, color=c["danger_text"], no_wrap=False)
-
-        def fail(message: str) -> None:
-            error_text.value = message
-            try:
-                if error_text.page is not None:
-                    error_text.update()
-            except RuntimeError:
-                pass
-            self.page.update()
-
-        def submit(_e: ft.ControlEvent) -> None:
-            first = new_pw.value or ""
-            second = confirm_pw.value or ""
-            if len(first) < 8:
-                fail("New password must be at least 8 characters.")
-                return
-            if first != second:
-                fail("New passwords do not match.")
-                return
-            try:
-                self.api.reset_user_password(int(user["id"]), first)
-            except ApiError as exc:
-                fail(str(exc))
-                return
-            self.page.pop_dialog()
-            self.show_message(f"Password reset for {user.get('full_name', 'account')}.")
-
-        self._form_dialog(
-            icon=ft.Icons.LOCK_RESET,
-            title="Reset password",
-            subtitle="Set a new password for this account.",
+            subtitle=str(user.get("email", "")),
             sections=[
-                self._account_info_card(user),
-                self._form_section("New password", [
-                    new_pw,
-                    confirm_pw,
-                ], ft.Icons.LOCK_RESET),
-                error_text,
+                self._form_section("Access", [
+                    ft.Container(
+                        padding=12,
+                        bgcolor=c["soft"],
+                        border_radius=10,
+                        content=ft.Row(
+                            alignment=ft.MainAxisAlignment.SPACE_BETWEEN,
+                            vertical_alignment=ft.CrossAxisAlignment.CENTER,
+                            controls=[
+                                ft.Column(spacing=1, expand=True, controls=[
+                                    ft.Text(user.get("full_name", ""), size=12, weight=ft.FontWeight.W_600, color=c["text"]),
+                                    ft.Text("Toggle to deactivate or reactivate this account.", size=9.5, color=c["muted"]),
+                                ]),
+                                active_switch,
+                            ],
+                        ),
+                    ),
+                    role_drop,
+                ], ft.Icons.SHIELD_OUTLINED),
+                self._form_section("Password reset (optional)", [new_pw], ft.Icons.LOCK_RESET),
             ],
-            submit_label="Reset password",
+            submit_label="Save",
             submit=submit,
-            width=430,
+            width=400,
         )
-
-    def _confirm_delete_user(self, user: dict[str, Any]) -> None:
-        c = self.c
-        if int(user.get("id") or 0) == int(self.current_user.get("id") or 0):
-            self.show_message("You cannot delete your own account.")
-            return
-        name = str(user.get("full_name") or "this account")
-        self.page.show_dialog(ft.AlertDialog(
-            modal=True,
-            scrollable=False,
-            bgcolor=c["card"],
-            shape=ft.RoundedRectangleBorder(radius=16),
-            inset_padding=16,
-            title_padding=ft.Padding.only(left=20, right=20, top=18, bottom=4),
-            content_padding=ft.Padding.only(left=20, right=20, top=4, bottom=4),
-            actions_padding=ft.Padding.only(left=20, right=20, top=4, bottom=16),
-            actions_alignment=ft.MainAxisAlignment.END,
-            title=ft.Text(f"Delete {name}?", color=c["text"], weight=ft.FontWeight.BOLD, no_wrap=False),
-            content=ft.Container(
-                width=self._dialog_width(420),
-                content=ft.Column(tight=True, spacing=10, controls=[
-                    self._account_info_card(user),
-                    ft.Text(
-                        "Accounts without booking or payment records are deleted permanently. "
-                        "Accounts with history are deactivated instead so bookings and payments stay safe. "
-                        "This action cannot be undone.",
-                        size=10.5, color=c["muted"], no_wrap=False,
-                    ),
-                ]),
-            ),
-            actions=[
-                ft.TextButton("Keep account", on_click=lambda _e: self.page.pop_dialog()),
-                ft.FilledButton(
-                    "Delete account",
-                    on_click=lambda _e: self._delete_user(user),
-                    style=ft.ButtonStyle(
-                        bgcolor=c["danger_text"], color="#FFFFFF",
-                        shape=ft.RoundedRectangleBorder(radius=8),
-                    ),
-                ),
-            ],
-        ))
-
-    def _delete_user(self, user: dict[str, Any]) -> None:
-        try:
-            result = self.api.delete_user(int(user["id"]))
-        except ApiError as exc:
-            self.page.pop_dialog()
-            self.show_message(str(exc))
-            return
-        self.page.pop_dialog()
-        self.load_users(force=True)
-        message = result.get("message") if isinstance(result, dict) else None
-        self.show_message(message or "Account removed.")
-        self.refresh()
 

@@ -2,10 +2,13 @@
 
 from __future__ import annotations
 
+import re
 from datetime import date, datetime
 from typing import Callable
 
 import flet as ft
+
+from utils.notify import close_dialog
 
 from assets.styles import Palette
 from components.base import Component
@@ -14,15 +17,79 @@ from components.inputs import StyledCheckbox, StyledDropdown, StyledTextField
 from components.widgets import status_badge
 from utils.models import ADD_ONS, PICKUP_CITY, VEHICLES, ReservationDraft, Vehicle
 from utils.formatters import money
-from utils.validation import (
-    ERROR_COLOR,
-    LICENSE_MAX_DIGITS,
-    PHONE_PREFIX,
-    format_license,
-    license_error,
-    local_phone,
-    phone_error,
-)
+
+PHONE_PATTERN = re.compile(r"\+639\d{9}")
+LICENSE_PATTERN = re.compile(r"[A-Za-z]\d{2}-\d{2}-\d{6}")
+ERROR_COLOR = "#B45D4A"
+
+
+def phone_error(value: str) -> str | None:
+    """Return an error message for the mobile number, or None if it is valid."""
+    text = (value or "").strip()
+    if not text:
+        return "Required"
+    if not PHONE_PATTERN.fullmatch(text):
+        return "Invalid number"
+    return None
+
+
+def license_error(value: str) -> str | None:
+    """Return an error message for the license number, or None if it is valid."""
+    text = (value or "").strip()
+    if not text:
+        return "Required"
+    if not LICENSE_PATTERN.fullmatch(text):
+        return "Invalid format"
+    return None
+
+
+PHONE_PREFIX = "+639"
+LICENSE_MAX_DIGITS = 10
+
+
+def typed_phone_digits(value: str) -> str:
+    """Digits after the +639 prefix, also when the user types 09..., 639... or +639....
+
+    Works while typing: "0", "09", "091" end up as "", "", "1", so a number
+    typed in the usual 09XX XXX XXXX form is not shifted or cut off.
+    """
+    digits = "".join(ch for ch in str(value or "") if ch.isdigit())
+    if digits.startswith("639"):
+        digits = digits[3:]
+    elif digits.startswith("09"):
+        digits = digits[2:]
+    elif digits == "0" or digits == "63":
+        return ""
+    elif digits.startswith("9") and len(digits) > 9:
+        digits = digits[1:]
+    return digits[:9]
+
+
+def local_phone(value: str) -> str:
+    """Return the 9 digits after +639 from a saved phone number."""
+    digits = "".join(ch for ch in str(value or "") if ch.isdigit())
+    if digits.startswith("639"):
+        digits = digits[3:]
+    elif digits.startswith("09") and len(digits) >= 11:
+        digits = digits[2:]
+    elif digits.startswith("9") and len(digits) >= 10:
+        digits = digits[-9:]
+    return digits[:9]
+
+
+def format_license(value: str) -> str:
+    """Mask a license number as Q00-00-000000 while the user types."""
+    raw = "".join(ch for ch in str(value or "").upper() if ch.isalnum())
+    if not raw or not raw[0].isalpha():
+        return ""
+    letter = raw[0]
+    digits = "".join(ch for ch in raw[1:] if ch.isdigit())[:LICENSE_MAX_DIGITS]
+    formatted = letter + digits[:2]
+    if len(digits) > 2:
+        formatted += "-" + digits[2:4]
+    if len(digits) > 4:
+        formatted += "-" + digits[4:]
+    return formatted
 
 
 class ReservationForm(Component):
@@ -216,7 +283,7 @@ class ReservationForm(Component):
             self.quantity_drop.options = self._quantity_options()
             self.quantity_drop.value = "1"
             self._refresh_vehicle_button()
-            page.pop_dialog()
+            close_dialog(page)
             self._notify_and_update()
 
         for vehicle in self.vehicles:
@@ -270,7 +337,7 @@ class ReservationForm(Component):
                 ],
             ),
         )
-        dialog.actions = [ft.TextButton("Close", on_click=lambda _e: page.pop_dialog())]
+        dialog.actions = [ft.TextButton("Close", on_click=lambda _e: close_dialog(page))]
         page.show_dialog(dialog)
 
     def _notify_and_update(self) -> None:
@@ -335,7 +402,7 @@ class ReservationForm(Component):
 
     def _handle_change(self, _event: ft.ControlEvent | None = None) -> None:
         raw_phone = self.driver_phone.value or ""
-        phone_digits = "".join(ch for ch in raw_phone if ch.isdigit())[:9]
+        phone_digits = typed_phone_digits(raw_phone)
         if raw_phone != phone_digits:
             self.driver_phone.value = phone_digits
         raw_license = (self.driver_license_no.value or "").strip().upper()
@@ -346,8 +413,12 @@ class ReservationForm(Component):
         license_value = formatted_license
         self.driver_phone.error_text = None
         self.driver_license_no.error_text = None
-        self.phone_error_text.value = phone_error(phone_value) or ""
-        self.license_error_text.value = license_error(license_value) or ""
+        self.phone_error_text.value = (
+            phone_error(phone_value) if phone_value else ""
+        ) or ""
+        self.license_error_text.value = (
+            license_error(license_value) if license_value else ""
+        ) or ""
         self.on_change()
 
     # ----- data -----
@@ -384,7 +455,7 @@ class ReservationForm(Component):
             driver_name=self.profile_name.value or "",
             driver_phone=(
                 f"{PHONE_PREFIX}{digits}"
-                if (digits := "".join(ch for ch in (self.driver_phone.value or "") if ch.isdigit())[:9])
+                if (digits := typed_phone_digits(self.driver_phone.value or ""))
                 else ""
             ),
             driver_license_no=(self.driver_license_no.value or "").strip().upper(),

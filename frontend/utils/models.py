@@ -57,43 +57,10 @@ ADD_ONS: tuple[AddOn, ...] = (
 PAYMENT_METHODS: tuple[tuple[str, str], ...] = (
     ("cash", "Cash"),
     ("gcash", "GCash"),
-    ("card", "Credit Card"),
+    ("card", "Credit / Debit card"),
 )
 
-# Fixed return charges. A full tank costs nothing; each missing sixth is ₱300.
-LATE_FEE_PER_HOUR = 500
-FUEL_LEVELS: tuple[str, ...] = (
-    "Full Tank", "5/6", "4/6", "3/6", "2/6", "1/6", "Empty",
-)
-FUEL_CHARGES: dict[str, int] = {
-    "Full Tank": 0,
-    "5/6": 300,
-    "4/6": 600,
-    "3/6": 900,
-    "2/6": 1200,
-    "1/6": 1500,
-    "Empty": 1800,
-}
-LEGACY_FUEL_LEVELS: dict[str, str] = {
-    "Full": "Full Tank",
-    "3/4": "5/6",
-    "1/2": "3/6",
-    "1/4": "2/6",
-    "Empty": "Empty",
-}
-
-
-def normalize_fuel_level(value: str | None) -> str:
-    """Return a supported fuel level, mapping old saved levels when needed."""
-    text = str(value or "").strip()
-    if text in FUEL_CHARGES:
-        return text
-    if text in LEGACY_FUEL_LEVELS:
-        return LEGACY_FUEL_LEVELS[text]
-    for level in FUEL_LEVELS:
-        if level.lower() == text.lower():
-            return level
-    return "Full Tank"
+FUEL_LEVELS: tuple[str, ...] = ("Full", "3/4", "1/2", "1/4", "Empty")
 
 
 def find_vehicle(name: str | None) -> Vehicle:

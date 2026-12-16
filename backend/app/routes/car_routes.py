@@ -11,7 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.database.connection import get_db
 from app.core.logging import get_logger
-from app.dependencies import require_admin
+from app.dependencies import require_admin, require_staff
 from app.models.car import Car
 from app.models.user import User
 from app.schemas.car import CarCreate, CarImageUpload, CarImageView, CarRead, CarUpdate
@@ -109,12 +109,12 @@ async def _maintenance_map(db: AsyncSession) -> dict[int, int]:
     "",
     response_model=CarRead,
     status_code=status.HTTP_201_CREATED,
-    summary="Add a new car to the fleet (admin only)",
+    summary="Add a new car to the fleet (staff/admin)",
 )
 async def create_car(
     payload: CarCreate,
     db: AsyncSession = Depends(get_db),
-    _admin: User = Depends(require_admin),
+    _staff: User = Depends(require_staff),
 ) -> CarRead:
     return _car_read(await car_service.create_car(db, payload))
 
@@ -154,12 +154,12 @@ async def get_car(car_id: int, db: AsyncSession = Depends(get_db)) -> CarRead:
     return _car_read(car, rented.get(car.id, 0), in_service.get(car.id, 0))
 
 
-@router.put("/{car_id}", response_model=CarRead, summary="Update a car (admin only)")
+@router.put("/{car_id}", response_model=CarRead, summary="Update a car (staff/admin)")
 async def update_car(
     car_id: int,
     payload: CarUpdate,
     db: AsyncSession = Depends(get_db),
-    _admin: User = Depends(require_admin),
+    _staff: User = Depends(require_staff),
 ) -> CarRead:
     car = await car_service.update_car(db, car_id, payload)
     rented = await _rented_map(db)
@@ -273,11 +273,11 @@ async def upload_car_image(
 @router.delete(
     "/{car_id}",
     status_code=status.HTTP_204_NO_CONTENT,
-    summary="Remove a car (admin only)",
+    summary="Remove a car (staff/admin)",
 )
 async def delete_car(
     car_id: int,
     db: AsyncSession = Depends(get_db),
-    _admin: User = Depends(require_admin),
+    _staff: User = Depends(require_staff),
 ) -> None:
     await car_service.delete_car(db, car_id)

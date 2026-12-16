@@ -10,15 +10,11 @@ from typing import Any, Callable
 
 import flet as ft
 
+from utils.notify import close_dialog
+
 from services.api_client import ApiError
 from utils.models import PICKUP_CITY
 from utils.formatters import money
-from utils.validation import (
-    contact_phone_error,
-    email_error,
-    normalize_contact_phone,
-    username_error,
-)
 
 
 class SettingsPanel:
@@ -51,7 +47,6 @@ class SettingsPanel:
             "currency": "PHP — Philippine peso (₱)",
         }
         self.preferences = {key: saved.get(key, value) for key, value in defaults.items()}
-        self._settings_error: ft.Text | None = None
         self.profile_picture_picker = ft.FilePicker()
         self.page.services.append(self.profile_picture_picker)
         self._dialog_widths: dict[int, int] = {}
@@ -201,11 +196,6 @@ class SettingsPanel:
         page_width = int(self.page.width or 1280)
         return max(196, min(width, page_width - 144))
 
-    def _dialog_max_height(self) -> int:
-        """Cap dialog body height so title and actions stay visible."""
-        page_height = int(self.page.height or 800)
-        return max(220, min(560, page_height - 220))
-
     def _sync_dialog_size(self) -> None:
         """Re-fit every open dialog after the window is resized."""
         dialogs = getattr(self.page, "_dialogs", None)
@@ -213,7 +203,6 @@ class SettingsPanel:
             return
         widths = self._dialog_widths
         changed = False
-        max_height = self._dialog_max_height()
         for dialog in list(getattr(dialogs, "controls", []) or []):
             if not getattr(dialog, "open", False):
                 widths.pop(id(dialog), None)
@@ -225,9 +214,6 @@ class SettingsPanel:
                 if content.width != new_width:
                     content.width = new_width
                     changed = True
-                if content.max_height is not None and content.max_height != max_height:
-                    content.max_height = max_height
-                    changed = True
         if changed:
             self.page.update()
 
@@ -237,10 +223,8 @@ class SettingsPanel:
         return {
             "first": name_parts[0] if name_parts else "",
             "last": " ".join(name_parts[1:]),
-            "username": str(user.get("username") or ""),
             "email": str(user.get("email", "")),
             "phone": str(user.get("phone") or ""),
-            "address": str(user.get("address") or ""),
         }
 
     def _current_settings(self) -> dict[str, Any]:
@@ -328,20 +312,12 @@ class SettingsPanel:
     # ---------- redraw hooks ----------
 
     def _show_settings_screen(self, controls: list[ft.Control]) -> None:
-        """Mount the settings screen with a floating save bar over the content."""
-        screen = self._screen("Settings", [*controls, ft.Container(height=84)])
-        self._settings_footer = ft.Container(
-            left=0,
-            right=0,
-            bottom=0,
-            padding=ft.Padding.only(left=12, right=12, bottom=18),
+        self._settings_footer = ft.Row(
+            alignment=ft.MainAxisAlignment.CENTER,
             visible=self._is_settings_dirty(),
-            content=ft.Row(
-                alignment=ft.MainAxisAlignment.CENTER,
-                controls=[self._build_settings_bar()],
-            ),
+            controls=[self._build_settings_bar()],
         )
-        content = ft.Stack(expand=True, controls=[screen, self._settings_footer])
+        content = self._screen("Settings", [*controls, self._settings_footer])
         mount = getattr(self, "_mount", None)
         if mount is not None:
             mount(content)
@@ -413,14 +389,9 @@ class SettingsPanel:
         ])
         contact = ft.ResponsiveRow(spacing=12, controls=[
             ft.Container(col={"xs": 12, "sm": 6}, content=self._settings_field("email", "Email address", values["email"])),
-            ft.Container(col={"xs": 12, "sm": 6}, content=self._settings_field("phone", "Contact number (09XXXXXXXXX)", values["phone"])),
+            ft.Container(col={"xs": 12, "sm": 6}, content=self._settings_field("phone", "Phone number", values["phone"])),
         ])
-        account = ft.ResponsiveRow(spacing=12, controls=[
-            ft.Container(col={"xs": 12, "sm": 6}, content=self._settings_field("username", "Username", values["username"])),
-            ft.Container(col={"xs": 12, "sm": 6}, content=self._settings_field("address", "Address (optional)", values["address"])),
-        ])
-        self._settings_error = ft.Text("", size=10, color=self.c["danger_text"], no_wrap=False)
-        role_service_area = ft.ResponsiveRow(spacing=12, controls=[
+        role_branch = ft.ResponsiveRow(spacing=12, controls=[
             ft.Container(col={"xs": 12, "sm": 6}, content=self._field("Role", role, read_only=True)),
             ft.Container(col={"xs": 12, "sm": 6}, content=self._field("Service area", PICKUP_CITY, read_only=True)),
         ])
@@ -442,9 +413,7 @@ class SettingsPanel:
             ]),
             first_last,
             contact,
-            account,
-            self._settings_error,
-            role_service_area,
+            role_branch,
         ]))
 
         security = self._settings_surface(ft.Column(spacing=12, controls=[
@@ -472,6 +441,7 @@ class SettingsPanel:
             self._card_title("Preferences", subtitle="Save changes to keep these settings on your account."),
             ft.ResponsiveRow(spacing=12, controls=[
                 ft.Container(col={"xs": 12, "sm": 6}, content=ft.Dropdown(
+                    expand=True,
                     label="Language",
                     value=self.preferences["language"],
                     options=[ft.dropdown.Option("English (PH)"), ft.dropdown.Option("Filipino / Tagalog")],
@@ -480,6 +450,7 @@ class SettingsPanel:
                     on_select=lambda e: self._set_preference("language", e.data),
                 )),
                 ft.Container(col={"xs": 12, "sm": 6}, content=ft.Dropdown(
+                    expand=True,
                     label="Time zone",
                     value=self.preferences["timezone"],
                     options=[ft.dropdown.Option("Asia/Manila (UTC+08:00)")],
@@ -488,6 +459,7 @@ class SettingsPanel:
                     on_select=lambda e: self._set_preference("timezone", e.data),
                 )),
                 ft.Container(col={"xs": 12, "sm": 6}, content=ft.Dropdown(
+                    expand=True,
                     label="Date format",
                     value=self.preferences["date_format"],
                     options=[ft.dropdown.Option("MM / DD / YYYY"), ft.dropdown.Option("YYYY-MM-DD")],
@@ -496,6 +468,7 @@ class SettingsPanel:
                     on_select=lambda e: self._set_preference("date_format", e.data),
                 )),
                 ft.Container(col={"xs": 12, "sm": 6}, content=ft.Dropdown(
+                    expand=True,
                     label="Currency",
                     value=self.preferences["currency"],
                     options=[ft.dropdown.Option("PHP — Philippine peso (₱)")],
@@ -524,11 +497,7 @@ class SettingsPanel:
             ],
         ]))
 
-        tab_options = tuple(
-            tab for tab in self.SETTINGS_TABS
-            if not (self._is_staff_role() and tab[0] == "billing")
-        )
-        tabs = self._tabs(tab_options, self.settings_tab, self._settings_tab_click)
+        tabs = self._tabs(self.SETTINGS_TABS, self.settings_tab, self._settings_tab_click)
         self._show_settings_screen([
             self._settings_header(),
             tabs,
@@ -567,21 +536,17 @@ class SettingsPanel:
             return security #self._columns(security, self._session_card())
         return self._billing_settings()
 
-    def _is_staff_role(self) -> bool:
-        return str(self.current_user.get("role", "customer")).lower() == "staff"
-
     def _workspace_settings(self) -> ft.Control:
         is_staff = str(self.current_user.get("role", "customer")).lower() in {"admin", "staff"}
+        try:
+            fleet = len(self.api.list_cars())
+        except ApiError:
+            fleet = len(getattr(self, "cars", []) or [])
         fields = [
             ft.Container(col={"xs": 12, "sm": 6}, content=self._field("Workspace name", "DriveEase Philippines", read_only=True)),
             ft.Container(col={"xs": 12, "sm": 6}, content=self._field("Service area", PICKUP_CITY, read_only=True)),
+            ft.Container(col={"xs": 12, "sm": 6}, content=self._field("Vehicles in fleet", str(fleet), read_only=True)),
         ]
-        if not self._is_staff_role():
-            try:
-                fleet = len(self.api.list_cars())
-            except ApiError:
-                fleet = len(getattr(self, "cars", []) or [])
-            fields.append(ft.Container(col={"xs": 12, "sm": 6}, content=self._field("Vehicles in fleet", str(fleet), read_only=True)))
         if is_staff:
             try:
                 team = str(len(self.api.list_users()))
@@ -589,10 +554,10 @@ class SettingsPanel:
                 team = "—"
             fields.append(ft.Container(col={"xs": 12, "sm": 6}, content=self._field("Registered accounts", team, read_only=True)))
         return self._settings_surface(ft.Column(spacing=12, controls=[
-            self._card_title("Workspace", subtitle="DriveEase service area details."),
+            self._card_title("Workspace", subtitle="DriveEase Philippines branch and fleet status."),
             ft.ResponsiveRow(spacing=12, controls=fields),
             ft.Text(
-                "Workspace details are fetched live from the backend.",
+                "Fleet counts and account summaries are fetched live from the backend.",
                 size=9,
                 color=self.c["muted"],
             ),
@@ -635,7 +600,7 @@ class SettingsPanel:
                 color=self.c["text"],
             ),
             ft.Text(
-                "Supports Cash, GCash, and Credit Card.",
+                "Supports Cash, GCash, and Card.",
                 size=10,
                 color=self.c["muted"],
             ),
@@ -675,7 +640,7 @@ class SettingsPanel:
             except ApiError as exc:
                 self.show_message(str(exc))
                 return
-            self.page.pop_dialog()
+            close_dialog(self.page)
             self.show_message("Password updated successfully.")
 
         self.page.show_dialog(ft.AlertDialog(
@@ -685,10 +650,10 @@ class SettingsPanel:
             title=ft.Text("Change password", color=c["text"]),
             content=ft.Container(
                 width=self._dialog_width(400),
-                content=ft.Column(tight=True, spacing=10, controls=[current_pw, new_pw, confirm_pw]),
+                content=ft.Column(tight=True, spacing=10, horizontal_alignment=ft.CrossAxisAlignment.STRETCH, controls=[current_pw, new_pw, confirm_pw]),
             ),
             actions=[
-                ft.TextButton("Cancel", on_click=lambda _e: self.page.pop_dialog()),
+                ft.TextButton("Cancel", on_click=lambda _e: close_dialog(self.page)),
                 ft.FilledButton(
                     "Update password",
                     on_click=submit,
@@ -706,53 +671,27 @@ class SettingsPanel:
         self.notification_prefs[label] = bool(getattr(event, "data", False) in (True, "true", "True"))
         self._check_settings_dirty()
 
-    def _settings_error_message(self, message: str) -> None:
-        error = self._settings_error
-        if error is not None:
-            error.value = message
-            try:
-                if error.page is not None:
-                    error.update()
-            except RuntimeError:
-                pass
-        self.show_message(message)
-
     def _save_settings(self, _event: ft.ControlEvent | None = None) -> None:
         values = self._read_profile_fields()
         full_name = f"{values.get('first', '')} {values.get('last', '')}".strip()
-        username = (values.get("username") or "").strip().lower()
-        email = (values.get("email") or "").strip().lower()
-        phone_raw = values.get("phone") or ""
-        address = (values.get("address") or "").strip() or None
+        email = values.get("email", "")
         if len(full_name) < 2:
-            self._settings_error_message("Enter your first and last name.")
+            self.show_message("Enter your first and last name.")
             return
-        username_message = username_error(username, required=True)
-        if username_message:
-            self._settings_error_message(f"Username: {username_message.lower()}.")
-            return
-        email_message = email_error(email)
-        if email_message:
-            self._settings_error_message(f"Email: {email_message.lower()}.")
-            return
-        phone_message = contact_phone_error(phone_raw)
-        if phone_message:
-            self._settings_error_message(f"Contact number: {phone_message.lower()}.")
+        if "@" not in email:
+            self.show_message("Enter a valid email address.")
             return
         user_id = self.current_user.get("id")
         if user_id is None:
-            self._settings_error_message("This session has no account id. Sign in again.")
+            self.show_message("This session has no account id. Sign in again.")
             return
-        phone = normalize_contact_phone(phone_raw) or None
         try:
             updated = self.api.update_user(
                 int(user_id),
                 {
                     "full_name": full_name,
-                    "username": username,
                     "email": email,
-                    "phone": phone,
-                    "address": address,
+                    "phone": values.get("phone") or None,
                     "preferences": {
                         **self.preferences,
                         "service_area": PICKUP_CITY,
@@ -761,24 +700,13 @@ class SettingsPanel:
                 },
             )
         except ApiError as exc:
-            self._settings_error_message(str(exc))
+            self.show_message(str(exc))
             return
         if isinstance(updated, dict):
             self.current_user.update(updated)
         else:
-            self.current_user.update({
-                "full_name": full_name,
-                "username": username,
-                "email": email,
-                "phone": phone,
-                "address": address,
-            })
+            self.current_user.update({"full_name": full_name, "email": email, "phone": values.get("phone")})
         self.settings_values = None
-        self.profile_fields = {}
-        self._settings_baseline = {
-            "profile": self._profile_defaults(),
-            "preferences": dict(self.preferences),
-            "notifications": dict(self.notification_prefs),
-        }
+        self._settings_baseline = self._current_settings()
         self.show_message("Settings saved.")
         self._redraw_settings()

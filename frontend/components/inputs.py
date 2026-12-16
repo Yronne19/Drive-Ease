@@ -35,6 +35,8 @@ class StyledDropdown(ft.Dropdown):
     """A dropdown with the DriveEase border and colours."""
 
     def __init__(self, palette: Palette, **kwargs) -> None:
+        if "width" not in kwargs:
+            kwargs.setdefault("expand", True)
         super().__init__(
             border={
                 ft.ControlState.DEFAULT: ft.OutlineInputBorder(
@@ -63,15 +65,6 @@ class StyledCheckbox(ft.Checkbox):
             label_style=ft.TextStyle(color=palette.text, size=13),
             **kwargs,
         )
-
-
-class NumberField(ft.TextField):
-    """A numeric input that only accepts digits."""
-
-    def __init__(self, **kwargs) -> None:
-        kwargs.setdefault("keyboard_type", ft.KeyboardType.NUMBER)
-        kwargs.setdefault("input_filter", ft.NumbersOnlyInputFilter())
-        super().__init__(**kwargs)
 
 
 class StyledSlider(ft.Slider):

@@ -64,7 +64,7 @@ SQLAlchemy on startup, so you only need to create the empty `drive_ease` databas
 - `GET /reservations` — signed-in user's reservations; staff/admin see all.
 - `POST /reservations` — create a reservation. The server calculates `total_price` from the selected car and add-ons.
 - `PUT/DELETE /reservations/{id}` — update or cancel an owned reservation; staff/admin can manage any reservation. DELETE marks a reservation as `cancelled` so rental history is preserved.
-- `GET /users` — staff/admin only; supports `search`, `role`, and `status` filters and `skip`/`limit` pagination. `POST /users` — staff can create customers; admins can create customers, staff, and admins. `GET/PUT /users/{id}` — the signed-in user or staff/admin. `POST /users/{id}/reset-password` — admin, or staff for customer passwords. `DELETE /users/{id}` — admin only; removes accounts with no history and deactivates accounts that have booking or payment records so history is kept.
+- `GET /users` — staff/admin only. `GET/PUT /users/{id}` — the signed-in user or staff/admin. `DELETE /users/{id}` — staff/admin only and deactivates the account instead of removing rental history.
 - `GET/POST /payments` and `GET /payments/summary` — payment ledger.
 - `POST /payments/online` — temporary static online payment (`method`: `gcash` or `card`, no real gateway).
 - `GET /reservations/{id}/receipt` — itemized receipt data (charges, VAT, payments, balance).
@@ -87,12 +87,3 @@ After registering your own account, promote it to staff only when needed for fle
 ```sql
 UPDATE users SET role = 'staff' WHERE email = 'your@email.com';
 ```
-
-## Single-location schema and reservation license data
-
-DriveEase currently operates from one service location. The active schema does not
-include a `branches` table or branch/pick-up/drop-off location columns. Driver's
-license numbers are stored on each reservation (`reservations.driver_license_no`)
-and are not part of user accounts. On startup, the schema migration removes the
-legacy `users.license_number` column and obsolete branch/location schema from an
-existing database when present.

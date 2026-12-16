@@ -7,6 +7,9 @@ from typing import Any, Callable
 
 import flet as ft
 
+from utils.notify import close_dialog, show_snack
+from components.dialogs import confirm_payment, payment_account_label
+
 from assets.styles import AppTheme
 from components.page_header import PageHeader
 from components.reservation_form import ReservationForm, license_error, phone_error
@@ -16,7 +19,6 @@ from utils.models import ReservationDraft
 from utils.pricing import PriceBreakdown, PricingCalculator
 from utils.models import ADD_ONS, PICKUP_CITY, VEHICLES, Vehicle
 from utils.formatters import money, money_value
-from utils.validation import license_error, phone_error
 from services.api_client import ApiClient, ApiError
 
 
@@ -133,7 +135,7 @@ class ReservationPage:
                 controls=[
                     ft.Text("Good to know", size=12, weight=ft.FontWeight.BOLD, color=p.text),
                     ft.Text(
-                        "Pay online via GCash or Credit Card (demo mode, no real charge), or pay cash at the Tagum City pick-up point.",
+                        "Pay online via GCash or credit/debit card (demo mode, no real charge), or pay cash at the Tagum City pick-up point.",
                         size=10,
                         color=p.muted,
                     ),
@@ -285,9 +287,7 @@ class ReservationPage:
         raise ValueError(value)
 
     def _show_error(self, message: str) -> None:
-        self.page.snack_bar = ft.SnackBar(ft.Text(message))
-        self.page.snack_bar.open = True
-        self.page.update()
+        show_snack(self.page, message)
 
     # ----- receipt and static online payment -----
 
@@ -424,7 +424,7 @@ class ReservationPage:
             ))
         actions.append(ft.TextButton(
             "Done",
-            on_click=lambda _e: self.page.pop_dialog(),
+            on_click=lambda _e: close_dialog(self.page),
         ))
 
         self.page.show_dialog(ft.AlertDialog(
@@ -455,14 +455,15 @@ class ReservationPage:
         """Static online payment: records the payment without a real gateway."""
         p = self.theme.palette
         total = money_value(reservation.get("total_price") or breakdown.total)
-        self.page.pop_dialog()
+        close_dialog(self.page)
 
         method = ft.Dropdown(
+            expand=True,
             label="Payment method",
             value="gcash",
             options=[
                 ft.dropdown.Option("gcash", "GCash"),
-                ft.dropdown.Option("card", "Credit Card"),
+                ft.dropdown.Option("card", "Credit / Debit card"),
             ],
             text_size=12,
             height=52,
@@ -473,7 +474,7 @@ class ReservationPage:
             color=p.text,
         )
         error_text = ft.Text("", size=10, color="#B45D4A")
-        fields_holder = ft.Column(tight=True, spacing=8, controls=[])
+        fields_holder = ft.Column(tight=True, spacing=8, horizontal_alignment=ft.CrossAxisAlignment.STRETCH, controls=[])
         inputs: dict[str, ft.TextField] = {}
 
         def show_error(message: str) -> None:
@@ -564,16 +565,29 @@ class ReservationPage:
                     show_error("Enter a valid GCash mobile number (09XXXXXXXXX).")
                     return
                 payload["gcash_phone"] = phone
-            try:
-                payment = self.api.pay_online(payload)
-            except ApiError as exc:
-                show_error(str(exc))
-                return
-            updated = dict(reservation)
-            updated["amount_paid"] = money_value(reservation.get("amount_paid") or 0) + money_value(payment.get("amount") or total)
-            updated["payment_status"] = "paid"
-            self.page.pop_dialog()
-            self._show_receipt(draft, breakdown, updated, payment=payment)
+
+            def send_payment() -> None:
+                try:
+                    payment = self.api.pay_online(payload)
+                except ApiError as exc:
+                    show_error(str(exc))
+                    return
+                updated = dict(reservation)
+                updated["amount_paid"] = money_value(reservation.get("amount_paid") or 0) + money_value(payment.get("amount") or total)
+                updated["payment_status"] = "paid"
+                close_dialog(self.page)
+                self._show_receipt(draft, breakdown, updated, payment=payment)
+
+            confirm_payment(
+                self.page,
+                amount_text=money(total),
+                account_text=payment_account_label(payload),
+                colors={
+                    "card": p.card_bg, "text": p.text, "muted": p.muted,
+                    "accent": p.accent, "on_accent": p.on_accent,
+                },
+                on_confirm=send_payment,
+            )
 
         content: list[ft.Control] = [
             ft.Container(
@@ -613,10 +627,10 @@ class ReservationPage:
             title=ft.Text("Online payment", weight=ft.FontWeight.BOLD, color=p.text),
             content=ft.Container(
                 width=self._dialog_width(430),
-                content=ft.Column(tight=True, spacing=10, controls=content),
+                content=ft.Column(tight=True, spacing=10, horizontal_alignment=ft.CrossAxisAlignment.STRETCH, controls=content),
             ),
             actions=[
-                ft.TextButton("Cancel", on_click=lambda _e: self.page.pop_dialog()),
+                ft.TextButton("Cancel", on_click=lambda _e: close_dialog(self.page)),
                 ft.FilledButton(
                     f"Pay {money(total)}",
                     on_click=pay,

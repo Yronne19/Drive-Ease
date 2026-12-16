@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi import APIRouter, Depends, Query, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.database.connection import get_db
@@ -27,11 +27,6 @@ async def list_payments(
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ) -> list[PaymentRead]:
-    if current_user.role == "staff" and reservation_id is None:
-        raise HTTPException(
-            status_code=403,
-            detail="Staff accounts can only view payments for one reservation",
-        )
     customer_id = None if current_user.role in {"admin", "staff"} else current_user.id
     return await payment_service.list_payments(db, skip, limit, customer_id, reservation_id)
 
@@ -41,12 +36,7 @@ async def payment_summary(
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ) -> PaymentSummary:
-    if current_user.role == "staff":
-        raise HTTPException(
-            status_code=403,
-            detail="Payment summary is not available to staff accounts",
-        )
-    customer_id = None if current_user.role == "admin" else current_user.id
+    customer_id = None if current_user.role in {"admin", "staff"} else current_user.id
     return await payment_service.get_summary(db, customer_id)
 
 
@@ -56,11 +46,6 @@ async def create_payment(
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ) -> PaymentRead:
-    if current_user.role == "staff":
-        raise HTTPException(
-            status_code=403,
-            detail="Staff accounts can only manage reservations and vehicle returns",
-        )
     return await payment_service.record_payment(db, payload, current_user)
 
 
@@ -70,5 +55,8 @@ async def pay_online(
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ) -> PaymentRead:
-    """Desk cash payment or static demo online payment (GCash / Credit Card). No gateway."""
+    """Counter cash payment (staff/admin) or static online payment (GCash / card).
+
+    No real gateway is used.
+    """
     return await payment_service.pay_online(db, payload, current_user)

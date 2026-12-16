@@ -6,6 +6,8 @@ from typing import Any, Callable
 
 import flet as ft
 
+from utils.notify import close_dialog
+
 from assets.styles import Palette
 from components.widgets import (
     HEART,
@@ -296,7 +298,7 @@ class CarDetailsDialog:
                 ),
                 ft.TextButton(
                     "Close",
-                    on_click=lambda _event: self.page.pop_dialog(),
+                    on_click=lambda _event: close_dialog(self.page),
                 ),
                 *([book_button] if book_button is not None else []),
             ],
@@ -304,13 +306,13 @@ class CarDetailsDialog:
         self.page.show_dialog(dialog)
 
     def _book(self) -> None:
-        self.page.pop_dialog()
+        close_dialog(self.page)
         self.on_book(self.car)
 
     def _rate(self) -> None:
         if self.on_rate is None:
             return
-        self.page.pop_dialog()
+        close_dialog(self.page)
         self.on_rate(self.car)
 
 
@@ -398,7 +400,7 @@ class RatingDialog:
                 if hint.page is not None:
                     hint.update()
                 return
-            self.page.pop_dialog()
+            close_dialog(self.page)
             self.on_submit(state["score"], (comment.value or "").strip())
 
         refresh()
@@ -412,6 +414,7 @@ class RatingDialog:
                 content=ft.Column(
                     tight=True,
                     spacing=10,
+                    horizontal_alignment=ft.CrossAxisAlignment.STRETCH,
                     controls=[
                         ft.Text(
                             f"Current rating: {self.current_rating:.1f} / 5",
@@ -429,7 +432,7 @@ class RatingDialog:
                 ),
             ),
             actions=[
-                ft.TextButton("Cancel", on_click=lambda _event: self.page.pop_dialog()),
+                ft.TextButton("Cancel", on_click=lambda _event: close_dialog(self.page)),
                 ft.FilledButton(
                     "Submit rating",
                     on_click=submit,
@@ -437,3 +440,84 @@ class RatingDialog:
                 ),
             ],
         ))
+
+
+def payment_account_label(payload: dict[str, Any]) -> str:
+    """Short text naming where the money comes from, for a confirmation."""
+    if payload.get("method") == "cash":
+        return "Cash at the rental desk"
+    if payload.get("method") == "card":
+        number = str(payload.get("card_number") or "")
+        return f"Card ending in {number[-4:]}" if number else "Card"
+    phone = str(payload.get("gcash_phone") or "")
+    return f"GCash {phone}" if phone else "GCash"
+
+
+def confirm_payment(
+    page: ft.Page,
+    *,
+    amount_text: str,
+    account_text: str,
+    colors: dict[str, str],
+    on_confirm: Callable[[], None],
+) -> None:
+    """Ask the customer to confirm a payment before it is sent.
+
+    Opens on top of the payment form. "Go back" closes only this question;
+    "Confirm payment" closes it and then runs ``on_confirm``.
+    """
+    confirm_button = ft.FilledButton(
+        "Confirm payment",
+        style=ft.ButtonStyle(bgcolor=colors["accent"], color=colors["on_accent"]),
+    )
+
+    def confirm(_event: ft.ControlEvent) -> None:
+        # Stop a double click from paying twice.
+        confirm_button.disabled = True
+        confirm_button.update()
+        close_dialog(page)
+        on_confirm()
+
+    confirm_button.on_click = confirm
+
+    def detail(label: str, value: str, bold: bool = False) -> ft.Row:
+        return ft.Row(
+            alignment=ft.MainAxisAlignment.SPACE_BETWEEN,
+            controls=[
+                ft.Text(label, size=11, color=colors["muted"]),
+                ft.Text(
+                    value,
+                    size=15 if bold else 12,
+                    weight=ft.FontWeight.BOLD if bold else ft.FontWeight.W_500,
+                    color=colors["text"],
+                ),
+            ],
+        )
+
+    page.show_dialog(ft.AlertDialog(
+        modal=True,
+        bgcolor=colors["card"],
+        shape=ft.RoundedRectangleBorder(radius=18),
+        title=ft.Text("Confirm payment", weight=ft.FontWeight.BOLD, color=colors["text"]),
+        content=ft.Container(
+            width=360,
+            content=ft.Column(
+                tight=True,
+                spacing=10,
+                horizontal_alignment=ft.CrossAxisAlignment.STRETCH,
+                controls=[
+                    ft.Text(
+                        "Please check the details below. Once confirmed, the payment cannot be undone here.",
+                        size=11,
+                        color=colors["muted"],
+                    ),
+                    detail("Amount", amount_text, bold=True),
+                    detail("Pay with", account_text),
+                ],
+            ),
+        ),
+        actions=[
+            ft.TextButton("Go back", on_click=lambda _e: close_dialog(page)),
+            confirm_button,
+        ],
+    ))

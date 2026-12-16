@@ -16,7 +16,7 @@ from app.models.reservation import Reservation
 from app.models.user import User
 from app.repositories.payment_repositories import PaymentRepository
 from app.schemas.payment import OnlinePaymentCreate, PaymentCreate, PaymentSummary
-from app.service.reservation_service import ReservationService
+from app.service.reservation_service import DEPOSIT_DEDUCTION_NOTE, ReservationService
 from app.utils.money import to_int_money
 
 log = get_logger("payments")
@@ -25,7 +25,9 @@ payment_repository = PaymentRepository()
 METHOD_LABELS = {
     "cash": "Cash",
     "gcash": "GCash",
-    "card": "Credit Card",
+    "maya": "Maya",
+    "bank_transfer": "Bank transfer",
+    "card": "Credit / Debit card",
 }
 
 
@@ -97,11 +99,20 @@ class PaymentService:
             0,
         )
         rental_refunds = total_refunded - deposit_refunds
+        # Deposit kept to cover return charges is already counted as rental income.
+        deposit_deductions = sum(
+            (
+                p.amount
+                for p in payments
+                if p.payment_type == "rental" and p.notes == DEPOSIT_DEDUCTION_NOTE
+            ),
+            0,
+        )
         pending_balance = 0
         for res in reservations:
             if res.status == "cancelled":
                 continue
-            grand_total = res.grand_total
+            grand_total = res.total_price + res.late_fee + res.damage_fee
             due = grand_total - _money(res.amount_paid or 0)
             if due > 0:
                 pending_balance += due
@@ -110,7 +121,7 @@ class PaymentService:
             total_collected=_money(total_collected),
             pending_balance=_money(pending_balance),
             total_refunded=_money(total_refunded),
-            deposits_held=_money(max(0, deposits_collected - deposit_refunds)),
+            deposits_held=_money(max(0, deposits_collected - deposit_refunds - deposit_deductions)),
             net_revenue=_money(total_collected - rental_refunds),
         )
 
@@ -200,7 +211,7 @@ class PaymentService:
                 if reservation.status == "cancelled":
                     raise HTTPException(409, "Cannot record payment on a cancelled reservation")
                 if data.payment_type in {"rental", "late_fee", "damage_fee"}:
-                    grand_total = reservation.grand_total
+                    grand_total = reservation.total_price + reservation.late_fee + reservation.damage_fee
                     remaining = _money(grand_total - _money(reservation.amount_paid or 0))
                     if amount > remaining:
                         raise HTTPException(
@@ -242,7 +253,7 @@ class PaymentService:
     async def pay_online(
         self, db: AsyncSession, data: OnlinePaymentCreate, current_user: User
     ) -> Payment:
-        """Record a desk cash payment, or a static demo online payment. No real gateway is called."""
+        """Counter payment (cash, staff/admin only) or static online payment (GCash or card)."""
         is_staff = current_user.role in {"admin", "staff"}
         # Validate the payment details before touching the database.
         if data.method == "cash":
@@ -254,7 +265,7 @@ class PaymentService:
             if not re.fullmatch(r"09\d{9}", phone):
                 raise HTTPException(422, "Enter a valid GCash mobile number (09XXXXXXXXX).")
             note = "Static online payment via GCash (demo, no gateway)"
-        else:
+        elif data.method == "card":
             number = _digits(data.card_number)
             if not (13 <= len(number) <= 19):
                 raise HTTPException(422, "Enter a valid card number (13 to 19 digits).")
@@ -265,9 +276,11 @@ class PaymentService:
             if not re.fullmatch(r"\d{3,4}", _digits(data.card_cvv)):
                 raise HTTPException(422, "Enter the 3-digit CVV.")
             note = (
-                "Static online payment via credit card "
+                "Static online payment via credit/debit card "
                 f"(demo, no gateway, card ending {number[-4:]})"
             )
+        else:
+            raise HTTPException(422, "Unsupported payment method")
 
         try:
             reservation = await self._lock_reservation(db, data.reservation_id)
@@ -275,12 +288,10 @@ class PaymentService:
                 raise HTTPException(404, f"Reservation with id {data.reservation_id} was not found")
             if not is_staff and reservation.customer_id != current_user.id:
                 raise HTTPException(403, "You can only pay for your own reservations")
-            if data.method == "cash" and not is_staff:
-                raise HTTPException(403, "Cash payments must be recorded at the rental desk")
             if reservation.status == "cancelled":
                 raise HTTPException(409, "Cannot pay for a cancelled reservation")
 
-            grand_total = reservation.grand_total
+            grand_total = reservation.total_price + reservation.late_fee + reservation.damage_fee
             balance = max(0, _money(grand_total - _money(reservation.amount_paid or 0)))
             if balance <= 0:
                 raise HTTPException(409, "This reservation is already fully paid")
