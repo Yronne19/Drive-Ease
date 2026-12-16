@@ -11,7 +11,7 @@ from typing import Any, Callable
 import flet as ft
 
 from services.api_client import ApiError
-from utils.models import LOCATIONS
+from utils.models import PICKUP_CITY
 from utils.formatters import money
 
 
@@ -38,8 +38,6 @@ class SettingsPanel:
             "Daily activity digest": bool(saved_notifications.get("Daily activity digest", False)),
             "Product news": bool(saved_notifications.get("Product news", False)),
         }
-        home_branch = saved.get("home_branch", LOCATIONS[0])
-        self.home_branch = home_branch if home_branch in LOCATIONS else LOCATIONS[0]
         defaults = {
             "language": "English (PH)",
             "timezone": "Asia/Manila (UTC+08:00)",
@@ -49,6 +47,8 @@ class SettingsPanel:
         self.preferences = {key: saved.get(key, value) for key, value in defaults.items()}
         self.profile_picture_picker = ft.FilePicker()
         self.page.services.append(self.profile_picture_picker)
+        self._dialog_widths: dict[int, int] = {}
+        self._settings_baseline = self._current_settings()
 
     # ---------- shared pieces ----------
 
@@ -187,10 +187,135 @@ class SettingsPanel:
             **kwargs,
         )
 
+    # ---------- dialog sizing and unsaved-changes tracking ----------
+
+    def _dialog_width(self, width: int) -> int:
+        """Shrink a dialog so it fits the current window width at any size."""
+        page_width = int(self.page.width or 1280)
+        return max(196, min(width, page_width - 144))
+
+    def _sync_dialog_size(self) -> None:
+        """Re-fit every open dialog after the window is resized."""
+        dialogs = getattr(self.page, "_dialogs", None)
+        if dialogs is None:
+            return
+        widths = self._dialog_widths
+        changed = False
+        for dialog in list(getattr(dialogs, "controls", []) or []):
+            if not getattr(dialog, "open", False):
+                widths.pop(id(dialog), None)
+                continue
+            content = getattr(dialog, "content", None)
+            if isinstance(content, ft.Container) and isinstance(content.width, (int, float)):
+                base = widths.setdefault(id(dialog), int(content.width))
+                new_width = self._dialog_width(base)
+                if content.width != new_width:
+                    content.width = new_width
+                    changed = True
+        if changed:
+            self.page.update()
+
+    def _profile_defaults(self) -> dict[str, str]:
+        user = self.current_user
+        name_parts = str(user.get("full_name", "")).split()
+        return {
+            "first": name_parts[0] if name_parts else "",
+            "last": " ".join(name_parts[1:]),
+            "email": str(user.get("email", "")),
+            "phone": str(user.get("phone") or ""),
+        }
+
+    def _current_settings(self) -> dict[str, Any]:
+        profile = (
+            self._read_profile_fields()
+            if self.profile_fields
+            else self._profile_defaults()
+        )
+        return {
+            "profile": profile,
+            "preferences": dict(self.preferences),
+            "notifications": dict(self.notification_prefs),
+        }
+
+    def _is_settings_dirty(self) -> bool:
+        return self._current_settings() != self._settings_baseline
+
+    def _check_settings_dirty(self) -> None:
+        """Show the save bar only while there are unsaved changes."""
+        footer = getattr(self, "_settings_footer", None)
+        if footer is None:
+            return
+        dirty = self._is_settings_dirty()
+        if footer.visible == dirty:
+            return
+        footer.visible = dirty
+        try:
+            if footer.page is not None:
+                footer.update()
+        except RuntimeError:
+            pass
+
+    def _discard_settings(self, _event: ft.ControlEvent | None = None) -> None:
+        base = self._settings_baseline
+        self.preferences = dict(base["preferences"])
+        self.notification_prefs = dict(base["notifications"])
+        self.settings_values = dict(base["profile"])
+        self._redraw_settings()
+
+    def _build_settings_bar(self) -> ft.Container:
+        c = self.c
+        page_width = int(self.page.width or 1280)
+        status = ft.Text(
+            "Unsaved changes",
+            size=10.5,
+            weight=ft.FontWeight.W_600,
+            color=c["warning_text"],
+            expand=True,
+        )
+        return ft.Container(
+            width=max(240, min(460, page_width - 36)),
+            padding=ft.Padding.symmetric(horizontal=14, vertical=10),
+            bgcolor=c["card"],
+            border=ft.Border.all(1, c["border"]),
+            border_radius=12,
+            shadow=ft.BoxShadow(
+                blur_radius=18, spread_radius=0, color="#33000000", offset=ft.Offset(0, 4)
+            ),
+            content=ft.Row(
+                spacing=8,
+                vertical_alignment=ft.CrossAxisAlignment.CENTER,
+                controls=[
+                    ft.Icon(ft.Icons.EDIT_NOTIFICATIONS_OUTLINED, size=16, color=c["primary"]),
+                    status,
+                    ft.TextButton(
+                        "Discard",
+                        on_click=self._discard_settings,
+                        style=ft.ButtonStyle(color=c["muted"]),
+                    ),
+                    ft.FilledButton(
+                        "Save changes",
+                        on_click=self._save_settings,
+                        height=32,
+                        style=ft.ButtonStyle(
+                            bgcolor=c["accent"],
+                            color=c["on_accent"],
+                            shape=ft.RoundedRectangleBorder(radius=8),
+                            padding=ft.Padding.symmetric(horizontal=12),
+                        ),
+                    ),
+                ],
+            ),
+        )
+
     # ---------- redraw hooks ----------
 
     def _show_settings_screen(self, controls: list[ft.Control]) -> None:
-        content = self._screen("Settings", controls)
+        self._settings_footer = ft.Row(
+            alignment=ft.MainAxisAlignment.CENTER,
+            visible=self._is_settings_dirty(),
+            controls=[self._build_settings_bar()],
+        )
+        content = self._screen("Settings", [*controls, self._settings_footer])
         mount = getattr(self, "_mount", None)
         if mount is not None:
             mount(content)
@@ -227,6 +352,8 @@ class SettingsPanel:
 
     def _settings_field(self, key: str, label: str, value: str, read_only: bool = False) -> ft.TextField:
         field = self._field(label, value, read_only=read_only)
+        if not read_only:
+            field.on_change = lambda _e: self._check_settings_dirty()
         self.profile_fields[key] = field
         return field
 
@@ -242,39 +369,15 @@ class SettingsPanel:
         self.settings_tab = key
         self._redraw_settings()
 
-    def _settings_header(self) -> ft.Row:
+    def _settings_header(self) -> ft.Column:
         c = self.c
-        return ft.Row(
-            spacing=12,
-            alignment=ft.MainAxisAlignment.SPACE_BETWEEN,
-            vertical_alignment=ft.CrossAxisAlignment.CENTER,
-            controls=[
-                ft.Column(spacing=3, expand=True, controls=[
-                    ft.Text("Settings", size=24, weight=ft.FontWeight.BOLD, color=c["text"]),
-                    ft.Text("Make DriveEase work the way you do.", size=10, color=c["muted"]),
-                ]),
-                ft.FilledButton(
-                    "Save changes",
-                    on_click=self._save_settings,
-                    height=33,
-                    style=ft.ButtonStyle(
-                        bgcolor=c["accent"],
-                        color=c["on_accent"],
-                        shape=ft.RoundedRectangleBorder(radius=7),
-                        padding=ft.Padding.symmetric(horizontal=14),
-                    ),
-                ),
-            ],
-        )
+        return ft.Column(spacing=3, controls=[
+            ft.Text("Settings", size=24, weight=ft.FontWeight.BOLD, color=c["text"]),
+            ft.Text("Make DriveEase work the way you do.", size=10, color=c["muted"]),
+        ])
 
     def settings(self, _event: ft.ControlEvent | None = None) -> None:
-        user = self.current_user
-        values = self.settings_values or {
-            "first": (user.get("full_name", "").split(" ") or [""])[0],
-            "last": " ".join(user.get("full_name", "").split(" ")[1:]),
-            "email": user.get("email", ""),
-            "phone": user.get("phone") or "",
-        }
+        values = self.settings_values or self._profile_defaults()
         self.profile_fields = {}
         role = self._settings_role_label()
 
@@ -288,18 +391,7 @@ class SettingsPanel:
         ])
         role_branch = ft.ResponsiveRow(spacing=12, controls=[
             ft.Container(col={"xs": 12, "sm": 6}, content=self._field("Role", role, read_only=True)),
-            ft.Container(col={"xs": 12, "sm": 6}, content=ft.Dropdown(
-                label="Home branch",
-                value=self.home_branch,
-                options=[ft.dropdown.Option(item) for item in LOCATIONS],
-                text_size=12,
-                height=52,
-                border=ft.InputBorder.NONE,
-                border_radius=8,
-                filled=True,
-                fill_color=self.c["soft"],
-                on_select=lambda e: setattr(self, "home_branch", e.data or LOCATIONS[0]),
-            )),
+            ft.Container(col={"xs": 12, "sm": 6}, content=self._field("Service area", PICKUP_CITY, read_only=True)),
         ])
 
         personal = self._settings_surface(ft.Column(spacing=12, controls=[
@@ -446,7 +538,7 @@ class SettingsPanel:
             fleet = len(getattr(self, "cars", []) or [])
         fields = [
             ft.Container(col={"xs": 12, "sm": 6}, content=self._field("Workspace name", "DriveEase Philippines", read_only=True)),
-            ft.Container(col={"xs": 12, "sm": 6}, content=self._field("Home branch", self.home_branch, read_only=True)),
+            ft.Container(col={"xs": 12, "sm": 6}, content=self._field("Service area", PICKUP_CITY, read_only=True)),
             ft.Container(col={"xs": 12, "sm": 6}, content=self._field("Vehicles in fleet", str(fleet), read_only=True)),
         ]
         if is_staff:
@@ -551,7 +643,7 @@ class SettingsPanel:
             bgcolor=c["card"],
             title=ft.Text("Change password", color=c["text"]),
             content=ft.Container(
-                width=max(280, min(400, int(self.page.width or 1280) - 96)),
+                width=self._dialog_width(400),
                 content=ft.Column(tight=True, spacing=10, controls=[current_pw, new_pw, confirm_pw]),
             ),
             actions=[
@@ -567,11 +659,11 @@ class SettingsPanel:
     def _set_preference(self, key: str, value: str | None) -> None:
         if value:
             self.preferences[key] = value
-            self.show_message(f"Updated {key.replace('_', ' ')}. Select Save changes to keep it.")
+            self._check_settings_dirty()
 
     def _toggle_notification(self, label: str, event: ft.ControlEvent) -> None:
         self.notification_prefs[label] = bool(getattr(event, "data", False) in (True, "true", "True"))
-        self.show_message(f"{label} updated. Select Save changes to keep it.")
+        self._check_settings_dirty()
 
     def _save_settings(self, _event: ft.ControlEvent | None = None) -> None:
         values = self._read_profile_fields()
@@ -596,7 +688,7 @@ class SettingsPanel:
                     "phone": values.get("phone") or None,
                     "preferences": {
                         **self.preferences,
-                        "home_branch": self.home_branch,
+                        "service_area": PICKUP_CITY,
                         "notifications": dict(self.notification_prefs),
                     },
                 },
@@ -609,5 +701,6 @@ class SettingsPanel:
         else:
             self.current_user.update({"full_name": full_name, "email": email, "phone": values.get("phone")})
         self.settings_values = None
+        self._settings_baseline = self._current_settings()
         self.show_message("Settings saved.")
         self._redraw_settings()

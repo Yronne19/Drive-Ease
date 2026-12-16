@@ -4,8 +4,9 @@ import secrets
 from pathlib import Path
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
-from sqlalchemy.orm import Session
+from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.logging import get_logger
 from app.database.connection import get_db
 from app.dependencies import get_current_user, require_staff
 from app.models.user import User
@@ -19,6 +20,7 @@ from app.schemas.user import (
 from app.service.user_service import user_service
 
 router = APIRouter(prefix="/users", tags=["Customers"])
+log = get_logger("users")
 
 _PROFILE_UPLOAD_DIR = Path(__file__).resolve().parents[2] / "uploads" / "profile-pictures"
 _PROFILE_IMAGE_EXTENSIONS = {".png", ".jpg", ".jpeg", ".webp"}
@@ -31,9 +33,9 @@ _MAX_PROFILE_IMAGE_BYTES = 5 * 1024 * 1024
     status_code=status.HTTP_201_CREATED,
     summary="Create a customer or team account (staff/admin)",
 )
-def create_user(
+async def create_user(
     payload: AdminUserCreate,
-    db: Session = Depends(get_db),
+    db: AsyncSession = Depends(get_db),
     current_user: User = Depends(require_staff),
 ) -> UserRead:
     if payload.role != "customer" and current_user.role != "admin":
@@ -41,19 +43,19 @@ def create_user(
             status_code=403,
             detail="Only administrators can create staff or admin accounts",
         )
-    return user_service.create_user(db, payload)
+    return await user_service.create_user(db, payload)
 
 
 @router.get("", response_model=list[UserRead], summary="List users")
-def list_users(
+async def list_users(
     skip: int = Query(default=0, ge=0, description="How many rows to skip"),
     limit: int = Query(
         default=100, ge=1, le=100, description="Maximum rows to return"
     ),
-    db: Session = Depends(get_db),
+    db: AsyncSession = Depends(get_db),
     _staff: User = Depends(require_staff),
 ) -> list[UserRead]:
-    return user_service.list_users(db, skip, limit)
+    return await user_service.list_users(db, skip, limit)
 
 
 @router.post(
@@ -61,9 +63,9 @@ def list_users(
     response_model=UserRead,
     summary="Upload the signed-in user's profile picture",
 )
-def upload_profile_picture(
+async def upload_profile_picture(
     payload: ProfilePictureUpload,
-    db: Session = Depends(get_db),
+    db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ) -> UserRead:
     extension = Path(payload.filename).suffix.lower()
@@ -97,12 +99,13 @@ def upload_profile_picture(
     old_url = current_user.profile_picture_url
     current_user.profile_picture_url = f"/uploads/profile-pictures/{stored_name}"
     try:
-        db.commit()
+        await db.commit()
     except Exception:
-        db.rollback()
+        await db.rollback()
         stored_path.unlink(missing_ok=True)
+        log.exception("Failed to save profile picture for user %s", current_user.id)
         raise HTTPException(500, "The profile picture could not be saved.") from None
-    db.refresh(current_user)
+    await db.refresh(current_user)
 
     if old_url and old_url.startswith("/uploads/profile-pictures/"):
         old_name = Path(old_url).name
@@ -117,42 +120,42 @@ def upload_profile_picture(
     status_code=status.HTTP_204_NO_CONTENT,
     summary="Reset a customer password (staff/admin)",
 )
-def reset_password(
+async def reset_password(
     user_id: int,
     payload: PasswordResetRequest,
-    db: Session = Depends(get_db),
+    db: AsyncSession = Depends(get_db),
     current_user: User = Depends(require_staff),
 ) -> None:
-    target = user_service.get_user(db, user_id)
+    target = await user_service.get_user(db, user_id)
     if current_user.role != "admin" and target.role != "customer":
         raise HTTPException(
             status_code=403,
             detail="Staff can only reset customer passwords",
         )
-    user_service.reset_password(db, user_id, payload.new_password)
+    await user_service.reset_password(db, user_id, payload.new_password)
 
 
 @router.get("/{user_id}", response_model=UserRead, summary="Get one user")
-def get_user(
+async def get_user(
     user_id: int,
-    db: Session = Depends(get_db),
+    db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ) -> UserRead:
     if current_user.role not in {"admin", "staff"} and current_user.id != user_id:
         raise HTTPException(status_code=403, detail="You cannot access this customer")
-    return user_service.get_user(db, user_id)
+    return await user_service.get_user(db, user_id)
 
 
 @router.put("/{user_id}", response_model=UserRead, summary="Update a user")
-def update_user(
+async def update_user(
     user_id: int,
     payload: UserUpdate,
-    db: Session = Depends(get_db),
+    db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ) -> UserRead:
     if current_user.role not in {"admin", "staff"} and current_user.id != user_id:
         raise HTTPException(status_code=403, detail="You cannot update this customer")
-    target = user_service.get_user(db, user_id)
+    target = await user_service.get_user(db, user_id)
     if current_user.role != "admin":
         if payload.role is not None or payload.is_active is not None:
             raise HTTPException(status_code=403, detail="Only administrators can change roles or account status")
@@ -163,7 +166,7 @@ def update_user(
             raise HTTPException(status_code=409, detail="You cannot deactivate your own account")
         if payload.role is not None and payload.role != current_user.role:
             raise HTTPException(status_code=409, detail="You cannot change your own role")
-    return user_service.update_user(db, user_id, payload)
+    return await user_service.update_user(db, user_id, payload)
 
 
 @router.delete(
@@ -171,11 +174,11 @@ def update_user(
     status_code=status.HTTP_204_NO_CONTENT,
     summary="Deactivate a user",
 )
-def delete_user(
+async def delete_user(
     user_id: int,
-    db: Session = Depends(get_db),
+    db: AsyncSession = Depends(get_db),
     current_user: User = Depends(require_staff),
 ) -> None:
     if current_user.id == user_id:
         raise HTTPException(status_code=409, detail="You cannot deactivate your own account")
-    user_service.delete_user(db, user_id)
+    await user_service.delete_user(db, user_id)

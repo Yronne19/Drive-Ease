@@ -2,7 +2,7 @@ import datetime
 
 from fastapi import APIRouter, Depends
 from sqlalchemy import func, select
-from sqlalchemy.orm import Session
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.database.connection import get_db
 from app.dependencies import get_current_user
@@ -15,8 +15,8 @@ router = APIRouter(prefix="/dashboard", tags=["Dashboard"])
 
 
 @router.get("/overview", response_model=DashboardOverview)
-def overview(
-    db: Session = Depends(get_db),
+async def overview(
+    db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ) -> DashboardOverview:
     today = datetime.date.today()
@@ -25,7 +25,7 @@ def overview(
         if current_user.role not in {"admin", "staff"}
         else True
     )
-    active = db.scalar(
+    active = await db.scalar(
         select(Reservation)
         .where(
             owner_filter,
@@ -36,28 +36,30 @@ def overview(
         .order_by(Reservation.start_date)
     )
     upcoming = list(
-        db.scalars(
-            select(Reservation)
-            .where(
-                owner_filter,
-                Reservation.status != "cancelled",
-                Reservation.start_date >= today,
+        (
+            await db.scalars(
+                select(Reservation)
+                .where(
+                    owner_filter,
+                    Reservation.status != "cancelled",
+                    Reservation.start_date >= today,
+                )
+                .order_by(Reservation.start_date)
+                .limit(10)
             )
-            .order_by(Reservation.start_date)
-            .limit(10)
-        ).all()
+        ).unique().all()
     )
-    upcoming_count = db.scalar(
+    upcoming_count = await db.scalar(
         select(func.count(Reservation.id)).where(
             owner_filter,
             Reservation.status != "cancelled",
             Reservation.start_date >= today,
         )
     ) or 0
-    cars_available = db.scalar(
+    cars_available = await db.scalar(
         select(func.count(Car.id)).where(Car.is_available.is_(True))
     ) or 0
-    points = db.scalar(
+    points = await db.scalar(
         select(func.coalesce(func.sum(Reservation.total_price), 0)).where(
             Reservation.customer_id == current_user.id,
             Reservation.status != "cancelled",

@@ -7,9 +7,10 @@ import re
 from urllib.parse import quote, unquote, urlsplit
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
-from sqlalchemy.orm import Session
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.database.connection import get_db
+from app.core.logging import get_logger
 from app.dependencies import require_admin, require_staff
 from app.models.car import Car
 from app.models.user import User
@@ -17,6 +18,7 @@ from app.schemas.car import CarCreate, CarImageUpload, CarImageView, CarRead, Ca
 from app.service.car_service import car_service
 
 router = APIRouter(prefix="/cars", tags=["Cars"])
+log = get_logger("cars")
 
 _UPLOAD_DIR = Path(__file__).resolve().parents[2] / "uploads" / "cars"
 _STORAGE_DIR = Path(__file__).resolve().parents[2] / "storage"
@@ -91,16 +93,16 @@ def _car_read(car: Car) -> CarRead:
     status_code=status.HTTP_201_CREATED,
     summary="Add a new car to the fleet (staff/admin)",
 )
-def create_car(
+async def create_car(
     payload: CarCreate,
-    db: Session = Depends(get_db),
+    db: AsyncSession = Depends(get_db),
     _staff: User = Depends(require_staff),
 ) -> CarRead:
-    return car_service.create_car(db, payload)
+    return await car_service.create_car(db, payload)
 
 
 @router.get("", response_model=list[CarRead], summary="List cars")
-def list_cars(
+async def list_cars(
     skip: int = Query(default=0, ge=0, description="How many rows to skip"),
     limit: int = Query(
         default=100, ge=1, le=100, description="Maximum rows to return"
@@ -109,31 +111,31 @@ def list_cars(
     available_from: datetime.date | None = Query(default=None),
     available_to: datetime.date | None = Query(default=None),
     search: str | None = Query(default=None, max_length=80),
-    db: Session = Depends(get_db),
+    db: AsyncSession = Depends(get_db),
 ) -> list[CarRead]:
     if (available_from is None) != (available_to is None):
         raise HTTPException(422, "available_from and available_to must be provided together")
     if available_from and available_to and available_to < available_from:
         raise HTTPException(422, "available_to must be on or after available_from")
-    cars = car_service.list_cars(
+    cars = await car_service.list_cars(
         db, skip, limit, available_only, available_from, available_to, search
     )
     return [_car_read(car) for car in cars]
 
 
 @router.get("/{car_id}", response_model=CarRead, summary="Get one car")
-def get_car(car_id: int, db: Session = Depends(get_db)) -> CarRead:
-    return car_service.get_car(db, car_id)
+async def get_car(car_id: int, db: AsyncSession = Depends(get_db)) -> CarRead:
+    return _car_read(await car_service.get_car(db, car_id))
 
 
 @router.put("/{car_id}", response_model=CarRead, summary="Update a car (staff/admin)")
-def update_car(
+async def update_car(
     car_id: int,
     payload: CarUpdate,
-    db: Session = Depends(get_db),
+    db: AsyncSession = Depends(get_db),
     _staff: User = Depends(require_staff),
 ) -> CarRead:
-    return car_service.update_car(db, car_id, payload)
+    return _car_read(await car_service.update_car(db, car_id, payload))
 
 
 @router.post(
@@ -141,13 +143,13 @@ def update_car(
     response_model=CarRead,
     summary="Add a photo to a vehicle gallery (admin only)",
 )
-def upload_car_gallery_image(
+async def upload_car_gallery_image(
     car_id: int,
     payload: CarImageUpload,
-    db: Session = Depends(get_db),
+    db: AsyncSession = Depends(get_db),
     _admin: User = Depends(require_admin),
 ) -> CarRead:
-    car = car_service.get_car(db, car_id)
+    car = await car_service.get_car(db, car_id)
     ext = Path(payload.filename).suffix.lower()
     if ext not in _ALLOWED_EXTENSIONS:
         raise HTTPException(422, "Unsupported image format. Use JPG, PNG or WebP.")
@@ -194,7 +196,7 @@ def upload_car_gallery_image(
         relative_folder = car_folder.relative_to(storage_root)
         image_url = "/storage/" + "/".join(quote(part) for part in (*relative_folder.parts, stored_name))
 
-    updated = car_service.update_car(db, car.id, CarUpdate(image_url=image_url))
+    updated = await car_service.update_car(db, car.id, CarUpdate(image_url=image_url))
     return _car_read(updated)
 
 
@@ -203,13 +205,13 @@ def upload_car_gallery_image(
     response_model=CarRead,
     summary="Upload or replace a vehicle photo (admin only)",
 )
-def upload_car_image(
+async def upload_car_image(
     car_id: int,
     payload: CarImageUpload,
-    db: Session = Depends(get_db),
+    db: AsyncSession = Depends(get_db),
     _admin: User = Depends(require_admin),
 ) -> CarRead:
-    car = car_service.get_car(db, car_id)
+    car = await car_service.get_car(db, car_id)
     ext = Path(payload.filename).suffix.lower()
     if ext not in _ALLOWED_EXTENSIONS:
         raise HTTPException(
@@ -227,11 +229,11 @@ def upload_car_image(
     _UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
     stored_name = f"car_{car_id}_{secrets.token_hex(6)}{ext}"
     (_UPLOAD_DIR / stored_name).write_bytes(image_bytes)
-    return car_service.update_car(
+    return _car_read(await car_service.update_car(
         db,
         car.id,
         CarUpdate(image_url=f"/uploads/cars/{stored_name}"),
-    )
+    ))
 
 
 @router.delete(
@@ -239,9 +241,9 @@ def upload_car_image(
     status_code=status.HTTP_204_NO_CONTENT,
     summary="Remove a car (staff/admin)",
 )
-def delete_car(
+async def delete_car(
     car_id: int,
-    db: Session = Depends(get_db),
+    db: AsyncSession = Depends(get_db),
     _staff: User = Depends(require_staff),
 ) -> None:
-    car_service.delete_car(db, car_id)
+    await car_service.delete_car(db, car_id)

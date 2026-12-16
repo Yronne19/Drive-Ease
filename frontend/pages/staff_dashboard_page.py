@@ -24,6 +24,8 @@ class StaffDashboard(ConsoleShell):
         ("reservations", "Reservations", ft.Icons.CALENDAR_MONTH),
         ("checkin", "Check-in & returns", ft.Icons.LOGIN),
         ("fleet", "Fleet availability", ft.Icons.DIRECTIONS_CAR_FILLED),
+        ("browse", "Browse cars", ft.Icons.SEARCH),
+        ("history", "Rental history", ft.Icons.HISTORY),
         ("team", "Team & access", ft.Icons.GROUP),
         ("settings", "Settings", ft.Icons.SETTINGS_OUTLINED),
     )
@@ -34,6 +36,8 @@ class StaffDashboard(ConsoleShell):
             "reservations": self.reservations_screen,
             "checkin": self.checkin,
             "fleet": self.fleet_screen,
+            "browse": self.browse_screen,
+            "history": self.history,
             "team": self.team_screen,
             "settings": self.settings,
         }
@@ -190,7 +194,9 @@ class StaffDashboard(ConsoleShell):
         self._mount(self._screen("Reservations", [
             self._heading(
                 "Reservations",
-                "Front desk view of every booking.",
+                "Every booking, including walk-in guest reservations.",
+                "＋ New booking",
+                lambda _e: self._new_booking_info(),
             ),
             self._surface(ft.Column(spacing=12, controls=[
                 self._tabs(options, selected, self._set_reservation_filter),
@@ -218,6 +224,8 @@ class StaffDashboard(ConsoleShell):
             self._heading(
                 "Check-in & returns",
                 "Hand over the keys and receive every vehicle back.",
+                "＋ Walk-in booking",
+                lambda _e: self._new_booking_info(),
             ),
             self._metric_cards([
                 ("Pickups waiting", str(len(pickups)), "Confirmed reservations at or past pickup", c["warning_text"]),

@@ -1,22 +1,18 @@
-# DriveEase ERD (Real-World Car Rental Management)
+# DriveEase ERD (Tagum City, Davao del Norte)
 
-This is the improved Entity Relationship Diagram for the DriveEase database.
-It keeps the working API tables and adds real rental-company concepts: branches,
-add-ons, customer driver's license, and an explicit fleet status.
-
-## Mermaid ERD
+DriveEase is a single-location car rental service. There are **no branches** and
+**no separate pick-up/drop-off locations**: every rental is picked up and
+returned at the Tagum City pick-up point. The business is transactional:
+browse → reserve → pay (cash at desk, or demo online GCash / card) → check out
+→ return and settle → receipt.
 
 ```mermaid
 erDiagram
-    BRANCHES ||--o{ CARS : "houses"
-    BRANCHES ||--o{ RESERVATIONS : "pickup branch"
-    BRANCHES ||--o{ RESERVATIONS : "dropoff branch"
-    USERS ||--o{ RESERVATIONS : "books as customer"
-    USERS ||--o{ PAYMENTS : "records payment"
+    USERS ||--o{ RESERVATIONS : "books"
     CARS ||--o{ RESERVATIONS : "rented in"
-    CARS ||--o{ MAINTENANCE_RECORDS : "serviced in"
+    CARS ||--o{ MAINTENANCE_RECORDS : "serviced by"
     RESERVATIONS ||--o{ PAYMENTS : "paid by"
-    ADDONS }o--o{ RESERVATIONS : "included by addon code"
+    USERS ||--o{ PAYMENTS : "records"
 
     USERS {
         int id PK
@@ -25,26 +21,14 @@ erDiagram
         string phone
         string license_number
         string password_hash
-        enum role "customer | staff | admin"
+        string role "customer|staff|admin"
         bool is_active
         json preferences
         string profile_picture_url
         datetime created_at
     }
-
-    BRANCHES {
-        int id PK
-        string name UK
-        string city
-        string address
-        string phone
-        bool is_active
-        datetime created_at
-    }
-
     CARS {
         int id PK
-        int branch_id FK
         string brand
         string model
         int year
@@ -58,38 +42,23 @@ erDiagram
         string color
         string fuel_type
         int odometer
-        enum status "available | rented | maintenance | unavailable"
         bool is_available
+        string status "available|rented|maintenance|unavailable"
         datetime created_at
     }
-
-    ADDONS {
-        int id PK
-        string code UK
-        string name
-        decimal daily_price
-        bool is_active
-        datetime created_at
-    }
-
     RESERVATIONS {
         int id PK
-        string reference UK
         int car_id FK
         int customer_id FK
-        int pickup_branch_id FK
-        int dropoff_branch_id FK
         date start_date
         date end_date
-        string pickup_time
-        string dropoff_time
-        string pickup_location
-        string dropoff_location
         decimal total_price
-        enum payment_status "unpaid | partial | paid | refunded"
+        string payment_status "unpaid|partial|paid|refunded"
         decimal amount_paid
         decimal late_fee
         decimal damage_fee
+        string pickup_time
+        string dropoff_time
         json addons
         string driver_name
         string driver_phone
@@ -100,57 +69,48 @@ erDiagram
         string fuel_in
         datetime checked_out_at
         datetime returned_at
-        enum status "confirmed | on_rent | completed | cancelled"
-        string internal_note
+        string status "confirmed|on_rent|completed|cancelled"
+        string reference UK
         datetime created_at
     }
-
     PAYMENTS {
         int id PK
         int reservation_id FK
-        int recorded_by_id FK
         decimal amount
-        enum method "cash | gcash | maya | bank_transfer | card"
-        enum payment_type "rental | deposit | late_fee | damage_fee | refund"
-        enum status "pending | paid | failed | refunded"
+        string method "cash|gcash|card|maya|bank_transfer"
+        string payment_type "rental|deposit|late_fee|damage_fee|refund"
+        string status
         string transaction_reference UK
         string notes
+        int recorded_by_id FK
         datetime paid_at
         datetime created_at
     }
-
     MAINTENANCE_RECORDS {
         int id PK
         int car_id FK
         string title
         string description
         decimal cost
-        enum status "open | in_progress | completed"
+        string status
         date started_at
         date completed_at
         datetime created_at
     }
+    ADDONS {
+        int id PK
+        string code UK
+        string name
+        decimal daily_price
+        bool is_active
+        datetime created_at
+    }
 ```
 
-## Business rules shown by the ERD
-
-- A **customer** is a `users` row with role `customer`; staff and admin accounts
-  can manage operations. Staff can reset customer passwords, but only admins can
-  change roles and account status.
-- A **branch** keeps a set of cars. A reservation records the pick-up and
-  drop-off branch.
-- A **car** has one explicit `status`: `available`, `rented`, `maintenance`, or
-  `unavailable`. `is_available` stays in sync with this status so maintenance is
-  never shown as rented.
-- A **reservation** belongs to one customer and one car. Its add-ons store the
-  codes of the `addons` table (child seat, additional driver).
-- A **payment** always points to a reservation. Staff/admin accounts are stored
-  in `recorded_by_id` as the audit trail.
-- **Maintenance records** belong to one car. Opening maintenance sets the car to
-  `maintenance` and blocks new rentals until it is completed.
-
-## Notes for Laragon MySQL
-
-The backend creates these tables with SQLAlchemy on startup. Existing databases
-get the new columns from `ensure_schema` in `app/database/schema_sync.py`.
-The full optional schema is in `drive_ease_schema.sql`.
+Notes:
+- `pickup_location` / `dropoff_location` / `branches` were removed. The city is
+  a constant in the backend (`SERVICE_CITY = "Tagum City, Davao del Norte"`)
+  and is returned as `pickup_city` on reservations, receipts and tracking.
+- Money is stored as `DECIMAL(12, 2)` and handled as whole pesos (`int`) in
+  Python.
+- A refund is a `payments` row with `payment_type = 'refund'`.

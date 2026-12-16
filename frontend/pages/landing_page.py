@@ -69,7 +69,7 @@ STEPS = (
     (
         "STEP 02",
         "Add your details",
-        "Choose your preferred pickup location and rental dates.",
+        "Choose your rental dates and pick-up time in Tagum City.",
     ),
     (
         "STEP 03",
@@ -80,8 +80,8 @@ STEPS = (
 
 QUESTIONS = (
     (
-        "Can I choose pickup and return details?",
-        "Yes. Add your preferred pickup and return locations and rental dates.",
+        "Where do I pick up and return the car?",
+        "At the DriveEase pick-up point in Tagum City, Davao del Norte. Choose your rental dates and times when you reserve.",
     ),
     (
         "Can I add extras to my rental?",
@@ -103,8 +103,8 @@ class LandingPage:
     HEADLINE = "Your next drive"
     HEADLINE_ACCENT = "starts here."
     SUBTEXT = (
-        "Find a car for the journey ahead. Choose your pickup and return "
-        "details, then explore the Drive Ease fleet."
+        "Find a car for the journey ahead in Tagum City, Davao del Norte. "
+        "Choose your dates and explore the Drive Ease fleet."
     )
     # The layout switches to the narrow version below this window width.
     COMPACT_WIDTH = 900

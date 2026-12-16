@@ -7,12 +7,15 @@ building blocks that every operations screen uses. ``AdminDashboard`` and
 
 from __future__ import annotations
 
+import csv
 import datetime
+from pathlib import Path
 from typing import Any, Callable
 
 import flet as ft
 
 from assets.styles import AppTheme
+from components.browser import CarBrowser
 from components.datetime_fields import DateField, TimeField
 from components.state import BrowseFilters
 from pages.settings_panel import SettingsPanel
@@ -258,26 +261,40 @@ class ConsoleShell(SettingsPanel):
                         ),
                     ),
                     ft.Container(
-                        padding=ft.Padding.only(top=8),
+                        padding=ft.Padding.only(top=12),
                         border=ft.Border.only(top=ft.BorderSide(1, p.sidebar_border)),
                         content=ft.Row(
                             spacing=8,
+                            vertical_alignment=ft.CrossAxisAlignment.CENTER,
                             controls=[
-                                self._profile_avatar(14),
-                                ft.Column(
-                                    spacing=1,
+                                ft.CircleAvatar(
+                                    radius=14,
+                                    bgcolor=p.sidebar_selected,
+                                    color=p.sidebar_text,
+                                    foreground_image_src=self.api.resolve_image_url(
+                                        self.current_user.get("profile_picture_url")
+                                    ),
+                                    content=ft.Text(
+                                        self._initials(), size=9, weight=ft.FontWeight.BOLD
+                                    ),
+                                ),
+                                ft.Container(
                                     expand=True,
-                                    controls=[
-                                        ft.Text(
-                                            self.current_user.get("full_name", "DriveEase member"),
-                                            size=10,
-                                            weight=ft.FontWeight.W_600,
-                                            color=p.sidebar_text,
-                                            no_wrap=True,
-                                            overflow=ft.TextOverflow.ELLIPSIS,
-                                        ),
-                                        ft.Text(self._role_label(), size=8.5, color=p.sidebar_muted, no_wrap=True),
-                                    ],
+                                    on_click=lambda _e: self.navigate("settings"),
+                                    content=ft.Column(
+                                        spacing=1,
+                                        controls=[
+                                            ft.Text(
+                                                self.current_user.get("full_name", "DriveEase member"),
+                                                size=10,
+                                                weight=ft.FontWeight.W_600,
+                                                color=p.sidebar_text,
+                                                no_wrap=True,
+                                                overflow=ft.TextOverflow.ELLIPSIS,
+                                            ),
+                                            ft.Text(self._role_label(), size=8.5, color=p.sidebar_muted, no_wrap=True),
+                                        ],
+                                    ),
                                 ),
                                 ft.IconButton(
                                     icon=ft.Icons.LOGOUT,
@@ -285,6 +302,13 @@ class ConsoleShell(SettingsPanel):
                                     icon_color=p.sidebar_muted,
                                     tooltip="Log out",
                                     on_click=self._logout,
+                                ),
+                                ft.IconButton(
+                                    icon=ft.Icons.DARK_MODE_OUTLINED if not self.is_dark else ft.Icons.LIGHT_MODE_OUTLINED,
+                                    icon_size=15,
+                                    icon_color=p.sidebar_muted,
+                                    tooltip="Toggle theme",
+                                    on_click=self.toggle_theme,
                                 ),
                             ],
                         ),
@@ -350,13 +374,23 @@ class ConsoleShell(SettingsPanel):
                         content=ft.Container(
                             padding=ft.Padding.symmetric(horizontal=8, vertical=4),
                             bgcolor=c["soft"],
-                            border_radius=18,
+                            border_radius=20,
                             content=ft.Row(
                                 tight=True,
-                                spacing=5,
+                                spacing=6,
                                 vertical_alignment=ft.CrossAxisAlignment.CENTER,
                                 controls=[
-                                    self._profile_avatar(12),
+                                    self._profile_avatar(11),
+                                    *(
+                                        [ft.Text(
+                                            str(self.current_user.get("full_name", "DriveEase member")),
+                                            size=10,
+                                            weight=ft.FontWeight.W_600,
+                                            color=c["text"],
+                                        )]
+                                        if not self.compact
+                                        else []
+                                    ),
                                     ft.Icon(ft.Icons.ARROW_DROP_DOWN, size=16, color=c["muted"]),
                                 ],
                             ),
@@ -378,13 +412,6 @@ class ConsoleShell(SettingsPanel):
                                 on_click=lambda _e: self._logout(),
                             ),
                         ],
-                    ),
-                    ft.IconButton(
-                        icon=ft.Icons.LIGHT_MODE_OUTLINED if self.is_dark else ft.Icons.DARK_MODE_OUTLINED,
-                        icon_size=15,
-                        icon_color=c["muted"],
-                        tooltip="Toggle theme",
-                        on_click=self.toggle_theme,
                     ),
                 ],
             ),
@@ -726,25 +753,6 @@ class ConsoleShell(SettingsPanel):
             ft.Container(col={"xs": 12, "sm": 6}, content=control) for control in controls
         ])
 
-    def _dialog_width(self, width: int) -> int:
-        """Shrink a dialog to the current window width with a small margin."""
-        page_width = int(self.page.width or 1280)
-        return max(280, min(width, page_width - 96))
-
-    def _sync_dialog_size(self) -> None:
-        """Re-fit the open form dialog after the window is resized."""
-        entry = getattr(self, "_open_form_dialog", None)
-        if not entry:
-            return
-        dialog, base_width = entry
-        content = dialog.content
-        if content is None or not dialog.open:
-            return
-        new_width = self._dialog_width(base_width)
-        if content.width != new_width:
-            content.width = new_width
-            self.page.update()
-
     def _form_dialog(
         self,
         icon: str,
@@ -780,7 +788,7 @@ class ConsoleShell(SettingsPanel):
                 ),
             ],
         )
-        self._open_form_dialog = (dialog, width)
+        self._dialog_widths[id(dialog)] = width
         self.page.show_dialog(dialog)
 
     # ---------- data ----------
@@ -886,6 +894,8 @@ class ConsoleShell(SettingsPanel):
     def _action_buttons(self, reservation: dict[str, Any], allow_cancel: bool = True) -> ft.Row:
         c = self.c
         status = str(reservation.get("status", ""))
+        grand_total = money_value(reservation.get("grand_total") or reservation.get("total_price") or 0)
+        paid = money_value(reservation.get("amount_paid") or 0)
         buttons: list[ft.Control] = []
         if status == "confirmed":
             buttons.append(ft.TextButton(
@@ -918,9 +928,24 @@ class ConsoleShell(SettingsPanel):
                 on_click=lambda _e, item=reservation: self._edit_reservation_dialog(item),
                 style=ft.ButtonStyle(color=c["warning_text"], padding=ft.Padding.symmetric(horizontal=4)),
             ))
+        if status != "cancelled" and grand_total - paid > 0:
+            buttons.append(ft.TextButton(
+                "Pay",
+                height=24,
+                tooltip="Collect payment online (GCash or card)",
+                on_click=lambda _e, item=reservation: self._pay_online_dialog(item),
+                style=ft.ButtonStyle(color=c["primary"], padding=ft.Padding.symmetric(horizontal=4)),
+            ))
+        buttons.append(ft.TextButton(
+            "Receipt",
+            height=24,
+            tooltip="View itemized receipt",
+            on_click=lambda _e, item=reservation: self._receipt_dialog(item),
+            style=ft.ButtonStyle(color=c["primary"], padding=ft.Padding.symmetric(horizontal=4)),
+        ))
         if not buttons:
             buttons.append(ft.Text("—", size=9, color=c["muted"]))
-        return ft.Row(spacing=2, controls=buttons)
+        return ft.Row(spacing=2, wrap=True, run_spacing=0, controls=buttons)
 
     def _reservation_rows(
         self,
@@ -997,8 +1022,6 @@ class ConsoleShell(SettingsPanel):
         self._change_status(reservation, status)
 
     def _edit_reservation_dialog(self, reservation: dict[str, Any]) -> None:
-        from utils.models import LOCATIONS
-
         c = self.c
         start_field = DateField(
             c, "Pick-up date", str(reservation.get("start_date", "")),
@@ -1007,22 +1030,6 @@ class ConsoleShell(SettingsPanel):
         end_field = DateField(
             c, "Return date", str(reservation.get("end_date", "")),
             date_format="%Y-%m-%d", plain=True,
-        )
-        pickup_value = str(reservation.get("pickup_location") or LOCATIONS[0])
-        dropoff_value = str(reservation.get("dropoff_location") or LOCATIONS[0])
-        pickup_loc = ft.Dropdown(
-            label="Pick-up branch",
-            value=pickup_value if pickup_value in LOCATIONS else LOCATIONS[0],
-            options=[ft.dropdown.Option(loc) for loc in LOCATIONS],
-            text_size=12, height=52, border=ft.InputBorder.NONE, border_radius=8,
-            filled=True, fill_color=c["soft"],
-        )
-        dropoff_loc = ft.Dropdown(
-            label="Return branch",
-            value=dropoff_value if dropoff_value in LOCATIONS else LOCATIONS[0],
-            options=[ft.dropdown.Option(loc) for loc in LOCATIONS],
-            text_size=12, height=52, border=ft.InputBorder.NONE, border_radius=8,
-            filled=True, fill_color=c["soft"],
         )
         pickup_time = TimeField(c, "Pick-up time", str(reservation.get("pickup_time") or ""), plain=True)
         dropoff_time = TimeField(c, "Return time", str(reservation.get("dropoff_time") or ""), plain=True)
@@ -1039,10 +1046,6 @@ class ConsoleShell(SettingsPanel):
                 payload["start_date"] = start
             if end != str(reservation.get("end_date", "")):
                 payload["end_date"] = end
-            if pickup_loc.value and pickup_loc.value != pickup_value:
-                payload["pickup_location"] = pickup_loc.value
-            if dropoff_loc.value and dropoff_loc.value != dropoff_value:
-                payload["dropoff_location"] = dropoff_loc.value
             ptime = (pickup_time.value or "").strip() or None
             if ptime != (reservation.get("pickup_time") or None):
                 payload["pickup_time"] = ptime
@@ -1074,9 +1077,6 @@ class ConsoleShell(SettingsPanel):
                     self._form_row(start_field, end_field),
                     self._form_row(pickup_time, dropoff_time),
                 ], ft.Icons.CALENDAR_MONTH_OUTLINED),
-                self._form_section("Branches", [
-                    self._form_row(pickup_loc, dropoff_loc),
-                ], ft.Icons.STORE_MALL_DIRECTORY_OUTLINED),
                 self._form_section("Internal note", [note_field], ft.Icons.STICKY_NOTE_2_OUTLINED),
             ],
             submit_label="Save changes",
@@ -1300,6 +1300,632 @@ class ConsoleShell(SettingsPanel):
         name = f"{car.get('brand', '')} {car.get('model', '')}".strip()
         self.refresh()
         self.show_message(f"{name} is now {'available' if available else 'unavailable'}.")
+
+    # ---------- receipt ----------
+
+    def _receipt_dialog(self, reservation: dict[str, Any]) -> None:
+        """Show the itemized receipt of a reservation from the backend."""
+        c = self.c
+        try:
+            receipt = self.api.get_receipt(int(reservation["id"]))
+        except ApiError as exc:
+            self.show_message(str(exc))
+            return
+
+        def row(label: str, value: str, bold: bool = False, color: str | None = None) -> ft.Row:
+            return ft.Row(
+                vertical_alignment=ft.CrossAxisAlignment.START,
+                controls=[
+                    ft.Text(label, size=11, color=c["muted"], width=126),
+                    ft.Text(
+                        value,
+                        size=11 if not bold else 12,
+                        weight=ft.FontWeight.BOLD if bold else ft.FontWeight.NORMAL,
+                        color=color or c["text"],
+                        expand=True,
+                    ),
+                ],
+            )
+
+        is_cancelled = str(receipt.get("status", "")).lower() == "cancelled"
+        badge_text = "CANCELLED" if is_cancelled else str(receipt.get("payment_status", "unpaid")).upper()
+        badge_color = (
+            c["danger_text"] if is_cancelled
+            else (c["primary"] if receipt.get("payment_status") == "paid" else c["warning_text"])
+        )
+        lines: list[ft.Control] = [
+            ft.Row(alignment=ft.MainAxisAlignment.SPACE_BETWEEN, controls=[
+                ft.Text("OFFICIAL RECEIPT", size=10, weight=ft.FontWeight.BOLD, color=c["muted"]),
+                ft.Text(badge_text, size=9, weight=ft.FontWeight.BOLD, color=badge_color),
+            ]),
+            row("Receipt no.", str(receipt.get("reference", "")), True, c["primary"]),
+            row("Issued", str(receipt.get("issued_at") or "—").replace("T", " ")[:16]),
+            ft.Divider(height=1, color=c["border"]),
+            row("Customer", str(receipt.get("customer_name") or "—")),
+            row("Vehicle", f"{receipt.get('car_name', '')} · {receipt.get('plate_number', '')}"),
+            row("Pick-up", f"{receipt.get('pickup_city', 'Tagum City, Davao del Norte')}\n{receipt.get('start_date')} · {receipt.get('pickup_time') or '—'}"),
+            row("Return", f"{receipt.get('pickup_city', 'Tagum City, Davao del Norte')}\n{receipt.get('end_date')} · {receipt.get('dropoff_time') or '—'}"),
+            ft.Divider(height=1, color=c["border"]),
+            row(f"Base rental ({receipt.get('days', 1)} × {self._money(receipt.get('daily_rate', 0))})", self._money(receipt.get("base_amount", 0))),
+            row("Add-ons", self._money(receipt.get("addons_amount", 0))),
+            row("VAT (12%)", self._money(receipt.get("vat", 0))),
+            row("Total amount", self._money(receipt.get("total_price", 0)), True),
+        ]
+        if receipt.get("late_fee"):
+            lines.append(row("Late fee", self._money(receipt.get("late_fee", 0))))
+        if receipt.get("damage_fee"):
+            lines.append(row("Damage / fuel fee", self._money(receipt.get("damage_fee", 0))))
+        payments = receipt.get("payments") or []
+        if payments:
+            lines.append(ft.Divider(height=1, color=c["border"]))
+            for payment in payments:
+                method_label = str(payment.get("method", "")).replace("_", " ").upper()
+                ref = str(payment.get("transaction_reference") or "—")
+                lines.append(row(
+                    f"Payment · {method_label}",
+                    f"{self._money(payment.get('amount', 0))} · {ref}",
+                ))
+        if is_cancelled:
+            lines.append(row("Status", "Cancelled · no payment due", True, c["danger_text"]))
+        else:
+            lines.append(row(
+                "Balance due",
+                self._money(receipt.get("balance_due", 0)),
+                True,
+                c["warning_text"] if receipt.get("balance_due") else c["primary"],
+            ))
+        self.page.show_dialog(ft.AlertDialog(
+            modal=True,
+            scrollable=True,
+            bgcolor=c["card"],
+            shape=ft.RoundedRectangleBorder(radius=18),
+            title=ft.Row(spacing=8, controls=[
+                ft.Icon(ft.Icons.RECEIPT_LONG_OUTLINED, color=c["primary"], size=22),
+                ft.Text(f"Receipt {receipt.get('reference', '')}", color=c["text"], weight=ft.FontWeight.BOLD),
+            ]),
+            content=ft.Container(
+                width=self._dialog_width(440),
+                padding=14,
+                bgcolor=c["soft"],
+                border=ft.Border.all(1, c["border"]),
+                border_radius=12,
+                content=ft.Column(tight=True, spacing=7, controls=lines),
+            ),
+            actions=[ft.FilledButton(
+                "Close",
+                on_click=lambda _e: self.page.pop_dialog(),
+                style=ft.ButtonStyle(bgcolor=c["accent"], color=c["on_accent"]),
+            )],
+        ))
+
+    # ---------- static online payment (GCash or card, no gateway) ----------
+
+    def _pay_online_dialog(self, reservation: dict[str, Any]) -> None:
+        c = self.c
+        grand_total = money_value(reservation.get("grand_total") or reservation.get("total_price") or 0)
+        paid = money_value(reservation.get("amount_paid") or 0)
+        remaining = max(0, grand_total - paid)
+        error_text = ft.Text("", size=10, color=c["danger_text"])
+        method = ft.Dropdown(
+            label="Payment method",
+            value="gcash",
+            options=[
+                ft.dropdown.Option("gcash", "GCash"),
+                ft.dropdown.Option("card", "Credit / Debit card"),
+            ],
+            text_size=12,
+            height=52,
+            border=ft.InputBorder.NONE,
+            border_radius=8,
+            filled=True,
+            fill_color=c["soft"],
+        )
+        phone_field = self._field("GCash mobile number", "09XX XXX XXXX")
+        phone_field.value = ""
+        card_number = self._field("Card number", "4242 4242 4242 4242")
+        card_number.value = ""
+        card_name = self._field("Name on card", "JUAN DELA CRUZ")
+        card_name.value = ""
+        card_expiry = self._field("Expiry (MM/YY)", "12/28")
+        card_expiry.value = ""
+        card_cvc = self._field("CVC", "123")
+        card_cvc.value = ""
+        fields = ft.Column(tight=True, spacing=10, controls=[phone_field])
+
+        def refresh_fields(event: ft.ControlEvent | None = None) -> None:
+            selected = getattr(event, "data", None)
+            if selected:
+                method.value = selected
+            if (method.value or "gcash") == "card":
+                fields.controls = [
+                    card_number,
+                    card_name,
+                    ft.Row(spacing=10, controls=[
+                        ft.Container(expand=True, content=card_expiry),
+                        ft.Container(expand=True, content=card_cvc),
+                    ]),
+                ]
+            else:
+                fields.controls = [phone_field]
+            error_text.value = ""
+            try:
+                if fields.page is not None:
+                    fields.update()
+            except RuntimeError:
+                pass
+
+        method.on_select = refresh_fields
+
+        def show_error(message: str) -> None:
+            error_text.value = message
+            try:
+                if error_text.page is not None:
+                    error_text.update()
+            except RuntimeError:
+                pass
+
+        def submit(_e: ft.ControlEvent) -> None:
+            method_value = method.value or "gcash"
+            payload: dict[str, Any] = {"reservation_id": int(reservation["id"]), "method": method_value}
+            if method_value == "card":
+                number = "".join(ch for ch in (card_number.value or "") if ch.isdigit())
+                if not (13 <= len(number) <= 19):
+                    show_error("Enter a valid card number (13 to 19 digits).")
+                    return
+                if not (card_name.value or "").strip():
+                    show_error("Enter the name on the card.")
+                    return
+                expiry = (card_expiry.value or "").strip()
+                month = expiry.split("/")[0] if "/" in expiry else ""
+                if not (len(expiry) == 5 and expiry[2] == "/" and month.isdigit() and 1 <= int(month) <= 12 and expiry[3:].isdigit()):
+                    show_error("Enter the card expiry date as MM/YY.")
+                    return
+                cvc = "".join(ch for ch in (card_cvc.value or "") if ch.isdigit())
+                if len(cvc) not in (3, 4):
+                    show_error("Enter the 3-digit CVC.")
+                    return
+                payload.update({
+                    "card_number": number,
+                    "card_name": (card_name.value or "").strip(),
+                    "card_expiry": expiry,
+                    "card_cvv": cvc,
+                })
+            else:
+                phone = "".join(ch for ch in (phone_field.value or "") if ch.isdigit())
+                if not (len(phone) == 11 and phone.startswith("09")):
+                    show_error("Enter a valid GCash mobile number (09XXXXXXXXX).")
+                    return
+                payload["gcash_phone"] = phone
+            try:
+                self.api.pay_online(payload)
+            except ApiError as exc:
+                show_error(str(exc))
+                return
+            self.page.pop_dialog()
+            self.load_reservations(force=True)
+            self.load_payments(force=True) if hasattr(self, "payments") else None
+            self.refresh()
+            self.show_message("Payment successful. Receipt is ready.")
+            updated = next(
+                (item for item in self.reservations if item.get("id") == reservation.get("id")),
+                reservation,
+            )
+            self._receipt_dialog(updated)
+
+        self.page.show_dialog(ft.AlertDialog(
+            modal=True,
+            scrollable=True,
+            bgcolor=c["card"],
+            shape=ft.RoundedRectangleBorder(radius=18),
+            title=ft.Text(f"Pay {reservation.get('reference', '')}", color=c["text"], weight=ft.FontWeight.BOLD),
+            content=ft.Container(
+                width=self._dialog_width(430),
+                content=ft.Column(tight=True, spacing=10, controls=[
+                    ft.Container(
+                        padding=10,
+                        bgcolor=c["soft"],
+                        border_radius=10,
+                        content=ft.Text(
+                            "Demo payment only. No real payment gateway is used and no money is charged.",
+                            size=10,
+                            color=c["muted"],
+                        ),
+                    ),
+                    ft.Text(f"Amount due: {self._money(remaining)}", size=12, weight=ft.FontWeight.BOLD, color=c["primary"]),
+                    method,
+                    fields,
+                    error_text,
+                ]),
+            ),
+            actions=[
+                ft.TextButton("Cancel", on_click=lambda _e: self.page.pop_dialog()),
+                ft.FilledButton(
+                    f"Pay {self._money(remaining)}",
+                    on_click=submit,
+                    style=ft.ButtonStyle(bgcolor=c["accent"], color=c["on_accent"]),
+                ),
+            ],
+        ))
+
+    # ---------- create booking (existing customer or walk-in guest) ----------
+
+    def _booking_dropdown(
+        self,
+        label: str,
+        options: list[tuple[str, str]],
+        value: str,
+        on_change: Any = None,
+    ) -> ft.Dropdown:
+        return ft.Dropdown(
+            label=label,
+            value=value,
+            options=[ft.dropdown.Option(key, text) for key, text in options],
+            text_size=12, height=52, border=ft.InputBorder.NONE, border_radius=8,
+            filled=True, fill_color=self.c["soft"], on_select=on_change,
+        )
+
+    def _new_booking_info(self, preselected_car: dict[str, Any] | None = None) -> None:
+        from utils.models import ADD_ONS
+
+        self.load_users(force=True)
+        self.load_cars(force=True)
+        customers = [
+            u for u in self.users
+            if u.get("is_active") and str(u.get("role", "")).lower() == "customer"
+        ]
+        available_cars = [car for car in self.cars if car.get("is_available")]
+        if not available_cars:
+            self.show_message("Need at least one available vehicle.")
+            return
+        default_car_id = int(available_cars[0]["id"])
+        if preselected_car is not None:
+            if not preselected_car.get("is_available"):
+                self.show_message("This vehicle is not available for booking.")
+                return
+            chosen_id = int(preselected_car["id"])
+            if not any(int(car["id"]) == chosen_id for car in available_cars):
+                available_cars.insert(0, preselected_car)
+            default_car_id = chosen_id
+
+        first_customer = customers[0] if customers else {}
+        existing_license = self._field(
+            "Driver's license no. (LTO)", str(first_customer.get("license_number") or "")
+        )
+        customer_drop = self._booking_dropdown(
+            "Customer account",
+            [
+                (str(u["id"]), f"{u.get('full_name', '')} ({u.get('email', '')})")
+                for u in customers
+            ],
+            str(first_customer.get("id", "")),
+        )
+
+        def sync_customer_license(e: ft.ControlEvent | None = None) -> None:
+            selected = getattr(e, "data", None) or customer_drop.value
+            chosen = next(
+                (u for u in customers if str(u.get("id")) == str(selected)),
+                first_customer,
+            )
+            customer_drop.value = str(chosen.get("id", ""))
+            existing_license.value = str(chosen.get("license_number") or "")
+            self.page.update()
+
+        customer_drop.on_select = sync_customer_license
+
+        guest_name = self._field("Full name", "")
+        guest_name.value = ""
+        guest_phone = self._field("Mobile number", "")
+        guest_phone.value = ""
+        guest_license = self._field("Driver's license no. (LTO)", "")
+        guest_license.value = ""
+
+        default_mode = "existing" if customers else "walkin"
+        mode_group = ft.RadioGroup(
+            value=default_mode,
+            content=ft.Row(spacing=18, controls=[
+                ft.Radio(value="existing", label="Existing customer", disabled=not customers),
+                ft.Radio(value="walkin", label="Walk-in guest (no account)"),
+            ]),
+        )
+        existing_block = ft.Column(spacing=10, visible=default_mode == "existing", controls=[
+            customer_drop,
+            existing_license,
+        ])
+        guest_block = ft.Column(spacing=10, visible=default_mode == "walkin", controls=[
+            self._form_row(guest_name, guest_phone),
+            guest_license,
+            ft.Container(
+                padding=10,
+                bgcolor=self.c["soft"],
+                border_radius=8,
+                content=ft.Text(
+                    "No account needed now. DriveEase creates a guest customer record "
+                    "for this booking automatically. A receipt is generated after saving.",
+                    size=9.5,
+                    color=self.c["muted"],
+                ),
+            ),
+        ])
+
+        def mode_changed(_e: ft.ControlEvent | None = None) -> None:
+            mode = mode_group.value if customers else "walkin"
+            existing_block.visible = mode == "existing"
+            guest_block.visible = mode == "walkin"
+            self.page.update()
+
+        mode_group.on_change = mode_changed
+
+        car_drop = self._booking_dropdown(
+            "Vehicle",
+            [
+                (
+                    str(car["id"]),
+                    f"{car.get('brand', '')} {car.get('model', '')} ({car.get('plate_number', '')}) · {self._money(car.get('price_per_day'))}/day",
+                )
+                for car in available_cars
+            ],
+            str(default_car_id),
+        )
+        today = datetime.date.today()
+        start_field = DateField(
+            self.c, "Pick-up date", today.isoformat(),
+            date_format="%Y-%m-%d", min_date=today, plain=True,
+        )
+        end_field = DateField(
+            self.c, "Return date", (today + datetime.timedelta(days=2)).isoformat(),
+            date_format="%Y-%m-%d", min_date=today, plain=True,
+        )
+        start_time = TimeField(self.c, "Pick-up time", "09:00 AM", plain=True)
+        end_time = TimeField(self.c, "Return time", "09:00 AM", plain=True)
+        addon_checks = {
+            addon.key: ft.Checkbox(
+                label=f"{addon.label} (+{self._money(addon.daily_price)}/day)", value=False
+            )
+            for addon in ADD_ONS
+        }
+        note_field = self._field("Desk note / special request (optional)", "")
+        note_field.value = ""
+
+        def submit(_e: ft.ControlEvent) -> None:
+            mode = "existing" if (customers and mode_group.value != "walkin") else "walkin"
+            start = (start_field.value or "").strip()
+            end = (end_field.value or "").strip()
+            if not start or not end:
+                self.show_message("Enter the pick-up and return dates (YYYY-MM-DD).")
+                return
+            payload: dict[str, Any] = {
+                "car_id": int(car_drop.value or available_cars[0]["id"]),
+                "start_date": start,
+                "end_date": end,
+                "pickup_time": (start_time.value or "").strip() or None,
+                "dropoff_time": (end_time.value or "").strip() or None,
+                "addons": [k for k, box in addon_checks.items() if box.value],
+                "internal_note": (note_field.value or "").strip() or None,
+            }
+            if mode == "existing":
+                chosen = next(
+                    (u for u in customers if str(u.get("id")) == str(customer_drop.value)),
+                    first_customer,
+                )
+                license_no = (existing_license.value or "").strip().upper()
+                if len(license_no) < 4:
+                    self.show_message("Enter the driver's license number (min 4 characters).")
+                    return
+                payload.update(
+                    customer_id=int(chosen["id"]),
+                    driver_name=str(chosen.get("full_name") or ""),
+                    driver_phone=str(chosen.get("phone") or ""),
+                    driver_license_no=license_no,
+                )
+            else:
+                name = (guest_name.value or "").strip()
+                phone = (guest_phone.value or "").strip()
+                license_no = (guest_license.value or "").strip().upper()
+                digits = "".join(ch for ch in phone if ch.isdigit())
+                if len(name) < 2:
+                    self.show_message("Enter the walk-in customer's full name.")
+                    return
+                if len(digits) < 7:
+                    self.show_message("Enter a valid mobile number for the walk-in customer.")
+                    return
+                if len(license_no) < 4:
+                    self.show_message("Enter the driver's license number (min 4 characters).")
+                    return
+                payload.update(
+                    walk_in=True,
+                    driver_name=name,
+                    driver_phone=phone,
+                    driver_license_no=license_no,
+                )
+            try:
+                res = self.api.create_reservation(payload)
+            except ApiError as exc:
+                self.show_message(str(exc))
+                return
+            self.page.pop_dialog()
+            self.load_reservations(force=True)
+            self.refresh()
+            label = "Walk-in booking" if mode == "walkin" else "Booking"
+            self.show_message(f"{label} {res.get('reference', '')} created.")
+            self._receipt_dialog(res)
+
+        self._form_dialog(
+            icon=ft.Icons.ADD_ROAD,
+            title="Create booking",
+            subtitle="Counter booking for an existing customer or a walk-in guest.",
+            sections=[
+                self._form_section("Customer", [mode_group, existing_block, guest_block], ft.Icons.PERSON_OUTLINE),
+                self._form_section("Vehicle & schedule", [
+                    car_drop,
+                    self._form_row(start_field, end_field),
+                    self._form_row(start_time, end_time),
+                ], ft.Icons.DIRECTIONS_CAR_OUTLINED),
+                self._form_section("Extras & note", [
+                    ft.Row(spacing=14, wrap=True, controls=list(addon_checks.values())),
+                    note_field,
+                ], ft.Icons.LUGGAGE_OUTLINED),
+            ],
+            submit_label="Create booking",
+            submit=submit,
+            width=560,
+        )
+
+    # ---------- browse cars ----------
+
+    def browse_screen(self) -> None:
+        self.load_cars(force=True)
+        self._render_browse()
+
+    def _render_browse(self) -> None:
+        p = self.theme.palette
+        is_admin = str(self.current_user.get("role", "")).lower() == "admin"
+        self._mount(self._screen("Browse cars", [
+            self._heading(
+                "Browse cars",
+                "Inspect the live fleet as customers see it.",
+                "＋ Add vehicle" if is_admin else "",
+                (lambda _e: self._car_dialog()) if is_admin else None,
+            ),
+            CarBrowser(
+                palette=p,
+                cars=self.cars,
+                state=self.browse_state,
+                page=self.page,
+                on_change=self._render_browse,
+                on_reset=self._reset_browse,
+                on_book=self._browse_book,
+                resolve_image_url=self.api.resolve_image_url,
+                format_price=self._money,
+            ).build(),
+        ]))
+        self.page.update()
+
+    def _reset_browse(self) -> None:
+        self.browse_state.reset()
+        self._render_browse()
+
+    def _browse_book(self, car: dict[str, Any]) -> None:
+        self._new_booking_info(car)
+
+    # ---------- rental history ----------
+
+    def history(self) -> None:
+        c = self.c
+        self.load_reservations(force=True)
+        today = datetime.date.today().isoformat()
+        items = self._sorted_reservations()
+        completed = [item for item in items if item.get("status") == "completed"]
+        cancelled = [item for item in items if item.get("status") == "cancelled"]
+        late = [
+            item for item in items
+            if item.get("status") in {"confirmed", "on_rent"} and str(item.get("end_date", "")) < today
+        ]
+        revenue = sum(money_value(item.get("grand_total") or item.get("total_price") or 0) for item in completed)
+        average_days = (
+            max(0, round(sum(self._days(item) for item in completed) / len(completed)))
+            if completed else 0
+        )
+        counts: dict[int, int] = {}
+        for item in completed:
+            key = int(item.get("customer_id") or 0)
+            counts[key] = counts.get(key, 0) + 1
+        repeat = (
+            round(100 * sum(1 for value in counts.values() if value > 1) / len(counts))
+            if counts else 0
+        )
+        selected = self.history_filter
+        visible = {
+            "all": completed + cancelled + late,
+            "completed": completed,
+            "late": late,
+            "cancelled": cancelled,
+        }.get(selected, items)
+        rows = [self._history_row(item) for item in visible]
+
+        self._mount(self._screen("Rental history", [
+            self._heading(
+                "Rental history",
+                "A complete record of every journey with DriveEase.",
+                "⤓ Download report",
+                lambda _e: self._export_history(),
+            ),
+            self._metric_cards([
+                ("Completed rentals", str(len(completed)), "All time", c["positive_text"]),
+                ("Rental revenue", self._money(revenue), "From completed rentals", None),
+                ("Average duration", f"{average_days} day{'s' if average_days != 1 else ''}", "Per reservation", None),
+                ("Repeat customers", f"{repeat}%", "More than one completed rental", None),
+            ]),
+            self._surface(ft.Column(spacing=12, controls=[
+                self._tabs(
+                    (("all", "All rentals"), ("completed", "Completed"), ("late", "Late returns"), ("cancelled", "Cancelled")),
+                    selected,
+                    self._set_history_filter,
+                ),
+                ft.Row(controls=[self._search_box("Search by reference, customer or vehicle", self._set_search)]),
+                self._table(
+                    ("Reservation", "Customer", "Vehicle", "Rental period", "Total", "Status"),
+                    rows,
+                    (12, 16, 13, 14, 8, 9),
+                    empty_text="No rentals in this view.",
+                ),
+            ])),
+        ]))
+
+    def _history_row(self, reservation: dict[str, Any]) -> list[ft.Control]:
+        today = datetime.date.today().isoformat()
+        is_late = (
+            reservation.get("status") in {"confirmed", "on_rent"}
+            and str(reservation.get("end_date", "")) < today
+        )
+        return [
+            self._text(reservation.get("reference", "—"), bold=True, color=self.c["primary"]),
+            self._customer_cell(reservation),
+            self._text(self._car_name(reservation)),
+            self._text(self._period(reservation), muted=True),
+            self._text(self._money(reservation.get("grand_total") or reservation.get("total_price")), bold=True),
+            self._status_pill("late" if is_late else str(reservation.get("status", ""))),
+        ]
+
+    def _set_history_filter(self, key: str) -> None:
+        self.history_filter = key
+        self.refresh()
+
+    def _export_history(self) -> None:
+        rows = self._sorted_reservations()
+        if not rows:
+            self.show_message("There is no rental history to export yet.")
+            return
+        folder = Path("exports")
+        folder.mkdir(parents=True, exist_ok=True)
+        stamp = datetime.datetime.now().strftime("%Y%m%d_%H%M")
+        path = folder / f"rental_history_{stamp}.csv"
+        try:
+            with path.open("w", newline="", encoding="utf-8") as handle:
+                writer = csv.writer(handle)
+                writer.writerow([
+                    "Reference", "Customer", "Email", "Vehicle", "Plate",
+                    "Start date", "End date", "Days", "Grand Total (PHP)", "Paid (PHP)", "Payment Status", "Status",
+                ])
+                for item in rows:
+                    car = item.get("car") or {}
+                    writer.writerow([
+                        item.get("reference", ""),
+                        self._customer_name(item),
+                        self._customer_email(item),
+                        self._car_name(item),
+                        car.get("plate_number", ""),
+                        item.get("start_date", ""),
+                        item.get("end_date", ""),
+                        self._days(item),
+                        item.get("grand_total") or item.get("total_price", 0),
+                        item.get("amount_paid", 0),
+                        item.get("payment_status", "unpaid"),
+                        item.get("status", ""),
+                    ])
+        except OSError as exc:
+            self.show_message(f"Could not write the report: {exc}")
+            return
+        self.show_message(f"Report saved to {path.resolve()}")
 
     # ---------- messages ----------
 

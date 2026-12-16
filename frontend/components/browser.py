@@ -8,7 +8,7 @@ import flet as ft
 
 from assets.styles import Palette
 from components.base import Component
-from components.dialogs import CarDetailsDialog
+from components.dialogs import CarDetailsDialog, RatingDialog
 from components.state import BrowseFilters
 from components.widgets import (
     AdvancedFilters,
@@ -43,6 +43,7 @@ class CarBrowser(Component):
         self.format_price = format_price
         self.page = page
         self.on_reset_callback = on_reset
+        self._cards: dict[int, Any] = {}
 
     # ---------- events ----------
 
@@ -72,11 +73,42 @@ class CarBrowser(Component):
             self.on_book,
             self.resolve_image_url,
             self.format_price,
+            on_rate=self._open_rating,
         ).show()
 
     def _toggle_favorite(self, car: dict[str, Any]) -> None:
+        """Flip the heart in place so the browse list keeps its scroll position."""
         self.state.toggle_favorite(car)
-        self.on_change()
+        if self.state.favorites_only:
+            # The card must leave the filtered list, so a redraw is needed.
+            self.on_change()
+            return
+        card = self._cards.get(self.state.car_id(car))
+        if card is None:
+            return
+        card.set_favorite(self.state.is_favorite(car))
+
+    def _open_rating(self, car: dict[str, Any]) -> None:
+        if self.page is None:
+            return
+
+        def submit(score: int, _comment: str) -> None:
+            self.state.rate(car, score)
+            card = self._cards.get(self.state.car_id(car))
+            if card is not None:
+                card.set_rating(self.state.rating(car))
+            self.page.snack_bar = ft.SnackBar(ft.Text(f"Thanks! You rated this car {score}/5."))
+            self.page.snack_bar.open = True
+            self.page.update()
+
+        RatingDialog(
+            self.page,
+            self.palette,
+            car,
+            self.state.rating(car),
+            self.state.user_rating(car),
+            submit,
+        ).show()
 
     # ---------- drawing ----------
 
@@ -88,8 +120,10 @@ class CarBrowser(Component):
         filtered = state.apply(self.cars)
         visible = state.paginator.slice(filtered)
 
-        cards = [
-            CarCard(
+        self._cards = {}
+        cards = []
+        for car in visible:
+            card = CarCard(
                 self.palette,
                 car,
                 favorite=state.is_favorite(car),
@@ -97,9 +131,11 @@ class CarBrowser(Component):
                 on_favorite=self._toggle_favorite,
                 resolve_image_url=self.resolve_image_url,
                 format_price=self.format_price,
-            ).build()
-            for car in visible
-        ]
+                on_rate=self._open_rating,
+                rating=state.rating(car),
+            )
+            self._cards[state.car_id(car)] = card
+            cards.append(card.build())
         grid = ft.ResponsiveRow(
             spacing=14,
             run_spacing=14,

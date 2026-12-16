@@ -29,6 +29,8 @@ class CarCard(Component):
         on_favorite: Callable[[dict[str, Any]], None],
         resolve_image_url: Callable[[str | None], str | None],
         format_price: Callable[[Any], str],
+        on_rate: Callable[[dict[str, Any]], None] | None = None,
+        rating: float | None = None,
     ) -> None:
         super().__init__(palette)
         self.car = car
@@ -37,6 +39,10 @@ class CarCard(Component):
         self.on_favorite = on_favorite
         self.resolve_image_url = resolve_image_url
         self.format_price = format_price
+        self.on_rate = on_rate
+        self.rating = float(rating if rating is not None else (car.get("rating") or 0))
+        self._favorite_button: ft.IconButton | None = None
+        self._rating_text: ft.Text | None = None
         self._gallery = self._build_gallery()
         self._gallery_index = 0
         self._gallery_image: ft.Image | None = None
@@ -92,18 +98,21 @@ class CarCard(Component):
     def _photo(self) -> ft.Container:
         """Build a constrained gallery row so photos fit and arrows stay clickable."""
         p = self.palette
+        photo_height = 152
         if self._gallery:
+            # The image fills its box at any card width (no empty side gaps).
             self._gallery_image = ft.Image(
                 src=self._gallery[0][1],
-                expand=True,
-                width=float("inf"),
-                height=150,
                 fit=ft.BoxFit.COVER,
                 gapless_playback=True,
+                expand=True,
             )
             photo: ft.Control = ft.Container(
                 expand=True,
-                height=150,
+                height=photo_height,
+                bgcolor=p.card_bg,
+                border_radius=10,
+                clip_behavior=ft.ClipBehavior.ANTI_ALIAS,
                 alignment=ft.Alignment(0, 0),
                 content=self._gallery_image,
                 on_click=lambda _e: self.on_open(self.car),
@@ -113,7 +122,7 @@ class CarCard(Component):
             self._gallery_image = None
             photo = ft.Container(
                 expand=True,
-                height=150,
+                height=photo_height,
                 alignment=ft.Alignment(0, 0),
                 content=ft.Icon(
                     category_icon(str(self.car.get("category", ""))),
@@ -186,6 +195,34 @@ class CarCard(Component):
             clip_behavior=ft.ClipBehavior.ANTI_ALIAS,
         )
 
+    def set_favorite(self, favorite: bool) -> None:
+        """Update only the heart button, so the page keeps its scroll position."""
+        self.favorite = favorite
+        button = self._favorite_button
+        if button is None:
+            return
+        p = self.palette
+        button.icon = ft.Icons.FAVORITE if favorite else ft.Icons.FAVORITE_BORDER
+        button.icon_color = HEART if favorite else p.muted
+        button.tooltip = "Remove from favorites" if favorite else "Add to favorites"
+        try:
+            if button.page is not None:
+                button.update()
+        except RuntimeError:
+            pass
+
+    def set_rating(self, value: float) -> None:
+        """Update only the star score text."""
+        self.rating = value
+        if self._rating_text is None:
+            return
+        self._rating_text.value = f"{value:.1f}"
+        try:
+            if self._rating_text.page is not None:
+                self._rating_text.update()
+        except RuntimeError:
+            pass
+
     def _action_button(self, available: bool) -> ft.Container:
         p = self.palette
         return ft.Container(
@@ -225,13 +262,31 @@ class CarCard(Component):
             tooltip="Remove from favorites" if self.favorite else "Add to favorites",
             on_click=lambda _event: self.on_favorite(car),
         )
+        self._favorite_button = favorite_button
+        self._rating_text = ft.Text(f"{self.rating:.1f}", size=11, color=p.text)
+        rating_control: ft.Control = ft.Row(
+            spacing=3,
+            tight=True,
+            controls=[
+                ft.Icon(ft.Icons.STAR, color=STAR, size=15),
+                self._rating_text,
+            ],
+        )
+        if self.on_rate is not None:
+            rating_control = ft.Container(
+                content=rating_control,
+                padding=ft.Padding.symmetric(horizontal=4, vertical=2),
+                border_radius=8,
+                ink=True,
+                tooltip="Rate this car",
+                on_click=lambda _event: self.on_rate(car),
+            )
         spec = (
             f"{car.get('year', '—')} · {car.get('transmission', 'Automatic')} · "
             f"{car.get('seats', 5)} seats"
         )
         self._card_control = ft.Container(
             col={"xs": 12, "sm": 6, "md": 4, "lg": 3},
-            height=356,
             padding=12,
             bgcolor=p.card_bg,
             border=ft.Border.all(1, p.border),
@@ -265,22 +320,10 @@ class CarCard(Component):
                                 max_lines=1,
                                 overflow=ft.TextOverflow.ELLIPSIS,
                             ),
-                            ft.Row(
-                                spacing=3,
-                                tight=True,
-                                controls=[
-                                    ft.Icon(ft.Icons.STAR, color=STAR, size=15),
-                                    ft.Text(
-                                        f"{float(car.get('rating') or 0):.1f}",
-                                        size=11,
-                                        color=p.text,
-                                    ),
-                                ],
-                            ),
+                            rating_control,
                         ],
                     ),
                     ft.Text(spec, size=11, color=p.muted),
-                    ft.Container(expand=True),
                     ft.Row(
                         alignment=ft.MainAxisAlignment.SPACE_BETWEEN,
                         vertical_alignment=ft.CrossAxisAlignment.CENTER,

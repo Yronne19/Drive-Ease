@@ -50,14 +50,6 @@ class Reservation(Base):
     late_fee: Mapped[int] = mapped_column(MoneyType(12, 2), default=0, nullable=False)
     damage_fee: Mapped[int] = mapped_column(MoneyType(12, 2), default=0, nullable=False)
 
-    pickup_location: Mapped[str] = mapped_column(String(100), nullable=False)
-    dropoff_location: Mapped[str] = mapped_column(String(100), nullable=False)
-    pickup_branch_id: Mapped[int | None] = mapped_column(
-        Integer, ForeignKey("branches.id"), nullable=True, index=True
-    )
-    dropoff_branch_id: Mapped[int | None] = mapped_column(
-        Integer, ForeignKey("branches.id"), nullable=True, index=True
-    )
     pickup_time: Mapped[str | None] = mapped_column(String(20), nullable=True)
     dropoff_time: Mapped[str | None] = mapped_column(String(20), nullable=True)
     addons: Mapped[list[str]] = mapped_column(JSON, default=list, nullable=False)

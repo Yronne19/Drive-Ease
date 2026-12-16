@@ -116,6 +116,7 @@ class UserDashboard(SettingsPanel):
         self.refresh_screen()
 
     def _handle_resize(self, _event: ft.ControlEvent | None = None) -> None:
+        self._sync_dialog_size()
         compact = (self.page.width or 1200) < 920
         if compact != self.compact:
             if self.reservation_page is not None:
@@ -298,9 +299,9 @@ class UserDashboard(SettingsPanel):
                 tight=True,
                 spacing=8,
                 controls=[
-                    ft.Text("Branches: Makati CBD, NAIA Terminal 3, BGC Taguig, Quezon City, Cebu Mactan.", size=11, color=c["text"]),
+                    ft.Text("Pick-up & return point: Tagum City, Davao del Norte.", size=11, color=c["text"]),
                     ft.Text("Requirements at pickup: Valid LTO driver's license, and ₱5,000.00 refundable security deposit.", size=11, color=c["muted"]),
-                    ft.Text("Payments: Cash, Bank Transfer, and Card.", size=11, color=c["muted"]),
+                    ft.Text("Payments: GCash, Credit / Debit card (online demo), or Cash at the desk.", size=11, color=c["muted"]),
                     ft.Text("Support hotline: (02) 8555-0199 · support@driveease.ph", size=11, weight=ft.FontWeight.W_600, color=c["primary"]),
                 ],
             ),
@@ -324,7 +325,7 @@ class UserDashboard(SettingsPanel):
                 ))
             if item.get("status") == "confirmed" and str(item.get("start_date", "")) >= today:
                 notices.append(ft.Text(
-                    f"• {item.get('reference')}: Upcoming pickup on {self._date_text(item.get('start_date'))} at {item.get('pickup_location')}.",
+                    f"• {item.get('reference')}: Upcoming pickup on {self._date_text(item.get('start_date'))} at Tagum City.",
                     size=11,
                     color=c["text"],
                 ))
@@ -335,7 +336,7 @@ class UserDashboard(SettingsPanel):
             scrollable=True,
             bgcolor=c["card"],
             title=ft.Text("Notifications", color=c["text"]),
-            content=ft.Container(width=max(280, min(420, int(self.page.width or 1280) - 96)), content=ft.Column(tight=True, spacing=8, controls=notices[:8])),
+            content=ft.Container(width=self._dialog_width(420), content=ft.Column(tight=True, spacing=8, controls=notices[:8])),
             actions=[
                 ft.TextButton("View reservations", on_click=lambda _e: (self.page.pop_dialog(), self.reservations())),
                 ft.FilledButton("Close", on_click=lambda _e: self.page.pop_dialog()),
@@ -592,7 +593,7 @@ class UserDashboard(SettingsPanel):
             ft.Text(car_name, size=14, weight=ft.FontWeight.BOLD, color=c["text"]),
             ft.Text(f"{self._date_text(reservation.get('start_date'))} – {self._date_text(reservation.get('end_date'))}", size=10, color=c["muted"]),
             ft.Row(spacing=16, controls=[
-                ft.Text(f"{reservation.get('pickup_location', '')} → {reservation.get('dropoff_location', '')}", size=10, color=c["text"], expand=True),
+                ft.Text(f"Pick-up: Tagum City · {reservation.get('pickup_time') or '09:00 AM'}", size=10, color=c["text"], expand=True),
                 ft.Text(self._money(grand_total), size=12, weight=ft.FontWeight.BOLD, color=c["text"]),
             ]),
         ]
@@ -608,6 +609,11 @@ class UserDashboard(SettingsPanel):
             card_controls.append(ft.Text(summary_line, size=9.5, color=c["muted"]))
 
             action_buttons: list[ft.Control] = []
+            action_buttons.append(ft.TextButton(
+                "Receipt",
+                on_click=lambda _e, item=reservation: self._receipt_dialog(item),
+                style=ft.ButtonStyle(color=c["primary"]),
+            ))
             if can_pay:
                 action_buttons.append(ft.FilledButton(
                     "Pay now",
@@ -638,19 +644,17 @@ class UserDashboard(SettingsPanel):
         )
 
     def _pay_dialog(self, reservation: dict[str, Any]) -> None:
+        """Static online payment (GCash or card, demo) for the full balance."""
         c = self.c
         grand_total = money_value(reservation.get("grand_total") or reservation.get("total_price") or 0)
         paid = money_value(reservation.get("amount_paid") or 0)
         remaining = max(0, grand_total - paid)
-        amount_field = self._field("Amount (PHP)", str(remaining))
-        ref_field = self._field("Payment reference (optional)", "")
+        error_text = ft.Text("", size=10, color=c["danger_text"])
         method = ft.Dropdown(
             label="Payment method",
             value="gcash",
             options=[
                 ft.dropdown.Option("gcash", "GCash"),
-                ft.dropdown.Option("maya", "Maya"),
-                ft.dropdown.Option("bank_transfer", "Bank transfer (InstaPay / PESONet)"),
                 ft.dropdown.Option("card", "Credit / Debit card"),
             ],
             text_size=12,
@@ -660,58 +664,201 @@ class UserDashboard(SettingsPanel):
             filled=True,
             fill_color=c["soft"],
         )
+        phone_field = self._field("GCash mobile number", "09XX XXX XXXX")
+        card_number = self._field("Card number", "4242 4242 4242 4242")
+        card_name = self._field("Name on card", "JUAN DELA CRUZ")
+        card_expiry = self._field("Expiry (MM/YY)", "12/28")
+        card_cvv = self._field("CVV", "123")
+        fields = ft.Column(tight=True, spacing=10, controls=[phone_field])
+
+        def refresh_fields(event: ft.ControlEvent | None = None) -> None:
+            selected = getattr(event, "data", None)
+            if selected:
+                method.value = selected
+            if (method.value or "gcash") == "card":
+                fields.controls = [card_number, card_name, card_expiry, card_cvv]
+            else:
+                fields.controls = [phone_field]
+            error_text.value = ""
+            try:
+                if fields.page is not None:
+                    fields.update()
+            except RuntimeError:
+                # Called before the dialog is shown; the values render on open.
+                pass
+
+        method.on_select = refresh_fields
+
+        def show_error(message: str) -> None:
+            error_text.value = message
+            try:
+                if error_text.page is not None:
+                    error_text.update()
+            except RuntimeError:
+                pass
 
         def submit(_e: ft.ControlEvent) -> None:
-            try:
-                amt = parse_money_input(amount_field.value)
-                if amt is None:
-                    raise ValueError
-            except ValueError:
-                self.show_message("Enter a valid numeric payment amount.")
-                return
-            if amt <= 0:
-                self.show_message("Payment amount must be greater than zero.")
-                return
-            try:
-                self.api.create_payment({
-                    "reservation_id": int(reservation["id"]),
-                    "amount": amt,
-                    "method": method.value or "gcash",
-                    "payment_type": "rental",
-                    "transaction_reference": (ref_field.value or "").strip() or None,
-                    "notes": "Online customer payment",
+            method_value = method.value or "gcash"
+            payload: dict[str, Any] = {"reservation_id": int(reservation["id"]), "method": method_value}
+            if method_value == "card":
+                number = "".join(ch for ch in (card_number.value or "") if ch.isdigit())
+                if not (13 <= len(number) <= 19):
+                    show_error("Enter a valid card number (13 to 19 digits).")
+                    return
+                if not (card_name.value or "").strip():
+                    show_error("Enter the name on the card.")
+                    return
+                expiry = (card_expiry.value or "").strip()
+                month = expiry.split("/")[0] if "/" in expiry else ""
+                if not (len(expiry) == 5 and expiry[2] == "/" and month.isdigit() and 1 <= int(month) <= 12 and expiry[3:].isdigit()):
+                    show_error("Enter the card expiry date as MM/YY.")
+                    return
+                cvv = "".join(ch for ch in (card_cvv.value or "") if ch.isdigit())
+                if len(cvv) not in (3, 4):
+                    show_error("Enter the 3-digit CVV.")
+                    return
+                payload.update({
+                    "card_number": number,
+                    "card_name": (card_name.value or "").strip(),
+                    "card_expiry": expiry,
+                    "card_cvv": cvv,
                 })
+            else:
+                phone = "".join(ch for ch in (phone_field.value or "") if ch.isdigit())
+                if not (len(phone) == 11 and phone.startswith("09")):
+                    show_error("Enter a valid GCash mobile number (09XXXXXXXXX).")
+                    return
+                payload["gcash_phone"] = phone
+            try:
+                self.api.pay_online(payload)
             except ApiError as exc:
-                self.show_message(str(exc))
+                show_error(str(exc))
                 return
             self.page.pop_dialog()
-            self.show_message("Payment recorded successfully.")
+            self.show_message("Payment successful. Your receipt is ready.")
             self.reservations_data = self.api.list_reservations()
             self.refresh_screen()
+            # Keep the booking dict in sync so the receipt shows the new balance.
+            for item in self.reservations_data:
+                if item.get("id") == reservation.get("id"):
+                    self._receipt_dialog(item)
+                    break
 
+        refresh_fields()
         self.page.show_dialog(ft.AlertDialog(
             modal=True,
             scrollable=True,
             bgcolor=c["card"],
-            title=ft.Text(f"Pay reservation {reservation.get('reference', '')}", color=c["text"]),
+            shape=ft.RoundedRectangleBorder(radius=18),
+            title=ft.Text(f"Pay reservation {reservation.get('reference', '')}", color=c["text"], weight=ft.FontWeight.BOLD),
             content=ft.Container(
-                width=max(280, min(420, int(self.page.width or 1280) - 96)),
+                width=self._dialog_width(430),
                 content=ft.Column(tight=True, spacing=10, controls=[
-                    ft.Text(f"Remaining balance: {self._money(remaining)}", size=12, weight=ft.FontWeight.BOLD, color=c["primary"]),
+                    ft.Container(
+                        padding=10, bgcolor=c["soft"], border_radius=10,
+                        content=ft.Text("Demo payment only. No real payment gateway is used and no money is charged.", size=10, color=c["muted"]),
+                    ),
+                    ft.Text(f"Amount due: {self._money(remaining)}", size=12, weight=ft.FontWeight.BOLD, color=c["primary"]),
                     method,
-                    amount_field,
-                    ref_field,
+                    fields,
+                    error_text,
                 ]),
             ),
             actions=[
                 ft.TextButton("Cancel", on_click=lambda _e: self.page.pop_dialog()),
-                ft.FilledButton("Submit payment", on_click=submit, style=ft.ButtonStyle(bgcolor=c["accent"], color=c["on_accent"])),
+                ft.FilledButton(f"Pay {self._money(remaining)}", on_click=submit, style=ft.ButtonStyle(bgcolor=c["accent"], color=c["on_accent"])),
             ],
         ))
 
-    def _edit_reservation_dialog(self, reservation: dict[str, Any]) -> None:
-        from utils.models import LOCATIONS
+    def _receipt_dialog(self, reservation: dict[str, Any]) -> None:
+        """Show the itemized receipt of a reservation from the backend."""
+        c = self.c
+        try:
+            receipt = self.api.get_receipt(int(reservation["id"]))
+        except ApiError as exc:
+            self.show_message(str(exc))
+            return
 
+        def row(label: str, value: str, bold: bool = False, color: str | None = None) -> ft.Row:
+            return ft.Row(
+                vertical_alignment=ft.CrossAxisAlignment.START,
+                controls=[
+                    ft.Text(label, size=11, color=c["muted"], width=132),
+                    ft.Text(
+                        value,
+                        size=11 if not bold else 12,
+                        weight=ft.FontWeight.BOLD if bold else ft.FontWeight.NORMAL,
+                        color=color or c["text"],
+                        expand=True,
+                    ),
+                ],
+            )
+
+        is_cancelled = str(receipt.get("status", "")).lower() == "cancelled"
+        badge_text = "CANCELLED" if is_cancelled else str(receipt.get("payment_status", "unpaid")).upper()
+        badge_color = (
+            c["danger_text"] if is_cancelled
+            else (c["primary"] if receipt.get("payment_status") == "paid" else c["warning_text"])
+        )
+        lines: list[ft.Control] = [
+            ft.Row(alignment=ft.MainAxisAlignment.SPACE_BETWEEN, controls=[
+                ft.Text("OFFICIAL RECEIPT", size=10, weight=ft.FontWeight.BOLD, color=c["muted"]),
+                ft.Text(badge_text, size=9, weight=ft.FontWeight.BOLD, color=badge_color),
+            ]),
+            row("Receipt no.", str(receipt.get("reference", "")), True, c["primary"]),
+            row("Issued", str(receipt.get("issued_at") or "—").replace("T", " ")[:16]),
+            ft.Divider(height=1, color=c["border"]),
+            row("Customer", str(receipt.get("customer_name") or "—")),
+            row("Vehicle", f"{receipt.get('car_name', '')} · {receipt.get('plate_number', '')}"),
+            row("Pick-up", f"{receipt.get('pickup_city', 'Tagum City, Davao del Norte')}\n{receipt.get('start_date')} · {receipt.get('pickup_time') or '—'}"),
+            row("Return", f"{receipt.get('pickup_city', 'Tagum City, Davao del Norte')}\n{receipt.get('end_date')} · {receipt.get('dropoff_time') or '—'}"),
+            ft.Divider(height=1, color=c["border"]),
+            row(f"Base rental ({receipt.get('days', 1)} × {self._money(receipt.get('daily_rate', 0))})", self._money(receipt.get("base_amount", 0))),
+            row("Add-ons", self._money(receipt.get("addons_amount", 0))),
+            row("VAT (12%)", self._money(receipt.get("vat", 0))),
+            row("Total amount", self._money(receipt.get("total_price", 0)), True),
+        ]
+        if receipt.get("late_fee"):
+            lines.append(row("Late fee", self._money(receipt.get("late_fee", 0))))
+        if receipt.get("damage_fee"):
+            lines.append(row("Damage / fuel fee", self._money(receipt.get("damage_fee", 0))))
+        payments = receipt.get("payments") or []
+        if payments:
+            lines.append(ft.Divider(height=1, color=c["border"]))
+            for p in payments:
+                method_label = str(p.get("method", "")).replace("_", " ").upper()
+                ref = str(p.get("transaction_reference") or "—")
+                lines.append(row(f"Payment · {method_label}", f"{self._money(p.get('amount', 0))} · {ref}"))
+        if is_cancelled:
+            lines.append(row("Status", "Cancelled · no payment due", True, c["danger_text"]))
+        else:
+            lines.append(row(
+                "Balance due",
+                self._money(receipt.get("balance_due", 0)),
+                True,
+                c["warning_text"] if receipt.get("balance_due") else c["primary"],
+            ))
+        self.page.show_dialog(ft.AlertDialog(
+            modal=True,
+            scrollable=True,
+            bgcolor=c["card"],
+            shape=ft.RoundedRectangleBorder(radius=18),
+            title=ft.Row(spacing=8, controls=[
+                ft.Icon(ft.Icons.RECEIPT_LONG_OUTLINED, color=c["primary"], size=22),
+                ft.Text(f"Receipt {receipt.get('reference', '')}", color=c["text"], weight=ft.FontWeight.BOLD),
+            ]),
+            content=ft.Container(
+                width=self._dialog_width(440),
+                padding=14,
+                bgcolor=c["soft"],
+                border=ft.Border.all(1, c["border"]),
+                border_radius=12,
+                content=ft.Column(tight=True, spacing=7, controls=lines),
+            ),
+            actions=[ft.FilledButton("Close", on_click=lambda _e: self.page.pop_dialog(), style=ft.ButtonStyle(bgcolor=c["accent"], color=c["on_accent"]))],
+        ))
+
+    def _edit_reservation_dialog(self, reservation: dict[str, Any]) -> None:
         c = self.c
         start_field = DateField(
             c, "Pick-up date", str(reservation.get("start_date", "")),
@@ -720,18 +867,6 @@ class UserDashboard(SettingsPanel):
         end_field = DateField(
             c, "Return date", str(reservation.get("end_date", "")),
             date_format="%Y-%m-%d", plain=True,
-        )
-        pickup_loc = ft.Dropdown(
-            label="Pick-up branch",
-            value=reservation.get("pickup_location") if reservation.get("pickup_location") in LOCATIONS else LOCATIONS[0],
-            options=[ft.dropdown.Option(loc) for loc in LOCATIONS],
-            text_size=12, height=52, border=ft.InputBorder.NONE, border_radius=8, filled=True, fill_color=c["soft"],
-        )
-        dropoff_loc = ft.Dropdown(
-            label="Return branch",
-            value=reservation.get("dropoff_location") if reservation.get("dropoff_location") in LOCATIONS else LOCATIONS[0],
-            options=[ft.dropdown.Option(loc) for loc in LOCATIONS],
-            text_size=12, height=52, border=ft.InputBorder.NONE, border_radius=8, filled=True, fill_color=c["soft"],
         )
         note_field = self._field("Internal note", str(reservation.get("internal_note") or ""))
 
@@ -742,8 +877,6 @@ class UserDashboard(SettingsPanel):
                     {
                         "start_date": (start_field.value or "").strip(),
                         "end_date": (end_field.value or "").strip(),
-                        "pickup_location": pickup_loc.value,
-                        "dropoff_location": dropoff_loc.value,
                         "internal_note": (note_field.value or "").strip() or None,
                     },
                 )
@@ -760,8 +893,8 @@ class UserDashboard(SettingsPanel):
             bgcolor=c["card"],
             title=ft.Text(f"Edit {reservation.get('reference', 'Reservation')}", color=c["text"]),
             content=ft.Container(
-                width=440,
-                content=ft.Column(tight=True, spacing=10, controls=[start_field, end_field, pickup_loc, dropoff_loc, note_field]),
+                width=self._dialog_width(440),
+                content=ft.Column(tight=True, spacing=10, controls=[start_field, end_field, note_field]),
             ),
             actions=[
                 ft.TextButton("Cancel", on_click=lambda _e: self.page.pop_dialog()),
@@ -838,7 +971,7 @@ class UserDashboard(SettingsPanel):
             controls.append(ft.Text("Choose dates to check live availability.", size=10, color=p.muted))
         controls.append(CarBrowser(
             palette=p,
-            cars=self.cars,
+            cars=self._customer_cars(),
             state=self.browse_state,
             page=self.page,
             on_change=self._render_browse_cars,
@@ -849,6 +982,15 @@ class UserDashboard(SettingsPanel):
         ).build())
         self._mount_content(self._screen("Browse cars", controls))
         self.page.update()
+
+    def _customer_cars(self) -> list[dict[str, Any]]:
+        """Only show cars that have storage photos.
+
+        Six old test rows (Toyota Corolla, Honda CR-V, Hyundai Tucson) have
+        no storage photos and keep old reservation history. They stay in the
+        database, but customers do not see them in the fleet.
+        """
+        return [car for car in self.cars if car.get("image_gallery")]
 
     def _reset_browse_filters(self) -> None:
         self.browse_state.reset()
@@ -887,7 +1029,7 @@ class UserDashboard(SettingsPanel):
                 draft=draft,
                 api=self.api,
                 current_user=self.current_user,
-                cars=self.cars,
+                cars=self._customer_cars(),
                 on_created=self._reservation_created,
             )
             self._mount_content(self._screen(

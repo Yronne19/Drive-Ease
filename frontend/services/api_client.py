@@ -15,7 +15,7 @@ class ApiError(RuntimeError):
 
 class ApiClient:
     def __init__(self, base_url: str | None = None) -> None:
-        self.base_url = (base_url or os.getenv("API_BASE_URL", "http://127.0.0.1:8001")).rstrip("/")
+        self.base_url = (base_url or os.getenv("API_BASE_URL", "http://127.0.0.1:8000")).rstrip("/")
         self.access_token: str | None = None
 
     def _request(
@@ -154,6 +154,18 @@ class ApiClient:
 
     def create_payment(self, payload: dict[str, Any]) -> dict[str, Any]:
         return self._request("POST", "/payments", payload)
+
+    def pay_online(self, payload: dict[str, Any]) -> dict[str, Any]:
+        """Temporary static online payment (GCash or card, no gateway)."""
+        return self._request("POST", "/payments/online", payload)
+
+    def get_receipt(self, reservation_id: int) -> dict[str, Any]:
+        """Itemized receipt totals and payment history for a reservation."""
+        return self._request("GET", f"/reservations/{reservation_id}/receipt")
+
+    def track_reservation(self, reference: str) -> dict[str, Any]:
+        """Public booking tracker by receipt number."""
+        return self._request("GET", f"/reservations/track/{reference.strip().upper()}")
 
     def list_maintenance(self, car_id: int | None = None) -> list[dict[str, Any]]:
         params = {"car_id": car_id} if car_id is not None else None

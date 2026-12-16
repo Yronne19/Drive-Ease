@@ -3,15 +3,15 @@
 from __future__ import annotations
 
 from sqlalchemy import select
-from sqlalchemy.orm import Session
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.maintenance import MaintenanceRecord
 
 
 class MaintenanceRepository:
-    def get_all(
+    async def get_all(
         self,
-        db: Session,
+        db: AsyncSession,
         skip: int = 0,
         limit: int = 100,
         car_id: int | None = None,
@@ -22,13 +22,13 @@ class MaintenanceRepository:
         if car_id is not None:
             statement = statement.where(MaintenanceRecord.car_id == car_id)
         statement = statement.offset(skip).limit(limit)
-        return list(db.scalars(statement).all())
+        return list((await db.scalars(statement)).all())
 
-    def get_by_id(self, db: Session, record_id: int) -> MaintenanceRecord | None:
-        return db.get(MaintenanceRecord, record_id)
+    async def get_by_id(self, db: AsyncSession, record_id: int) -> MaintenanceRecord | None:
+        return await db.get(MaintenanceRecord, record_id)
 
-    def has_active_for_car(
-        self, db: Session, car_id: int, ignore_id: int | None = None
+    async def has_active_for_car(
+        self, db: AsyncSession, car_id: int, ignore_id: int | None = None
     ) -> bool:
         statement = select(MaintenanceRecord.id).where(
             MaintenanceRecord.car_id == car_id,
@@ -36,4 +36,4 @@ class MaintenanceRepository:
         )
         if ignore_id is not None:
             statement = statement.where(MaintenanceRecord.id != ignore_id)
-        return db.scalar(statement.limit(1)) is not None
+        return await db.scalar(statement.limit(1)) is not None

@@ -2,15 +2,13 @@
 fastapi==0.165.0
 # Uvicorn: the server that actually runs our FastAPI app.
 uvicorn==0.55.0
-# SQLAlchemy: the ORM. It lets us use Python classes instead of raw SQL.
-SQLAlchemy>=2.0,<3
+# SQLAlchemy: the async ORM. It lets us use Python classes instead of raw SQL.
+SQLAlchemy[asyncio]>=2.0,<3
+greenlet>=3.1
 # pydantic-settings: reads settings such as DATABASE_URL from the .env file.
 pydantic-settings==2.16.3
-# PyMySQL: the driver that lets SQLAlchemy connect to Laragon MySQL/MariaDB.
-<<<<<<< HEAD
+# PyMySQL + aiomysql: async MySQL/MariaDB driver for Laragon MySQL.
 PyMySQL==1.1.2
-=======
-PyMySQL==1.2.4
->>>>>>> ccd9a0486569edec8e235f76a15038f63cf22820
+aiomysql==0.3.2
 # cryptography is needed by PyMySQL for MySQL 8 authentication.
 cryptography>=42

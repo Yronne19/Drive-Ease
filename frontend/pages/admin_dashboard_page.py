@@ -178,7 +178,7 @@ class AdminDashboard(ConsoleShell):
         )
 
     def _new_booking_info(self, preselected_car: dict[str, Any] | None = None) -> None:
-        from utils.models import ADD_ONS, LOCATIONS
+        from utils.models import ADD_ONS
 
         self.load_users(force=True)
         self.load_cars(force=True)
@@ -289,12 +289,6 @@ class AdminDashboard(ConsoleShell):
         )
         start_time = TimeField(self.c, "Pick-up time", "09:00 AM", plain=True)
         end_time = TimeField(self.c, "Return time", "09:00 AM", plain=True)
-        pickup_drop = self._booking_dropdown(
-            "Pick-up branch", [(loc, loc) for loc in LOCATIONS], LOCATIONS[0]
-        )
-        dropoff_drop = self._booking_dropdown(
-            "Return branch", [(loc, loc) for loc in LOCATIONS], LOCATIONS[0]
-        )
         addon_checks = {
             addon.key: ft.Checkbox(
                 label=f"{addon.label} (+{self._money(addon.daily_price)}/day)", value=False
@@ -314,8 +308,6 @@ class AdminDashboard(ConsoleShell):
                 "car_id": int(car_drop.value or available_cars[0]["id"]),
                 "start_date": start,
                 "end_date": end,
-                "pickup_location": pickup_drop.value or LOCATIONS[0],
-                "dropoff_location": dropoff_drop.value or LOCATIONS[0],
                 "pickup_time": (start_time.value or "").strip() or None,
                 "dropoff_time": (end_time.value or "").strip() or None,
                 "addons": [k for k, box in addon_checks.items() if box.value],
@@ -363,9 +355,10 @@ class AdminDashboard(ConsoleShell):
                 return
             self.page.pop_dialog()
             self.load_reservations(force=True)
+            self.refresh()
             label = "Walk-in booking" if mode == "walkin" else "Booking"
             self.show_message(f"{label} {res.get('reference', '')} created.")
-            self.refresh()
+            self._receipt_dialog(res)
 
         self._form_dialog(
             icon=ft.Icons.ADD_ROAD,
@@ -377,7 +370,6 @@ class AdminDashboard(ConsoleShell):
                     car_drop,
                     self._form_row(start_field, end_field),
                     self._form_row(start_time, end_time),
-                    self._form_row(pickup_drop, dropoff_drop),
                 ], ft.Icons.DIRECTIONS_CAR_OUTLINED),
                 self._form_section("Extras & note", [
                     ft.Row(spacing=14, wrap=True, controls=list(addon_checks.values())),
@@ -1076,7 +1068,10 @@ class AdminDashboard(ConsoleShell):
             if item.get("status") in {"confirmed", "on_rent"} and str(item.get("end_date", "")) < today
         ]
         revenue = sum(money_value(item.get("grand_total") or item.get("total_price") or 0) for item in completed)
-        average_days = (sum(self._days(item) for item in completed) / len(completed)) if completed else 0
+        average_days = (
+            max(0, round(sum(self._days(item) for item in completed) / len(completed)))
+            if completed else 0
+        )
         counts: dict[int, int] = {}
         for item in completed:
             key = int(item.get("customer_id") or 0)
@@ -1104,7 +1099,7 @@ class AdminDashboard(ConsoleShell):
             self._metric_cards([
                 ("Completed rentals", str(len(completed)), "All time", c["positive_text"]),
                 ("Rental revenue", self._money(revenue), "From completed rentals", None),
-                ("Average duration", f"{average_days:.1f} days", "Per reservation", None),
+                ("Average duration", f"{average_days} day{'s' if average_days != 1 else ''}", "Per reservation", None),
                 ("Repeat customers", f"{repeat}%", "More than one completed rental", None),
             ]),
             self._surface(ft.Column(spacing=12, controls=[

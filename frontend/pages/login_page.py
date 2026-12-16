@@ -230,7 +230,7 @@ class LoginPage:
         )
 
         return ft.Container(
-            width=430,
+            width=max(300, min(430, int(self.page.width or 1200) - 48)),
             padding=32,
             bgcolor=self.CARD_BG,
             border=ft.Border.all(1, self.CARD_BORDER),

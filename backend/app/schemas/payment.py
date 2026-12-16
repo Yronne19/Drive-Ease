@@ -25,6 +25,18 @@ class PaymentCreate(BaseModel):
     notes: str | None = Field(default=None, max_length=300)
 
 
+class OnlinePaymentCreate(BaseModel):
+    """Temporary static online payment (GCash or credit/debit card, no gateway)."""
+
+    reservation_id: int = Field(..., gt=0)
+    method: str = Field(..., pattern="^(gcash|card)$")
+    gcash_phone: str | None = Field(default=None, max_length=30)
+    card_number: str | None = Field(default=None, max_length=30)
+    card_name: str | None = Field(default=None, max_length=100)
+    card_expiry: str | None = Field(default=None, max_length=10)
+    card_cvv: str | None = Field(default=None, max_length=5)
+
+
 class PaymentRead(BaseModel):
     id: int
     reservation_id: int

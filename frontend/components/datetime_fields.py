@@ -366,7 +366,7 @@ def _open_calendar_dialog(
             for name in ("Su", "Mo", "Tu", "We", "Th", "Fr", "Sa")
         ],
     )
-    width = max(270, min(316, int(page.width or 360) - 96))
+    width = max(230, min(316, int(page.width or 360) - 140))
     dialog = ft.AlertDialog(
         modal=True,
         scrollable=True,

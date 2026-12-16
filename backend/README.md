@@ -23,23 +23,29 @@ pip install -r requirements.txt
 uvicorn app.main:app --reload
 ```
 
-Tables are created in `drive_ease` on the first run. To load the sample
-accounts and fleet cars, run these from the `backend` folder:
+Tables are created in `drive_ease` on the first run. For a clean start:
 
 ```powershell
-python -m database.seed_users
-python -m database.seed_cars
+.\.venv\Scripts\python.exe database\reset_db.py
 ```
+
+`reset_db.py` drops all tables, recreates them, and seeds the 5 default
+accounts, the 23 cars with photos from `backend/storage`, and 2 add-ons.
+
+The backend is fully async (SQLAlchemy async engine + `aiomysql`). Dependencies:
+`pip install -r requirements.txt`. Logs are written to `backend/logs/driveease.log`
+(and the console): every request, every 4xx response, and full tracebacks for
+unexpected errors.
 
 Seed accounts (for local testing only):
 
 | Role | Email | Password |
 |---|---|---|
-| Admin | `admin@driveease.ph` | `Admin@DriveEase2026` |
+| Admin | `admin@driveease.ph` | ``Admin@DriveEase2026`` |
 | Staff | `staff@driveease.ph` | `Staff@DriveEase2026` |
 | Customer | `customer@driveease.ph` | `Customer@2026` |
 
-The API documentation is available at `http://127.0.0.1:8001/docs`.
+The API documentation is available at `http://127.0.0.1:8000/docs` (run with `uvicorn app.main:app --port 8000`).
 
 `database/laragon_setup.sql` creates the database. `database/drive_ease_schema.sql`
 is an optional full schema reference. The backend creates its own tables with
@@ -60,6 +66,9 @@ SQLAlchemy on startup, so you only need to create the empty `drive_ease` databas
 - `PUT/DELETE /reservations/{id}` — update or cancel an owned reservation; staff/admin can manage any reservation. DELETE marks a reservation as `cancelled` so rental history is preserved.
 - `GET /users` — staff/admin only. `GET/PUT /users/{id}` — the signed-in user or staff/admin. `DELETE /users/{id}` — staff/admin only and deactivates the account instead of removing rental history.
 - `GET/POST /payments` and `GET /payments/summary` — payment ledger.
+- `POST /payments/online` — temporary static online payment (`method`: `gcash` or `card`, no real gateway).
+- `GET /reservations/{id}/receipt` — itemized receipt data (charges, VAT, payments, balance).
+- `GET /reservations/track/{reference}` — public booking status lookup by receipt number.
 - `GET/POST/PUT /maintenance` — maintenance logs (list: staff/admin; create/update: admin).
 
 Monetary values are integer Philippine pesos inside the application and API. The SQLAlchemy money type converts them at the database boundary to `DECIMAL(..., 2)` columns, keeping storage/reporting compatible without using floating-point money arithmetic in the system.

@@ -53,6 +53,7 @@ class BrowseFilters:
 
     def __init__(self) -> None:
         self._favorites: set[int] = set()
+        self._ratings: dict[int, int] = {}
         self.paginator = Paginator(6)
         self.advanced_open = False
         self.reset()
@@ -108,6 +109,22 @@ class BrowseFilters:
             self._favorites.remove(car_id)
         else:
             self._favorites.add(car_id)
+
+    # ---------- ratings (kept for this session) ----------
+
+    def user_rating(self, car: dict[str, Any]) -> int | None:
+        return self._ratings.get(self.car_id(car))
+
+    def rate(self, car: dict[str, Any], score: int) -> None:
+        self._ratings[self.car_id(car)] = max(1, min(5, int(score)))
+
+    def rating(self, car: dict[str, Any]) -> float:
+        """Show the stored rating blended with the user's own score."""
+        base = float(car.get("rating") or 0)
+        score = self.user_rating(car)
+        if score is None:
+            return base
+        return round((base * 10 + score) / 11, 1)
 
     # ---------- filtering ----------
 

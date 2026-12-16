@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from datetime import datetime
-from typing import Callable
+from typing import Any, Callable
 
 import flet as ft
 
@@ -13,8 +13,8 @@ from components.reservation_form import ReservationForm
 from components.sidebar import Sidebar
 from components.summary_card import BookingSummaryCard
 from utils.models import ReservationDraft
-from utils.pricing import PricingCalculator
-from utils.models import VEHICLES, Vehicle
+from utils.pricing import PriceBreakdown, PricingCalculator
+from utils.models import ADD_ONS, PICKUP_CITY, VEHICLES, Vehicle
 from utils.formatters import money, money_value
 from services.api_client import ApiClient, ApiError
 
@@ -51,6 +51,11 @@ class ReservationPage:
             self.draft.driver_phone = self.current_user.get("phone") or ""
         self.form: ReservationForm | None = None
         self.summary: BookingSummaryCard | None = None
+
+    def _dialog_width(self, width: int) -> int:
+        """Shrink a dialog so it fits the current window width at any size."""
+        page_width = int(self.page.width or 1280)
+        return max(196, min(width, page_width - 144))
 
     # ----- lifecycle -----
 
@@ -122,7 +127,7 @@ class ReservationPage:
                 controls=[
                     ft.Text("Good to know", size=12, weight=ft.FontWeight.BOLD, color=p.text),
                     ft.Text(
-                        "Pay via GCash, Maya, bank transfer, card, or cash at pickup. Standard security deposit applies at handover.",
+                        "Pay online via GCash or credit/debit card (demo mode, no real charge), or pay cash at the Tagum City pick-up point.",
                         size=10,
                         color=p.muted,
                     ),
@@ -223,7 +228,7 @@ class ReservationPage:
 
         breakdown = self.pricing.calculate(draft.vehicle, draft.days, draft.addons)
         if self.api is None:
-            self.page.show_dialog(self._confirmation_dialog(draft, breakdown.total, "Preview"))
+            self._show_receipt(draft, breakdown, None)
             return
         try:
             pickup = self._to_iso(draft.pickup_date)
@@ -240,8 +245,6 @@ class ReservationPage:
                     "car_id": draft.vehicle_id,
                     "start_date": pickup,
                     "end_date": dropoff,
-                    "pickup_location": "",
-                    "dropoff_location": draft.dropoff_location,
                     "pickup_time": draft.pickup_time,
                     "dropoff_time": draft.dropoff_time,
                     "addons": sorted(draft.addons),
@@ -256,9 +259,7 @@ class ReservationPage:
             return
         if self.on_created is not None:
             self.on_created(reservation)
-        self.page.show_dialog(
-            self._confirmation_dialog(draft, money_value(reservation["total_price"]), reservation["reference"])
-        )
+        self._show_receipt(draft, breakdown, reservation)
 
     @staticmethod
     def _to_iso(value: str) -> str:
@@ -274,11 +275,148 @@ class ReservationPage:
         self.page.snack_bar.open = True
         self.page.update()
 
-    def _confirmation_dialog(self, draft: ReservationDraft, total: int, reference: str) -> ft.AlertDialog:
+    # ----- receipt and static online payment -----
+
+    @staticmethod
+    def _receipt_row(
+        p,
+        label: str,
+        value: str,
+        bold: bool = False,
+        value_color: str | None = None,
+    ) -> ft.Row:
+        return ft.Row(
+            vertical_alignment=ft.CrossAxisAlignment.START,
+            controls=[
+                ft.Text(label, size=11, color=p.muted, width=128),
+                ft.Text(
+                    value,
+                    size=11 if not bold else 12,
+                    weight=ft.FontWeight.BOLD if bold else ft.FontWeight.NORMAL,
+                    color=value_color or p.text,
+                    expand=True,
+                ),
+            ],
+        )
+
+    def _show_receipt(
+        self,
+        draft: ReservationDraft,
+        breakdown: PriceBreakdown,
+        reservation: dict[str, Any] | None,
+        payment: dict[str, Any] | None = None,
+    ) -> None:
+        """Show a receipt-style dialog after a reservation or payment."""
         p = self.theme.palette
-        dialog = ft.AlertDialog(
+        reservation = reservation or {}
+        reference = str(reservation.get("reference") or "PREVIEW")
+        total = money_value(reservation.get("total_price")) if reservation.get("total_price") is not None else breakdown.total
+        car = reservation.get("car") or {}
+        vehicle_name = f"{car.get('brand', '')} {car.get('model', '')}".strip() or draft.vehicle.name
+        plate = str(car.get("plate_number") or "").strip()
+        addon_labels = [addon.label for addon in ADD_ONS if addon.key in draft.addons]
+        paid = money_value(reservation.get("amount_paid")) if reservation else 0
+        is_paid = (payment is not None) or (paid >= total and total > 0)
+        is_cancelled = str(reservation.get("status", "")).lower() == "cancelled"
+        can_pay = (
+            payment is None
+            and self.api is not None
+            and bool(reservation.get("id"))
+            and not is_paid
+            and not is_cancelled
+            and total > 0
+        )
+        issued = datetime.now().strftime("%b %d, %Y %I:%M %p")
+        pickup_city = reservation.get("pickup_city") or PICKUP_CITY
+
+        if is_cancelled:
+            status_text, status_fg = "CANCELLED", "#B45D4A"
+        elif is_paid:
+            status_text, status_fg = "PAID", p.muted
+        else:
+            status_text, status_fg = "UNPAID", "#9B6A10"
+        status_bg = p.soft
+
+        lines: list[ft.Control] = [
+            ft.Row(
+                alignment=ft.MainAxisAlignment.SPACE_BETWEEN,
+                controls=[
+                    ft.Text("OFFICIAL RECEIPT", size=10, weight=ft.FontWeight.BOLD, color=p.muted),
+                    ft.Container(
+                        padding=ft.Padding.symmetric(horizontal=8, vertical=3),
+                        bgcolor=status_bg,
+                        border_radius=6,
+                        content=ft.Text(status_text, size=9, weight=ft.FontWeight.BOLD, color=status_fg),
+                    ),
+                ],
+            ),
+            self._receipt_row(p, "Receipt no.", reference, bold=True, value_color=p.primary),
+            self._receipt_row(p, "Issued", issued),
+            ft.Divider(height=1, color=p.border),
+            self._receipt_row(p, "Customer", draft.driver_name or "DriveEase member"),
+            self._receipt_row(p, "Contact", draft.driver_phone or "—"),
+            self._receipt_row(p, "Vehicle", f"{vehicle_name}{f' · {plate}' if plate else ''}"),
+            self._receipt_row(p, "Pick-up", f"{pickup_city}\n{draft.pickup_date} · {draft.pickup_time}"),
+            self._receipt_row(p, "Return", f"{pickup_city}\n{draft.dropoff_date} · {draft.dropoff_time}"),
+            self._receipt_row(p, "Add-ons", ", ".join(addon_labels) or "None"),
+            ft.Divider(height=1, color=p.border),
+            self._receipt_row(p, f"Base rental ({breakdown.days} × {money(draft.vehicle.price)})", money(breakdown.base)),
+            self._receipt_row(p, "Add-ons", money(breakdown.addons)),
+            self._receipt_row(p, "VAT (12%)", money(breakdown.taxes)),
+            self._receipt_row(p, "Total amount", money(total), bold=True),
+        ]
+        if payment is not None:
+            method_label = str(payment.get("method", "")).replace("_", " ").title() or "Online"
+            lines.extend([
+                ft.Divider(height=1, color=p.border),
+                self._receipt_row(p, "Payment method", f"{method_label} (online)"),
+                self._receipt_row(p, "Payment reference", str(payment.get("transaction_reference") or "—")),
+                self._receipt_row(p, "Amount paid", money(money_value(payment.get("amount") or total)), bold=True, value_color=p.primary),
+            ])
+        elif is_paid:
+            lines.extend([
+                ft.Divider(height=1, color=p.border),
+                self._receipt_row(p, "Amount paid", money(paid), bold=True, value_color=p.primary),
+            ])
+        elif is_cancelled:
+            lines.extend([
+                self._receipt_row(p, "Status", "Cancelled · no payment due", bold=True, value_color="#B45D4A"),
+            ])
+        else:
+            lines.extend([
+                self._receipt_row(p, "Balance due", money(max(0, total - paid)), bold=True, value_color="#9B6A10"),
+                ft.Text(
+                    "Online payment is in demo mode. No real money is charged.",
+                    size=9.5,
+                    color=p.muted,
+                ),
+            ])
+
+        receipt = ft.Container(
+            padding=14,
+            bgcolor=p.soft,
+            border=ft.Border.all(1, p.border),
+            border_radius=12,
+            content=ft.Column(tight=True, spacing=7, controls=lines),
+        )
+        actions: list[ft.Control] = []
+        if can_pay:
+            actions.append(ft.FilledButton(
+                "Pay online",
+                icon=ft.Icons.PAYMENT,
+                on_click=lambda _e: self._open_payment_dialog(draft, breakdown, reservation),
+                style=ft.ButtonStyle(bgcolor=p.accent, color=p.on_accent),
+            ))
+        actions.append(ft.TextButton(
+            "Done",
+            on_click=lambda _e: self.page.pop_dialog(),
+        ))
+
+        self.page.show_dialog(ft.AlertDialog(
             modal=True,
+            scrollable=True,
             bgcolor=p.card_bg,
+            shape=ft.RoundedRectangleBorder(radius=18),
             title=ft.Row(
                 spacing=10,
                 controls=[
@@ -286,32 +424,188 @@ class ReservationPage:
                     ft.Text("Reservation Confirmed!", weight=ft.FontWeight.BOLD, color=p.text),
                 ],
             ),
-            content=ft.Column(
-                tight=True,
-                spacing=8,
+            content=ft.Container(
+                width=self._dialog_width(460),
+                content=receipt,
+            ),
+            actions=actions,
+        ))
+
+    def _open_payment_dialog(
+        self,
+        draft: ReservationDraft,
+        breakdown: PriceBreakdown,
+        reservation: dict[str, Any],
+    ) -> None:
+        """Static online payment: records the payment without a real gateway."""
+        p = self.theme.palette
+        total = money_value(reservation.get("total_price") or breakdown.total)
+        self.page.pop_dialog()
+
+        method = ft.Dropdown(
+            label="Payment method",
+            value="gcash",
+            options=[
+                ft.dropdown.Option("gcash", "GCash"),
+                ft.dropdown.Option("card", "Credit / Debit card"),
+            ],
+            text_size=12,
+            height=52,
+            border=ft.InputBorder.NONE,
+            border_radius=8,
+            filled=True,
+            fill_color=p.soft,
+            color=p.text,
+        )
+        error_text = ft.Text("", size=10, color="#B45D4A")
+        fields_holder = ft.Column(tight=True, spacing=8, controls=[])
+        inputs: dict[str, ft.TextField] = {}
+
+        def show_error(message: str) -> None:
+            error_text.value = message
+            try:
+                if error_text.page is not None:
+                    error_text.update()
+            except RuntimeError:
+                pass
+
+        def field(label: str, hint: str, key: str) -> ft.TextField:
+            text_field = ft.TextField(
+                label=label,
+                hint_text=hint,
+                text_size=12,
+                height=50,
+                border_radius=8,
+                filled=True,
+                fill_color=p.soft,
+                border_color=p.border,
+                color=p.text,
+            )
+            inputs[key] = text_field
+            return text_field
+
+        def build_fields() -> list[ft.Control]:
+            inputs.clear()
+            if method.value == "card":
+                return [
+                    field("Card number", "4242 4242 4242 4242", "card_number"),
+                    field("Name on card", "JUAN DELA CRUZ", "card_name"),
+                    ft.Row(spacing=8, controls=[
+                        ft.Container(expand=True, content=field("Expiry (MM/YY)", "12/28", "expiry")),
+                        ft.Container(expand=True, content=field("CVV", "123", "cvv")),
+                    ]),
+                ]
+            return [field("GCash mobile number", "09XX XXX XXXX", "phone")]
+
+        def refresh_fields(event: ft.ControlEvent | None = None) -> None:
+            selected = getattr(event, "data", None)
+            if selected:
+                method.value = selected
+            fields_holder.controls = build_fields()
+            error_text.value = ""
+            try:
+                if fields_holder.page is not None:
+                    fields_holder.update()
+            except RuntimeError:
+                # Called before the dialog is shown; the values render on open.
+                pass
+
+        method.on_select = refresh_fields
+        refresh_fields()
+
+        def pay(_event: ft.ControlEvent) -> None:
+            method_value = method.value or "gcash"
+            error_text.value = ""
+            payload: dict[str, Any] = {
+                "reservation_id": int(reservation["id"]),
+                "method": method_value,
+            }
+            if method_value == "card":
+                number = "".join(ch for ch in (inputs["card_number"].value or "") if ch.isdigit())
+                if not (13 <= len(number) <= 19):
+                    show_error("Enter a valid card number (13 to 19 digits).")
+                    return
+                if not (inputs["card_name"].value or "").strip():
+                    show_error("Enter the name on the card.")
+                    return
+                expiry = (inputs["expiry"].value or "").strip()
+                month = expiry.split("/")[0] if "/" in expiry else ""
+                if not (len(expiry) == 5 and expiry[2] == "/" and month.isdigit() and 1 <= int(month) <= 12 and expiry[3:].isdigit()):
+                    show_error("Enter the card expiry date as MM/YY.")
+                    return
+                cvv = "".join(ch for ch in (inputs["cvv"].value or "") if ch.isdigit())
+                if len(cvv) not in (3, 4):
+                    show_error("Enter the 3-digit CVV.")
+                    return
+                payload.update({
+                    "card_number": number,
+                    "card_name": (inputs["card_name"].value or "").strip(),
+                    "card_expiry": expiry,
+                    "card_cvv": cvv,
+                })
+            else:
+                phone = "".join(ch for ch in (inputs["phone"].value or "") if ch.isdigit())
+                if not (len(phone) == 11 and phone.startswith("09")):
+                    show_error("Enter a valid GCash mobile number (09XXXXXXXXX).")
+                    return
+                payload["gcash_phone"] = phone
+            try:
+                payment = self.api.pay_online(payload)
+            except ApiError as exc:
+                show_error(str(exc))
+                return
+            updated = dict(reservation)
+            updated["amount_paid"] = money_value(reservation.get("amount_paid") or 0) + money_value(payment.get("amount") or total)
+            updated["payment_status"] = "paid"
+            self.page.pop_dialog()
+            self._show_receipt(draft, breakdown, updated, payment=payment)
+
+        content: list[ft.Control] = [
+            ft.Container(
+                padding=10,
+                bgcolor=p.soft,
+                border_radius=10,
+                content=ft.Row(
+                    spacing=8,
+                    vertical_alignment=ft.CrossAxisAlignment.START,
+                    controls=[
+                        ft.Icon(ft.Icons.INFO_OUTLINE, size=16, color=p.muted),
+                        ft.Text(
+                            "Demo payment only. This is a static payment screen with no real payment gateway, so no money is charged.",
+                            size=10,
+                            color=p.muted,
+                            expand=True,
+                        ),
+                    ],
+                ),
+            ),
+            ft.Row(
+                alignment=ft.MainAxisAlignment.SPACE_BETWEEN,
                 controls=[
-                    ft.Text(
-                        f"Booking Reference: {reference}",
-                        weight=ft.FontWeight.W_600,
-                        color=p.primary,
-                    ),
-                    ft.Text(f"Customer: {draft.driver_name}", color=p.text),
-                    ft.Text(f"Vehicle: {draft.vehicle.name} ({draft.days} days)", color=p.text),
-                    ft.Text(f"Route: {draft.route}", size=12, color=p.muted),
-                    ft.Text(
-                        f"Total amount: {money(total)}",
-                        size=16,
-                        weight=ft.FontWeight.BOLD,
-                        color=p.text,
-                    ),
+                    ft.Text("Amount due", size=11, color=p.muted),
+                    ft.Text(money(total), size=16, weight=ft.FontWeight.BOLD, color=p.text),
                 ],
             ),
+            method,
+            fields_holder,
+            error_text,
+        ]
+        self.page.show_dialog(ft.AlertDialog(
+            modal=True,
+            scrollable=True,
+            bgcolor=p.card_bg,
+            shape=ft.RoundedRectangleBorder(radius=18),
+            title=ft.Text("Online payment", weight=ft.FontWeight.BOLD, color=p.text),
+            content=ft.Container(
+                width=self._dialog_width(430),
+                content=ft.Column(tight=True, spacing=10, controls=content),
+            ),
             actions=[
+                ft.TextButton("Cancel", on_click=lambda _e: self.page.pop_dialog()),
                 ft.FilledButton(
-                    "Done",
-                    on_click=lambda _e: self.page.pop_dialog(),
-                        style=ft.ButtonStyle(bgcolor=p.accent, color=p.on_accent),
-                )
+                    f"Pay {money(total)}",
+                    on_click=pay,
+                    style=ft.ButtonStyle(bgcolor=p.accent, color=p.on_accent),
+                ),
             ],
-        )
-        return dialog
+        ))

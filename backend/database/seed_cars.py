@@ -1,13 +1,18 @@
+"""Seed the DriveEase fleet (Tagum City, Davao del Norte) from backend/storage photos."""
+
+from __future__ import annotations
+
+import asyncio
 from pathlib import Path
 from urllib.parse import quote
 
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
+
 from app.database.base import Base
 from app.database.connection import SessionLocal, engine
-from app.database.schema_sync import ensure_schema
 from app.models.addon import Addon
-from app.models.branch import Branch
 from app.models.car import Car
-
 
 # Metadata for every vehicle that ships with photos in backend/storage.
 # Keys match the folder names under backend/storage exactly.
@@ -37,61 +42,57 @@ CAR_METADATA = {
     "Toyota Wigo": ("Toyota", "Wigo", "Hatchback", "Manual", 5, 1600, 4.6),
 }
 
-SEED_BRANCHES = [
-    {"name": "Makati CBD Branch", "city": "Makati", "address": "Ayala Avenue, Makati City", "phone": "(02) 8555-0199"},
-    {"name": "NAIA Terminal 3 (Manila)", "city": "Pasay", "address": "NAIA Terminal 3, Pasay City", "phone": "(02) 8555-0200"},
-    {"name": "BGC Taguig Hub", "city": "Taguig", "address": "Bonifacio Global City, Taguig", "phone": "(02) 8555-0201"},
-    {"name": "Quezon City North", "city": "Quezon City", "address": "North Avenue, Quezon City", "phone": "(02) 8555-0202"},
-    {"name": "Cebu Mactan Airport", "city": "Lapu-Lapu", "address": "Mactan-Cebu International Airport", "phone": "(032) 555-0199"},
-]
-
 SEED_ADDONS = [
     {"code": "child_seat", "name": "Child safety seat", "daily_price": 250},
     {"code": "additional_driver", "name": "Additional driver", "daily_price": 350},
 ]
 
 
-def main() -> None:
-    Base.metadata.create_all(bind=engine)
-    ensure_schema(engine)
-    storage_dir = Path(__file__).resolve().parents[2] / "storage"
-    with SessionLocal() as db:
-        for values in SEED_BRANCHES:
-            if db.query(Branch).filter(Branch.name == values["name"]).first() is None:
-                db.add(Branch(**values))
-        for values in SEED_ADDONS:
-            if db.query(Addon).filter(Addon.code == values["code"]).first() is None:
-                db.add(Addon(**values))
-        db.flush()
-        branches = db.query(Branch).order_by(Branch.id).all()
+async def seed_cars(db: AsyncSession) -> int:
+    """Insert the fleet cars and add-ons that do not exist yet."""
+    for values in SEED_ADDONS:
+        existing = await db.scalar(select(Addon).where(Addon.code == values["code"]))
+        if existing is None:
+            db.add(Addon(**values))
+    await db.flush()
 
-        for index, (folder, meta) in enumerate(sorted(CAR_METADATA.items())):
-            brand, model, category, transmission, seats, price, rating = meta
-            plate = f"STO-{index + 1:04d}"
-            if db.query(Car).filter(Car.plate_number == plate).first() is not None:
-                continue
-            main_image = f"{folder}.jpg"
-            image_url = "/storage/" + quote(folder) + "/" + quote(main_image)
-            payload = {
-                "brand": brand,
-                "model": model,
-                "year": 2024,
-                "plate_number": plate,
-                "price_per_day": price,
-                "category": category,
-                "transmission": transmission,
-                "seats": seats,
-                "rating": rating,
-                "image_url": image_url,
-                "is_available": True,
-                "status": "available",
-            }
-            if branches:
-                payload["branch_id"] = branches[index % len(branches)].id
-            db.add(Car(**payload))
-        db.commit()
-    print(f"Seeded {len(CAR_METADATA)} storage-backed fleet cars.")
+    created = 0
+    for index, (folder, meta) in enumerate(sorted(CAR_METADATA.items())):
+        brand, model, category, transmission, seats, price, rating = meta
+        plate = f"STO-{index + 1:04d}"
+        if await db.scalar(select(Car).where(Car.plate_number == plate)) is not None:
+            continue
+        main_image = f"{folder}.jpg"
+        image_url = "/storage/" + quote(folder) + "/" + quote(main_image)
+        db.add(
+            Car(
+                brand=brand,
+                model=model,
+                year=2024,
+                plate_number=plate,
+                price_per_day=price,
+                category=category,
+                transmission=transmission,
+                seats=seats,
+                rating=rating,
+                image_url=image_url,
+                is_available=True,
+                status="available",
+            )
+        )
+        created += 1
+    await db.commit()
+    return created
+
+
+async def _main() -> None:
+    async with engine.begin() as conn:
+        await conn.run_sync(Base.metadata.create_all)
+    async with SessionLocal() as db:
+        created = await seed_cars(db)
+    await engine.dispose()
+    print(f"Seeded {created} storage-backed fleet cars (total defined: {len(CAR_METADATA)}).")
 
 
 if __name__ == "__main__":
-    main()
+    asyncio.run(_main())

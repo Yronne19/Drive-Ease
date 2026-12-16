@@ -42,9 +42,8 @@ VEHICLES: tuple[Vehicle, ...] = (
     Vehicle("Toyota Innova 2.8 E", "Van", "Automatic", "7 seats", 3800, "4.9"),
 )
 
-LOCATIONS: tuple[str, ...] = (
-    "Tagum City Davao Del Norte",
-)
+# DriveEase has one pick-up and return point: Tagum City, Davao del Norte.
+PICKUP_CITY = "Tagum City, Davao del Norte"
 
 ADD_ONS: tuple[AddOn, ...] = (
     AddOn("child_seat", "Child safety seat", 250),
@@ -77,8 +76,6 @@ class ReservationDraft:
     vehicle_name: str = VEHICLES[0].name
     vehicle_id: int | None = None
     vehicle_data: Vehicle | None = field(default=None, repr=False)
-    pickup_location: str = LOCATIONS[0]
-    dropoff_location: str = LOCATIONS[0]
     pickup_date: str = field(
         default_factory=lambda: (date.today() + timedelta(days=1)).strftime("%b %d, %Y")
     )
@@ -100,7 +97,7 @@ class ReservationDraft:
 
     @property
     def route(self) -> str:
-        return f"{self.pickup_location} → {self.dropoff_location}"
+        return PICKUP_CITY
 
     @property
     def dates(self) -> str:

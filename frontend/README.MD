@@ -67,7 +67,7 @@ Create a `.env` file if required by the project.
 Example:
 
 ```env
-API_BASE_URL=http://127.0.0.1:8001
+API_BASE_URL=http://127.0.0.1:8000
 ```
 
 Ask the backend developer for the correct API URL.

@@ -123,7 +123,7 @@ class RegisterPage:
     def _brand_panel(self) -> ft.Container:
         perks = (
             ("Instant date-aware booking", "See real-time vehicle availability before you reserve."),
-            ("Flexible PH payment options", "Pay online via GCash, Maya, Bank Transfer, or Cash at pickup."),
+            ("Flexible PH payment options", "Pay online via GCash or credit/debit card, or pay cash at the Tagum City pick-up point."),
             ("Manage trips in one place", "Edit upcoming reservations, view receipts, and earn reward points."),
         )
         return ft.Container(
@@ -165,7 +165,7 @@ class RegisterPage:
                         color=BRAND_LIME,
                     ),
                     ft.Text(
-                        "Create your free DriveEase account to browse verified vehicles, pick your branch, and track every booking.",
+                        "Create your free DriveEase account to browse verified vehicles, reserve in Tagum City, and track every booking.",
                         size=12.5,
                         color=BRAND_MUTED_DARK,
                     ),
@@ -238,7 +238,7 @@ class RegisterPage:
         )
 
         return ft.Container(
-            width=480,
+            width=max(300, min(480, int(self.page.width or 1200) - 48)),
             padding=30,
             bgcolor=self.CARD_BG,
             border=ft.Border.all(1, self.CARD_BORDER),

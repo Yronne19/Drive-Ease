@@ -1,0 +1,369 @@
+2026-12-16 07:53:47 | INFO     | driveease | Logging ready. File: C:\Users\Dell\OneDrive\Desktop\Template\Drive-Ease\backend\logs\driveease.log (level INFO)
+2026-12-16 07:53:47 | INFO     | driveease.api | DriveEase API started. Service area: Tagum City, Davao del Norte
+2026-12-16 07:54:14 | INFO     | driveease | Logging ready. File: C:\Users\Dell\OneDrive\Desktop\Template\Drive-Ease\backend\logs\driveease.log (level INFO)
+2026-12-16 07:54:14 | INFO     | driveease.api | DriveEase API started. Service area: Tagum City, Davao del Norte
+2026-12-16 07:54:14 | INFO     | driveease.api | DriveEase API stopped
+2026-12-16 07:54:16 | INFO     | driveease.api | GET / -> 200 (49.9 ms) client=127.0.0.1
+2026-12-16 07:54:17 | INFO     | driveease.api | GET / -> 200 (1.0 ms) client=127.0.0.1
+2026-12-16 07:54:17 | INFO     | driveease.auth | Login success id=5 role=customer
+2026-12-16 07:54:17 | INFO     | driveease.api | POST /auth/login -> 200 (240.2 ms) client=127.0.0.1
+2026-12-16 07:54:17 | INFO     | driveease.api | GET /cars -> 200 (38.4 ms) client=127.0.0.1
+2026-12-16 07:54:17 | INFO     | driveease.reservations | Reservation created id=1 ref=DRV-1A5A3DFB car=1 customer=5 total=29400 days=3
+2026-12-16 07:54:17 | INFO     | driveease.api | POST /reservations -> 201 (32.9 ms) client=127.0.0.1
+2026-12-16 07:54:17 | INFO     | driveease.api | GET /reservations/1/receipt -> 200 (18.5 ms) client=127.0.0.1
+2026-12-16 07:54:17 | WARNING  | driveease.api | POST /payments/online -> 422 (5.1 ms) client=127.0.0.1
+2026-12-16 07:54:17 | WARNING  | driveease.api | POST /payments/online -> 422 (3.7 ms) client=127.0.0.1
+2026-12-16 07:54:17 | INFO     | driveease.payments | Online demo payment id=1 reservation=DRV-1A5A3DFB method=gcash amount=29400 ref=DEMO-FB6D8298
+2026-12-16 07:54:17 | INFO     | driveease.api | POST /payments/online -> 201 (22.0 ms) client=127.0.0.1
+2026-12-16 07:54:17 | WARNING  | driveease.api | POST /payments/online -> 409 (8.7 ms) client=127.0.0.1
+2026-12-16 07:54:17 | INFO     | driveease.api | GET /reservations/1/receipt -> 200 (17.3 ms) client=127.0.0.1
+2026-12-16 07:54:17 | INFO     | driveease.api | GET /reservations/track/DRV-1A5A3DFB -> 200 (6.6 ms) client=127.0.0.1
+2026-12-16 07:54:17 | INFO     | driveease.auth | Login success id=3 role=staff
+2026-12-16 07:54:17 | INFO     | driveease.api | POST /auth/login -> 200 (172.7 ms) client=127.0.0.1
+2026-12-16 07:54:17 | INFO     | driveease.reservations | Vehicle checked out reservation=1 ref=DRV-1A5A3DFB car=STO-0001 staff=3
+2026-12-16 07:54:17 | INFO     | driveease.api | POST /reservations/1/checkout -> 200 (26.4 ms) client=127.0.0.1
+2026-12-16 07:54:17 | INFO     | driveease.reservations | Vehicle returned reservation=1 ref=DRV-1A5A3DFB car=STO-0001 late_fee=0 damage_fee=0 paid=29400
+2026-12-16 07:54:17 | INFO     | driveease.api | POST /reservations/1/return -> 200 (21.0 ms) client=127.0.0.1
+2026-12-16 07:54:17 | INFO     | driveease.api | GET /payments/summary -> 200 (16.7 ms) client=127.0.0.1
+2026-12-16 07:54:17 | INFO     | driveease.auth | Login success id=1 role=admin
+2026-12-16 07:54:17 | INFO     | driveease.api | POST /auth/login -> 200 (214.4 ms) client=127.0.0.1
+2026-12-16 07:54:17 | INFO     | driveease.api | GET /users -> 200 (4.7 ms) client=127.0.0.1
+2026-12-16 07:54:17 | INFO     | driveease.api | GET /dashboard/overview -> 200 (25.5 ms) client=127.0.0.1
+2026-12-16 07:59:48 | INFO     | driveease | Logging ready. File: C:\Users\Dell\OneDrive\Desktop\Template\Drive-Ease\backend\logs\driveease.log (level INFO)
+2026-12-16 07:59:49 | INFO     | driveease.api | DriveEase API started. Service area: Tagum City, Davao del Norte
+2026-12-16 08:00:35 | WARNING  | driveease.auth | Failed login attempt for email=testing@gmail.com
+2026-12-16 08:00:35 | WARNING  | driveease.api | POST /auth/login -> 401 (108.9 ms) client=127.0.0.1
+2026-12-16 08:00:57 | INFO     | driveease.auth | Customer registered id=6 email=testing@gmail.com
+2026-12-16 08:00:57 | INFO     | driveease.api | POST /auth/register -> 201 (271.3 ms) client=127.0.0.1
+2026-12-16 08:00:57 | INFO     | driveease.api | GET /dashboard/overview -> 200 (36.7 ms) client=127.0.0.1
+2026-12-16 08:00:57 | INFO     | driveease.api | GET /reservations -> 200 (15.0 ms) client=127.0.0.1
+2026-12-16 08:00:59 | INFO     | driveease.api | GET /reservations -> 200 (4.3 ms) client=127.0.0.1
+2026-12-16 08:01:00 | INFO     | driveease.api | GET /cars -> 200 (44.7 ms) client=127.0.0.1
+2026-12-16 08:01:04 | INFO     | driveease.api | GET /cars -> 200 (30.8 ms) client=127.0.0.1
+2026-12-16 08:01:05 | INFO     | driveease.api | GET /storage/BMW 5 Series/BMW 5 Series.jpg -> 200 (126.7 ms) client=127.0.0.1
+2026-12-16 08:01:05 | INFO     | driveease.api | GET /storage/Ford Ranger/Ford Ranger.jpg -> 200 (125.2 ms) client=127.0.0.1
+2026-12-16 08:01:05 | INFO     | driveease.api | GET /storage/Ford Mustang/Ford Mustang.jpg -> 200 (127.0 ms) client=127.0.0.1
+2026-12-16 08:01:05 | INFO     | driveease.api | GET /storage/BYD Atto 3/BYD Atto 3.jpg -> 200 (129.5 ms) client=127.0.0.1
+2026-12-16 08:01:05 | INFO     | driveease.api | GET /storage/Ford Everest/Ford Everest.jpg -> 200 (128.5 ms) client=127.0.0.1
+2026-12-16 08:01:05 | INFO     | driveease.api | GET /storage/Honda Accord/Honda Accord.jpg -> 200 (128.9 ms) client=127.0.0.1
+2026-12-16 08:01:06 | INFO     | driveease.api | GET /storage/BMW 5 Series/BMW 5 Series Front.jpg -> 200 (2.0 ms) client=127.0.0.1
+2026-12-16 08:01:07 | INFO     | driveease.api | GET /storage/BMW 5 Series/BMW 5 Series Side.jpg -> 200 (3.5 ms) client=127.0.0.1
+2026-12-16 08:01:07 | INFO     | driveease.api | GET /storage/BMW 5 Series/BMW 5 Series Trunk.jpg -> 200 (2.2 ms) client=127.0.0.1
+2026-12-16 08:01:09 | INFO     | driveease.api | GET /storage/BMW 5 Series/BMW 5 Series Interior.jpg -> 200 (3.4 ms) client=127.0.0.1
+2026-12-16 08:01:12 | INFO     | driveease.api | GET /storage/BYD Atto 3/BYD Atto 3 Front.jpg -> 200 (3.1 ms) client=127.0.0.1
+2026-12-16 08:01:12 | INFO     | driveease.api | GET /storage/BYD Atto 3/BYD Atto 3 Side.jpg -> 200 (4.1 ms) client=127.0.0.1
+2026-12-16 08:01:12 | INFO     | driveease.api | GET /storage/BYD Atto 3/BYD Atto 3 Trunk.jpg -> 200 (3.7 ms) client=127.0.0.1
+2026-12-16 08:01:13 | INFO     | driveease.api | GET /storage/BYD Atto 3/BYD Atto 3 Interior.jpg -> 200 (3.3 ms) client=127.0.0.1
+2026-12-16 08:01:14 | INFO     | driveease.api | GET /storage/Ford Everest/Ford Everest Front.jpg -> 200 (3.2 ms) client=127.0.0.1
+2026-12-16 08:01:15 | INFO     | driveease.api | GET /storage/Ford Everest/Ford Everest Side.jpg -> 200 (5.0 ms) client=127.0.0.1
+2026-12-16 08:01:15 | INFO     | driveease.api | GET /storage/Ford Everest/Ford Everest Trunk.jpg -> 200 (3.5 ms) client=127.0.0.1
+2026-12-16 08:01:16 | INFO     | driveease.api | GET /storage/Ford Everest/Ford Everest Interior.jpg -> 200 (3.2 ms) client=127.0.0.1
+2026-12-16 08:01:22 | INFO     | driveease.api | GET /storage/Honda Civic/Honda Civic.jpg -> 200 (10.0 ms) client=127.0.0.1
+2026-12-16 08:01:22 | INFO     | driveease.api | GET /storage/Jeep Wrangler/Jeep Wrangler.jpg -> 200 (11.0 ms) client=127.0.0.1
+2026-12-16 08:01:22 | INFO     | driveease.api | GET /storage/Kia Carnival/Kia Carnival.jpg -> 200 (13.9 ms) client=127.0.0.1
+2026-12-16 08:01:22 | INFO     | driveease.api | GET /storage/Mazda 6/Mazda 6.jpg -> 200 (14.8 ms) client=127.0.0.1
+2026-12-16 08:01:22 | INFO     | driveease.api | GET /storage/Mazda MX-5/Mazda MX-5.jpg -> 200 (15.8 ms) client=127.0.0.1
+2026-12-16 08:01:22 | INFO     | driveease.api | GET /storage/Mercedes Benz E-Class/Mercedes Benz E-Class.jpg -> 200 (16.5 ms) client=127.0.0.1
+2026-12-16 08:01:32 | INFO     | driveease.api | GET /storage/Mitsubishi Xpander/Mitsubishi Xpander.jpg -> 200 (4.3 ms) client=127.0.0.1
+2026-12-16 08:01:32 | INFO     | driveease.api | GET /storage/Toyota Fortuner/Toyota Fortuner.jpg -> 200 (4.8 ms) client=127.0.0.1
+2026-12-16 08:02:55 | INFO     | driveease.reservations | Reservation created id=1 ref=DRV-4ED69403 car=14 customer=6 total=10752 days=3
+2026-12-16 08:02:55 | INFO     | driveease.api | POST /reservations -> 201 (38.0 ms) client=127.0.0.1
+2026-12-16 08:03:33 | INFO     | driveease.api | DriveEase API stopped
+2026-12-16 08:04:40 | INFO     | driveease | Logging ready. File: C:\Users\Dell\OneDrive\Desktop\Template\Drive-Ease\backend\logs\driveease.log (level INFO)
+2026-12-16 08:04:41 | INFO     | driveease.api | DriveEase API started. Service area: Tagum City, Davao del Norte
+2026-12-16 08:04:57 | INFO     | driveease.auth | Login success id=6 role=customer
+2026-12-16 08:04:57 | INFO     | driveease.api | POST /auth/login -> 200 (233.6 ms) client=127.0.0.1
+2026-12-16 08:04:57 | INFO     | driveease.api | GET /dashboard/overview -> 200 (28.0 ms) client=127.0.0.1
+2026-12-16 08:04:57 | INFO     | driveease.api | GET /reservations -> 200 (9.8 ms) client=127.0.0.1
+2026-12-16 08:05:02 | INFO     | driveease.api | GET /reservations -> 200 (7.0 ms) client=127.0.0.1
+2026-12-16 08:05:05 | INFO     | driveease.api | GET /reservations/1/receipt -> 200 (13.3 ms) client=127.0.0.1
+2026-12-16 08:05:28 | INFO     | driveease.payments | Online demo payment id=1 reservation=DRV-4ED69403 method=gcash amount=10752 ref=DEMO-B16BA158
+2026-12-16 08:05:28 | INFO     | driveease.api | POST /payments/online -> 201 (32.7 ms) client=127.0.0.1
+2026-12-16 08:05:28 | INFO     | driveease.api | GET /reservations -> 200 (8.5 ms) client=127.0.0.1
+2026-12-16 08:05:28 | INFO     | driveease.api | GET /reservations -> 200 (10.0 ms) client=127.0.0.1
+2026-12-16 08:05:28 | INFO     | driveease.api | GET /reservations/1/receipt -> 200 (24.1 ms) client=127.0.0.1
+2026-12-16 08:05:52 | INFO     | driveease.api | GET /reservations/1/receipt -> 200 (15.7 ms) client=127.0.0.1
+2026-12-16 08:06:08 | INFO     | driveease.api | GET /reservations -> 200 (8.2 ms) client=127.0.0.1
+2026-12-16 08:06:10 | INFO     | driveease.api | GET /cars -> 200 (37.8 ms) client=127.0.0.1
+2026-12-16 08:06:10 | INFO     | driveease.api | GET /storage/BMW 5 Series/BMW 5 Series.jpg -> 200 (107.3 ms) client=127.0.0.1
+2026-12-16 08:06:10 | INFO     | driveease.api | GET /storage/BYD Atto 3/BYD Atto 3.jpg -> 200 (107.6 ms) client=127.0.0.1
+2026-12-16 08:06:10 | INFO     | driveease.api | GET /storage/Ford Everest/Ford Everest.jpg -> 200 (108.5 ms) client=127.0.0.1
+2026-12-16 08:06:10 | INFO     | driveease.api | GET /storage/Ford Ranger/Ford Ranger.jpg -> 200 (107.4 ms) client=127.0.0.1
+2026-12-16 08:06:10 | INFO     | driveease.api | GET /storage/Honda Accord/Honda Accord.jpg -> 200 (107.9 ms) client=127.0.0.1
+2026-12-16 08:06:10 | INFO     | driveease.api | GET /storage/Ford Mustang/Ford Mustang.jpg -> 200 (108.3 ms) client=127.0.0.1
+2026-12-16 08:06:12 | INFO     | driveease.api | GET /storage/Ford Ranger/Ford Ranger Front.jpg -> 200 (2.5 ms) client=127.0.0.1
+2026-12-16 08:06:12 | INFO     | driveease.api | GET /storage/Ford Ranger/Ford Ranger Side.jpg -> 200 (3.2 ms) client=127.0.0.1
+2026-12-16 08:06:12 | INFO     | driveease.api | GET /storage/Ford Ranger/Ford Ranger Trunk.jpg -> 200 (2.0 ms) client=127.0.0.1
+2026-12-16 08:06:13 | INFO     | driveease.api | GET /storage/Ford Ranger/Ford Ranger Interior.jpg -> 200 (2.9 ms) client=127.0.0.1
+2026-12-16 08:06:36 | INFO     | driveease.api | GET /cars -> 200 (30.7 ms) client=127.0.0.1
+2026-12-16 08:06:40 | INFO     | driveease.api | GET /payments/summary -> 200 (18.7 ms) client=127.0.0.1
+2026-12-16 08:07:16 | WARNING  | driveease.api | POST /auth/register -> 409 (5.2 ms) client=127.0.0.1
+2026-12-16 08:07:44 | INFO     | driveease.auth | Login success id=1 role=admin
+2026-12-16 08:07:44 | INFO     | driveease.api | POST /auth/login -> 200 (181.7 ms) client=127.0.0.1
+2026-12-16 08:07:44 | INFO     | driveease.api | GET /reservations -> 200 (10.0 ms) client=127.0.0.1
+2026-12-16 08:07:44 | INFO     | driveease.api | GET /cars -> 200 (27.3 ms) client=127.0.0.1
+2026-12-16 08:07:44 | INFO     | driveease.api | GET /payments/summary -> 200 (17.2 ms) client=127.0.0.1
+2026-12-16 08:07:50 | INFO     | driveease.api | GET /reservations -> 200 (6.8 ms) client=127.0.0.1
+2026-12-16 08:07:54 | INFO     | driveease.api | GET /reservations -> 200 (7.9 ms) client=127.0.0.1
+2026-12-16 08:07:54 | INFO     | driveease.api | GET /reservations -> 200 (6.7 ms) client=127.0.0.1
+2026-12-16 08:08:36 | INFO     | driveease.reservations | Reservation updated id=1 ref=DRV-4ED69403 status=confirmed total=10752
+2026-12-16 08:08:36 | INFO     | driveease.api | PUT /reservations/1 -> 200 (49.7 ms) client=127.0.0.1
+2026-12-16 08:08:36 | INFO     | driveease.api | GET /reservations -> 200 (12.5 ms) client=127.0.0.1
+2026-12-16 08:08:36 | INFO     | driveease.api | GET /reservations -> 200 (15.6 ms) client=127.0.0.1
+2026-12-16 08:09:17 | INFO     | driveease.reservations | Vehicle checked out reservation=1 ref=DRV-4ED69403 car=STO-0014 staff=1
+2026-12-16 08:09:17 | INFO     | driveease.api | POST /reservations/1/checkout -> 200 (26.8 ms) client=127.0.0.1
+2026-12-16 08:09:17 | INFO     | driveease.api | GET /reservations -> 200 (8.9 ms) client=127.0.0.1
+2026-12-16 08:09:17 | INFO     | driveease.api | GET /cars -> 200 (35.4 ms) client=127.0.0.1
+2026-12-16 08:09:17 | INFO     | driveease.api | GET /reservations -> 200 (12.0 ms) client=127.0.0.1
+2026-12-16 08:09:29 | INFO     | driveease.api | GET /cars -> 200 (30.8 ms) client=127.0.0.1
+2026-12-16 08:09:29 | INFO     | driveease.api | GET /maintenance -> 200 (6.4 ms) client=127.0.0.1
+2026-12-16 08:09:33 | INFO     | driveease.api | GET /cars -> 200 (28.0 ms) client=127.0.0.1
+2026-12-16 08:09:34 | INFO     | driveease.api | GET /payments -> 200 (7.9 ms) client=127.0.0.1
+2026-12-16 08:09:34 | INFO     | driveease.api | GET /payments/summary -> 200 (12.0 ms) client=127.0.0.1
+2026-12-16 08:09:34 | INFO     | driveease.api | GET /reservations -> 200 (5.9 ms) client=127.0.0.1
+2026-12-16 08:09:51 | INFO     | driveease.api | GET /reservations -> 200 (6.3 ms) client=127.0.0.1
+2026-12-16 08:09:53 | INFO     | driveease.api | GET /cars -> 200 (27.9 ms) client=127.0.0.1
+2026-12-16 08:09:53 | INFO     | driveease.api | GET /maintenance -> 200 (3.5 ms) client=127.0.0.1
+2026-12-16 08:09:53 | INFO     | driveease.api | GET /reservations -> 200 (15.4 ms) client=127.0.0.1
+2026-12-16 08:10:01 | INFO     | driveease.reservations | Vehicle returned reservation=1 ref=DRV-4ED69403 car=STO-0014 late_fee=0 damage_fee=0 paid=10752
+2026-12-16 08:10:01 | INFO     | driveease.api | POST /reservations/1/return -> 200 (46.6 ms) client=127.0.0.1
+2026-12-16 08:10:01 | INFO     | driveease.api | GET /reservations -> 200 (11.7 ms) client=127.0.0.1
+2026-12-16 08:10:01 | INFO     | driveease.api | GET /cars -> 200 (41.6 ms) client=127.0.0.1
+2026-12-16 08:10:01 | INFO     | driveease.api | GET /reservations -> 200 (10.1 ms) client=127.0.0.1
+2026-12-16 08:10:04 | INFO     | driveease.api | GET /reservations -> 200 (6.3 ms) client=127.0.0.1
+2026-12-16 08:10:04 | INFO     | driveease.api | GET /cars -> 200 (35.5 ms) client=127.0.0.1
+2026-12-16 08:10:04 | INFO     | driveease.api | GET /payments/summary -> 200 (15.8 ms) client=127.0.0.1
+2026-12-16 08:10:06 | INFO     | driveease.api | GET /reservations -> 200 (6.0 ms) client=127.0.0.1
+2026-12-16 08:10:07 | INFO     | driveease.api | GET /cars -> 200 (22.2 ms) client=127.0.0.1
+2026-12-16 08:10:07 | INFO     | driveease.api | GET /maintenance -> 200 (3.5 ms) client=127.0.0.1
+2026-12-16 08:10:08 | INFO     | driveease.api | GET /cars -> 200 (26.5 ms) client=127.0.0.1
+2026-12-16 08:10:09 | INFO     | driveease.api | GET /payments -> 200 (10.9 ms) client=127.0.0.1
+2026-12-16 08:10:09 | INFO     | driveease.api | GET /payments/summary -> 200 (13.5 ms) client=127.0.0.1
+2026-12-16 08:10:09 | INFO     | driveease.api | GET /reservations -> 200 (6.2 ms) client=127.0.0.1
+2026-12-16 08:10:17 | INFO     | driveease.api | GET /reservations -> 200 (5.0 ms) client=127.0.0.1
+2026-12-16 08:10:19 | INFO     | driveease.api | GET /users -> 200 (4.8 ms) client=127.0.0.1
+2026-12-16 08:10:20 | INFO     | driveease.api | GET /reservations -> 200 (7.3 ms) client=127.0.0.1
+2026-12-16 08:11:32 | INFO     | driveease.api | GET /users -> 200 (4.3 ms) client=127.0.0.1
+2026-12-16 08:11:36 | INFO     | driveease.api | GET /users -> 200 (3.7 ms) client=127.0.0.1
+2026-12-16 08:12:03 | INFO     | driveease.auth | Login success id=3 role=staff
+2026-12-16 08:12:03 | INFO     | driveease.api | POST /auth/login -> 200 (277.1 ms) client=127.0.0.1
+2026-12-16 08:12:03 | INFO     | driveease.api | GET /reservations -> 200 (8.1 ms) client=127.0.0.1
+2026-12-16 08:12:03 | INFO     | driveease.api | GET /cars -> 200 (41.1 ms) client=127.0.0.1
+2026-12-16 08:12:10 | INFO     | driveease.api | GET /reservations -> 200 (6.0 ms) client=127.0.0.1
+2026-12-16 08:12:13 | INFO     | driveease.api | GET /reservations -> 200 (6.9 ms) client=127.0.0.1
+2026-12-16 08:12:20 | INFO     | driveease.api | GET /cars -> 200 (38.3 ms) client=127.0.0.1
+2026-12-16 08:12:20 | INFO     | driveease.api | GET /maintenance -> 200 (5.0 ms) client=127.0.0.1
+2026-12-16 08:12:20 | INFO     | driveease.api | GET /reservations -> 200 (7.5 ms) client=127.0.0.1
+2026-12-16 08:12:21 | INFO     | driveease.api | GET /users -> 200 (4.6 ms) client=127.0.0.1
+2026-12-16 08:12:24 | INFO     | driveease.api | GET /users -> 200 (3.9 ms) client=127.0.0.1
+2026-12-16 08:12:24 | INFO     | driveease.api | GET /cars -> 200 (25.7 ms) client=127.0.0.1
+2026-12-16 08:12:24 | INFO     | driveease.api | GET /maintenance -> 200 (3.4 ms) client=127.0.0.1
+2026-12-16 08:12:24 | INFO     | driveease.api | GET /reservations -> 200 (6.9 ms) client=127.0.0.1
+2026-12-16 08:12:26 | INFO     | driveease.api | GET /reservations -> 200 (5.6 ms) client=127.0.0.1
+2026-12-16 08:12:27 | INFO     | driveease.api | GET /reservations -> 200 (7.2 ms) client=127.0.0.1
+2026-12-16 08:12:28 | INFO     | driveease.api | GET /reservations -> 200 (6.1 ms) client=127.0.0.1
+2026-12-16 08:12:28 | INFO     | driveease.api | GET /cars -> 200 (32.6 ms) client=127.0.0.1
+2026-12-16 08:12:30 | INFO     | driveease.api | GET /reservations -> 200 (8.8 ms) client=127.0.0.1
+2026-12-16 08:12:32 | INFO     | driveease.api | GET /reservations -> 200 (5.5 ms) client=127.0.0.1
+2026-12-16 08:13:05 | INFO     | driveease.api | GET /reservations -> 200 (6.6 ms) client=127.0.0.1
+2026-12-16 08:13:06 | INFO     | driveease.api | GET /cars -> 200 (29.3 ms) client=127.0.0.1
+2026-12-16 08:13:06 | INFO     | driveease.api | GET /maintenance -> 200 (4.5 ms) client=127.0.0.1
+2026-12-16 08:13:06 | INFO     | driveease.api | GET /reservations -> 200 (7.3 ms) client=127.0.0.1
+2026-12-16 08:13:07 | INFO     | driveease.api | GET /users -> 200 (4.1 ms) client=127.0.0.1
+2026-12-16 08:13:42 | WARNING  | driveease.api | PUT /users/3 -> 403 (10.1 ms) client=127.0.0.1
+2026-12-16 08:13:48 | WARNING  | driveease.api | PUT /users/3 -> 403 (7.1 ms) client=127.0.0.1
+2026-12-16 08:13:51 | INFO     | driveease.api | GET /users -> 200 (3.8 ms) client=127.0.0.1
+2026-12-16 08:13:55 | WARNING  | driveease.api | PUT /users/3 -> 403 (4.8 ms) client=127.0.0.1
+2026-12-16 08:14:10 | INFO     | driveease.api | GET /users -> 200 (4.1 ms) client=127.0.0.1
+2026-12-16 08:14:27 | INFO     | driveease.api | GET /reservations -> 200 (9.1 ms) client=127.0.0.1
+2026-12-16 08:15:21 | INFO     | driveease.api | GET /reservations -> 200 (7.2 ms) client=127.0.0.1
+2026-12-16 08:15:22 | INFO     | driveease.api | GET /reservations -> 200 (7.3 ms) client=127.0.0.1
+2026-12-16 08:15:22 | INFO     | driveease.api | GET /cars -> 200 (36.6 ms) client=127.0.0.1
+2026-12-16 08:15:22 | INFO     | driveease.api | GET /reservations -> 200 (7.4 ms) client=127.0.0.1
+2026-12-16 08:15:23 | INFO     | driveease.api | GET /cars -> 200 (28.2 ms) client=127.0.0.1
+2026-12-16 08:15:23 | INFO     | driveease.api | GET /maintenance -> 200 (4.0 ms) client=127.0.0.1
+2026-12-16 08:15:23 | INFO     | driveease.api | GET /reservations -> 200 (7.0 ms) client=127.0.0.1
+2026-12-16 08:15:24 | INFO     | driveease.api | GET /users -> 200 (3.2 ms) client=127.0.0.1
+2026-12-16 08:15:25 | INFO     | driveease.api | GET /reservations -> 200 (6.7 ms) client=127.0.0.1
+2026-12-16 08:15:25 | INFO     | driveease.api | GET /cars -> 200 (23.4 ms) client=127.0.0.1
+2026-12-16 08:15:25 | INFO     | driveease.api | GET /maintenance -> 200 (3.0 ms) client=127.0.0.1
+2026-12-16 08:15:25 | INFO     | driveease.api | GET /reservations -> 200 (5.1 ms) client=127.0.0.1
+2026-12-16 08:19:37 | INFO     | driveease.api | DriveEase API stopped
+2026-12-16 08:33:46 | INFO     | driveease | Logging ready. File: C:\Users\Dell\OneDrive\Desktop\Template\Drive-Ease\backend\logs\driveease.log (level INFO)
+2026-12-16 08:33:46 | INFO     | driveease.api | DriveEase API started. Service area: Tagum City, Davao del Norte
+2026-12-16 08:34:02 | INFO     | driveease.auth | Login success id=6 role=customer
+2026-12-16 08:34:02 | INFO     | driveease.api | POST /auth/login -> 200 (268.5 ms) client=127.0.0.1
+2026-12-16 08:34:03 | INFO     | driveease.api | GET /dashboard/overview -> 200 (39.0 ms) client=127.0.0.1
+2026-12-16 08:34:03 | INFO     | driveease.api | GET /reservations -> 200 (9.0 ms) client=127.0.0.1
+2026-12-16 08:34:09 | INFO     | driveease.api | GET /reservations -> 200 (9.0 ms) client=127.0.0.1
+2026-12-16 08:34:11 | INFO     | driveease.api | GET /reservations/1/receipt -> 200 (28.2 ms) client=127.0.0.1
+2026-12-16 08:34:13 | INFO     | driveease.api | GET /cars -> 200 (31.2 ms) client=127.0.0.1
+2026-12-16 08:34:13 | INFO     | driveease.api | GET /storage/BMW 5 Series/BMW 5 Series.jpg -> 200 (107.8 ms) client=127.0.0.1
+2026-12-16 08:34:13 | INFO     | driveease.api | GET /storage/Ford Everest/Ford Everest.jpg -> 200 (107.9 ms) client=127.0.0.1
+2026-12-16 08:34:13 | INFO     | driveease.api | GET /storage/Honda Accord/Honda Accord.jpg -> 200 (106.4 ms) client=127.0.0.1
+2026-12-16 08:34:13 | INFO     | driveease.api | GET /storage/Ford Ranger/Ford Ranger.jpg -> 200 (107.6 ms) client=127.0.0.1
+2026-12-16 08:34:13 | INFO     | driveease.api | GET /storage/BYD Atto 3/BYD Atto 3.jpg -> 200 (114.1 ms) client=127.0.0.1
+2026-12-16 08:34:13 | INFO     | driveease.api | GET /storage/Ford Mustang/Ford Mustang.jpg -> 200 (112.6 ms) client=127.0.0.1
+2026-12-16 08:34:15 | INFO     | driveease.api | GET /storage/BYD Atto 3/BYD Atto 3 Front.jpg -> 200 (3.0 ms) client=127.0.0.1
+2026-12-16 08:34:15 | INFO     | driveease.api | GET /storage/BYD Atto 3/BYD Atto 3 Side.jpg -> 200 (3.0 ms) client=127.0.0.1
+2026-12-16 08:34:17 | INFO     | driveease.api | GET /storage/BYD Atto 3/BYD Atto 3 Trunk.jpg -> 200 (3.6 ms) client=127.0.0.1
+2026-12-16 08:34:17 | INFO     | driveease.api | GET /storage/BYD Atto 3/BYD Atto 3 Interior.jpg -> 200 (2.3 ms) client=127.0.0.1
+2026-12-16 08:34:18 | INFO     | driveease.api | GET /storage/BMW 5 Series/BMW 5 Series Front.jpg -> 200 (3.1 ms) client=127.0.0.1
+2026-12-16 08:34:19 | INFO     | driveease.api | GET /storage/BMW 5 Series/BMW 5 Series Side.jpg -> 200 (2.7 ms) client=127.0.0.1
+2026-12-16 08:34:19 | INFO     | driveease.api | GET /storage/BMW 5 Series/BMW 5 Series Trunk.jpg -> 200 (3.5 ms) client=127.0.0.1
+2026-12-16 08:34:19 | INFO     | driveease.api | GET /storage/BMW 5 Series/BMW 5 Series Interior.jpg -> 200 (3.5 ms) client=127.0.0.1
+2026-12-16 08:34:39 | INFO     | driveease.api | GET /storage/Ford Everest/Ford Everest Front.jpg -> 200 (2.9 ms) client=127.0.0.1
+2026-12-16 08:34:39 | INFO     | driveease.api | GET /storage/Ford Everest/Ford Everest Side.jpg -> 200 (4.2 ms) client=127.0.0.1
+2026-12-16 08:34:39 | INFO     | driveease.api | GET /storage/Ford Everest/Ford Everest Trunk.jpg -> 200 (4.2 ms) client=127.0.0.1
+2026-12-16 08:34:39 | INFO     | driveease.api | GET /storage/Ford Everest/Ford Everest Interior.jpg -> 200 (4.0 ms) client=127.0.0.1
+2026-12-16 08:35:15 | INFO     | driveease.auth | Login success id=6 role=customer
+2026-12-16 08:35:15 | INFO     | driveease.api | POST /auth/login -> 200 (221.6 ms) client=127.0.0.1
+2026-12-16 08:35:15 | INFO     | driveease.api | GET /dashboard/overview -> 200 (15.8 ms) client=127.0.0.1
+2026-12-16 08:35:15 | INFO     | driveease.api | GET /reservations -> 200 (9.0 ms) client=127.0.0.1
+2026-12-16 08:36:50 | INFO     | driveease.auth | Login success id=1 role=admin
+2026-12-16 08:36:50 | INFO     | driveease.api | POST /auth/login -> 200 (208.6 ms) client=127.0.0.1
+2026-12-16 08:36:50 | INFO     | driveease.api | GET /reservations -> 200 (9.9 ms) client=127.0.0.1
+2026-12-16 08:36:50 | INFO     | driveease.api | GET /cars -> 200 (29.3 ms) client=127.0.0.1
+2026-12-16 08:36:50 | INFO     | driveease.api | GET /payments/summary -> 200 (15.4 ms) client=127.0.0.1
+2026-12-16 08:36:57 | INFO     | driveease.api | GET /users -> 200 (7.7 ms) client=127.0.0.1
+2026-12-16 08:36:57 | INFO     | driveease.api | GET /cars -> 200 (37.6 ms) client=127.0.0.1
+2026-12-16 08:37:25 | INFO     | driveease.api | GET /cars -> 200 (28.3 ms) client=127.0.0.1
+2026-12-16 08:37:25 | INFO     | driveease.api | GET /maintenance -> 200 (5.6 ms) client=127.0.0.1
+2026-12-16 08:37:26 | INFO     | driveease.api | GET /cars -> 200 (28.2 ms) client=127.0.0.1
+2026-12-16 08:37:27 | INFO     | driveease.api | GET /storage/BMW 5 Series/BMW 5 Series.jpg -> 200 (7.9 ms) client=127.0.0.1
+2026-12-16 08:37:27 | INFO     | driveease.api | GET /storage/BYD Atto 3/BYD Atto 3.jpg -> 200 (8.6 ms) client=127.0.0.1
+2026-12-16 08:37:27 | INFO     | driveease.api | GET /storage/Ford Everest/Ford Everest.jpg -> 200 (11.7 ms) client=127.0.0.1
+2026-12-16 08:37:27 | INFO     | driveease.api | GET /storage/Ford Mustang/Ford Mustang.jpg -> 200 (11.9 ms) client=127.0.0.1
+2026-12-16 08:37:27 | INFO     | driveease.api | GET /storage/Ford Ranger/Ford Ranger.jpg -> 200 (12.6 ms) client=127.0.0.1
+2026-12-16 08:37:27 | INFO     | driveease.api | GET /storage/Honda Accord/Honda Accord.jpg -> 200 (13.4 ms) client=127.0.0.1
+2026-12-16 08:37:28 | INFO     | driveease.api | GET /storage/Honda Accord/Honda Accord Front.jpg -> 200 (2.8 ms) client=127.0.0.1
+2026-12-16 08:37:28 | INFO     | driveease.api | GET /storage/Honda Accord/Honda Accord Side.jpg -> 200 (3.2 ms) client=127.0.0.1
+2026-12-16 08:37:29 | INFO     | driveease.api | GET /storage/Honda Accord/Honda Accord Trunk.jpg -> 200 (3.8 ms) client=127.0.0.1
+2026-12-16 08:37:32 | INFO     | driveease.api | GET /payments -> 200 (10.9 ms) client=127.0.0.1
+2026-12-16 08:37:32 | INFO     | driveease.api | GET /payments/summary -> 200 (14.3 ms) client=127.0.0.1
+2026-12-16 08:37:32 | INFO     | driveease.api | GET /reservations -> 200 (6.8 ms) client=127.0.0.1
+2026-12-16 08:37:38 | INFO     | driveease.api | GET /reservations -> 200 (5.0 ms) client=127.0.0.1
+2026-12-16 08:37:41 | INFO     | driveease.api | GET /users -> 200 (3.3 ms) client=127.0.0.1
+2026-12-16 08:37:41 | INFO     | driveease.api | GET /users -> 200 (6.2 ms) client=127.0.0.1
+2026-12-16 08:37:42 | INFO     | driveease.api | GET /reservations -> 200 (8.8 ms) client=127.0.0.1
+2026-12-16 08:37:44 | INFO     | driveease.api | GET /users -> 200 (4.4 ms) client=127.0.0.1
+2026-12-16 08:38:03 | INFO     | driveease.api | DriveEase API stopped
+2026-12-16 08:38:07 | INFO     | driveease | Logging ready. File: C:\Users\Dell\OneDrive\Desktop\Template\Drive-Ease\backend\logs\driveease.log (level INFO)
+2026-12-16 08:38:07 | INFO     | driveease.api | DriveEase API started. Service area: Tagum City, Davao del Norte
+2026-12-16 08:38:23 | INFO     | driveease.auth | Login success id=6 role=customer
+2026-12-16 08:38:23 | INFO     | driveease.api | POST /auth/login -> 200 (234.1 ms) client=127.0.0.1
+2026-12-16 08:38:23 | INFO     | driveease.api | GET /dashboard/overview -> 200 (29.8 ms) client=127.0.0.1
+2026-12-16 08:38:23 | INFO     | driveease.api | GET /reservations -> 200 (12.0 ms) client=127.0.0.1
+2026-12-16 08:39:05 | INFO     | driveease.api | GET /dashboard/overview -> 200 (12.8 ms) client=127.0.0.1
+2026-12-16 08:40:16 | INFO     | driveease.api | DriveEase API stopped
+2026-12-16 08:41:15 | INFO     | driveease | Logging ready. File: C:\Users\Dell\OneDrive\Desktop\Template\Drive-Ease\backend\logs\driveease.log (level INFO)
+2026-12-16 08:41:15 | INFO     | driveease.api | DriveEase API started. Service area: Tagum City, Davao del Norte
+2026-12-16 08:41:28 | INFO     | driveease.auth | Login success id=6 role=customer
+2026-12-16 08:41:28 | INFO     | driveease.api | POST /auth/login -> 200 (322.6 ms) client=127.0.0.1
+2026-12-16 08:41:28 | INFO     | driveease.api | GET /dashboard/overview -> 200 (33.6 ms) client=127.0.0.1
+2026-12-16 08:41:28 | INFO     | driveease.api | GET /reservations -> 200 (9.9 ms) client=127.0.0.1
+2026-12-16 08:41:43 | INFO     | driveease.api | POST /users/me/profile-picture -> 200 (39.7 ms) client=127.0.0.1
+2026-12-16 08:41:43 | INFO     | driveease.api | GET /uploads/profile-pictures/user_6_2876abae9f6f17a1.jpeg -> 200 (108.2 ms) client=127.0.0.1
+2026-12-16 08:41:51 | INFO     | driveease.api | GET /cars -> 200 (22.7 ms) client=127.0.0.1
+2026-12-16 08:41:52 | INFO     | driveease.api | GET /storage/Ford Everest/Ford Everest.jpg -> 200 (9.2 ms) client=127.0.0.1
+2026-12-16 08:41:52 | INFO     | driveease.api | GET /storage/Ford Mustang/Ford Mustang.jpg -> 200 (10.5 ms) client=127.0.0.1
+2026-12-16 08:41:52 | INFO     | driveease.api | GET /storage/BYD Atto 3/BYD Atto 3.jpg -> 200 (11.1 ms) client=127.0.0.1
+2026-12-16 08:41:52 | INFO     | driveease.api | GET /storage/BMW 5 Series/BMW 5 Series.jpg -> 200 (14.0 ms) client=127.0.0.1
+2026-12-16 08:41:52 | INFO     | driveease.api | GET /storage/Honda Accord/Honda Accord.jpg -> 200 (12.6 ms) client=127.0.0.1
+2026-12-16 08:41:52 | INFO     | driveease.api | GET /storage/Ford Ranger/Ford Ranger.jpg -> 200 (13.8 ms) client=127.0.0.1
+2026-12-16 08:41:53 | INFO     | driveease.api | GET /dashboard/overview -> 200 (11.9 ms) client=127.0.0.1
+2026-12-16 08:41:55 | INFO     | driveease.api | GET /reservations -> 200 (6.6 ms) client=127.0.0.1
+2026-12-16 08:41:56 | INFO     | driveease.api | GET /cars -> 200 (25.4 ms) client=127.0.0.1
+2026-12-16 08:42:35 | INFO     | driveease.auth | Login success id=1 role=admin
+2026-12-16 08:42:35 | INFO     | driveease.api | POST /auth/login -> 200 (270.2 ms) client=127.0.0.1
+2026-12-16 08:42:35 | INFO     | driveease.api | GET /reservations -> 200 (8.3 ms) client=127.0.0.1
+2026-12-16 08:42:35 | INFO     | driveease.api | GET /cars -> 200 (29.8 ms) client=127.0.0.1
+2026-12-16 08:42:35 | INFO     | driveease.api | GET /payments/summary -> 200 (24.3 ms) client=127.0.0.1
+2026-12-16 08:42:37 | INFO     | driveease.api | GET /reservations -> 200 (5.6 ms) client=127.0.0.1
+2026-12-16 08:42:38 | INFO     | driveease.api | GET /cars -> 200 (24.1 ms) client=127.0.0.1
+2026-12-16 08:42:38 | INFO     | driveease.api | GET /maintenance -> 200 (5.9 ms) client=127.0.0.1
+2026-12-16 08:42:39 | INFO     | driveease.api | GET /cars -> 200 (31.8 ms) client=127.0.0.1
+2026-12-16 08:42:40 | INFO     | driveease.api | GET /payments -> 200 (7.4 ms) client=127.0.0.1
+2026-12-16 08:42:40 | INFO     | driveease.api | GET /payments/summary -> 200 (9.8 ms) client=127.0.0.1
+2026-12-16 08:42:40 | INFO     | driveease.api | GET /reservations -> 200 (4.9 ms) client=127.0.0.1
+2026-12-16 08:42:41 | INFO     | driveease.api | GET /reservations -> 200 (7.4 ms) client=127.0.0.1
+2026-12-16 08:42:42 | INFO     | driveease.api | GET /users -> 200 (3.7 ms) client=127.0.0.1
+2026-12-16 08:42:48 | INFO     | driveease.api | POST /users/me/profile-picture -> 200 (49.6 ms) client=127.0.0.1
+2026-12-16 08:42:48 | INFO     | driveease.api | GET /uploads/profile-pictures/user_1_8dd79ca27fd21835.png -> 200 (3.8 ms) client=127.0.0.1
+2026-12-16 08:42:51 | INFO     | driveease.api | GET /reservations -> 200 (10.5 ms) client=127.0.0.1
+2026-12-16 08:42:55 | INFO     | driveease.api | GET /reservations -> 200 (12.1 ms) client=127.0.0.1
+2026-12-16 08:42:55 | INFO     | driveease.api | GET /users -> 200 (4.8 ms) client=127.0.0.1
+2026-12-16 08:42:55 | INFO     | driveease.api | GET /cars -> 200 (48.7 ms) client=127.0.0.1
+2026-12-16 08:43:04 | INFO     | driveease.api | GET /reservations -> 200 (6.5 ms) client=127.0.0.1
+2026-12-16 08:43:04 | INFO     | driveease.api | GET /payments -> 200 (9.2 ms) client=127.0.0.1
+2026-12-16 08:43:04 | INFO     | driveease.api | GET /payments/summary -> 200 (12.4 ms) client=127.0.0.1
+2026-12-16 08:43:04 | INFO     | driveease.api | GET /reservations -> 200 (7.5 ms) client=127.0.0.1
+2026-12-16 08:44:45 | INFO     | driveease.api | DriveEase API stopped
+2026-12-16 08:46:34 | INFO     | driveease | Logging ready. File: C:\Users\Dell\OneDrive\Desktop\Template\Drive-Ease\backend\logs\driveease.log (level INFO)
+2026-12-16 08:46:34 | INFO     | driveease.api | DriveEase API started. Service area: Tagum City, Davao del Norte
+2026-12-16 08:46:51 | INFO     | driveease.auth | Login success id=6 role=customer
+2026-12-16 08:46:51 | INFO     | driveease.api | POST /auth/login -> 200 (327.1 ms) client=127.0.0.1
+2026-12-16 08:46:51 | INFO     | driveease.api | GET /dashboard/overview -> 200 (32.6 ms) client=127.0.0.1
+2026-12-16 08:46:51 | INFO     | driveease.api | GET /reservations -> 200 (9.9 ms) client=127.0.0.1
+2026-12-16 08:46:51 | INFO     | driveease.api | GET /uploads/profile-pictures/user_6_2876abae9f6f17a1.jpeg -> 200 (123.3 ms) client=127.0.0.1
+2026-12-16 08:47:41 | INFO     | driveease.auth | Login success id=6 role=customer
+2026-12-16 08:47:41 | INFO     | driveease.api | POST /auth/login -> 200 (247.5 ms) client=127.0.0.1
+2026-12-16 08:47:41 | INFO     | driveease.api | GET /dashboard/overview -> 200 (14.8 ms) client=127.0.0.1
+2026-12-16 08:47:41 | INFO     | driveease.api | GET /reservations -> 200 (16.5 ms) client=127.0.0.1
+2026-12-16 08:47:46 | INFO     | driveease.api | POST /users/me/profile-picture -> 200 (39.9 ms) client=127.0.0.1
+2026-12-16 08:47:46 | INFO     | driveease.api | GET /uploads/profile-pictures/user_6_861ef7a09ab424d6.png -> 200 (3.9 ms) client=127.0.0.1
+2026-12-16 08:47:53 | INFO     | driveease.users | User updated id=6
+2026-12-16 08:47:53 | INFO     | driveease.api | PUT /users/6 -> 200 (18.9 ms) client=127.0.0.1
+2026-12-16 08:48:36 | WARNING  | driveease.auth | Failed login attempt for email=testing@gmail.com
+2026-12-16 08:48:36 | WARNING  | driveease.api | POST /auth/login -> 401 (203.1 ms) client=127.0.0.1
+2026-12-16 08:48:41 | INFO     | driveease.auth | Login success id=6 role=customer
+2026-12-16 08:48:41 | INFO     | driveease.api | POST /auth/login -> 200 (183.9 ms) client=127.0.0.1
+2026-12-16 08:48:41 | INFO     | driveease.api | GET /dashboard/overview -> 200 (14.8 ms) client=127.0.0.1
+2026-12-16 08:48:41 | INFO     | driveease.api | GET /reservations -> 200 (7.0 ms) client=127.0.0.1
+2026-12-16 08:48:41 | INFO     | driveease.api | GET /uploads/profile-pictures/user_6_861ef7a09ab424d6.png -> 200 (2.0 ms) client=127.0.0.1
+2026-12-16 08:48:46 | INFO     | driveease.users | User updated id=6
+2026-12-16 08:48:46 | INFO     | driveease.api | PUT /users/6 -> 200 (7.6 ms) client=127.0.0.1
+2026-12-16 08:49:29 | INFO     | driveease.api | GET /cars -> 200 (42.3 ms) client=127.0.0.1
+2026-12-16 08:50:10 | INFO     | driveease.reservations | Reservation created id=2 ref=DRV-87FC87E8 car=3 customer=6 total=15120 days=3
+2026-12-16 08:50:10 | INFO     | driveease.api | POST /reservations -> 201 (38.0 ms) client=127.0.0.1
+2026-12-16 08:51:13 | INFO     | driveease.api | GET /reservations -> 200 (11.8 ms) client=127.0.0.1
+2026-12-16 08:51:16 | INFO     | driveease.api | GET /reservations/2/receipt -> 200 (13.5 ms) client=127.0.0.1
+2026-12-16 08:51:33 | INFO     | driveease.api | GET /reservations -> 200 (11.7 ms) client=127.0.0.1
+2026-12-16 08:51:35 | INFO     | driveease.api | GET /reservations -> 200 (6.6 ms) client=127.0.0.1
+2026-12-16 08:51:37 | INFO     | driveease.api | GET /reservations -> 200 (8.2 ms) client=127.0.0.1
+2026-12-16 08:51:44 | INFO     | driveease.api | DriveEase API stopped
+2026-12-16 08:53:01 | INFO     | driveease | Logging ready. File: C:\Users\Dell\OneDrive\Desktop\Template\Drive-Ease\backend\logs\driveease.log (level INFO)
+2026-12-16 08:53:01 | INFO     | driveease.api | DriveEase API started. Service area: Tagum City, Davao del Norte
+2026-12-16 08:53:31 | INFO     | driveease.auth | Login success id=6 role=customer
+2026-12-16 08:53:31 | INFO     | driveease.api | POST /auth/login -> 200 (228.7 ms) client=127.0.0.1
+2026-12-16 08:53:31 | INFO     | driveease.api | GET /dashboard/overview -> 200 (29.8 ms) client=127.0.0.1
+2026-12-16 08:53:31 | INFO     | driveease.api | GET /reservations -> 200 (9.7 ms) client=127.0.0.1
+2026-12-16 08:53:31 | INFO     | driveease.api | GET /uploads/profile-pictures/user_6_861ef7a09ab424d6.png -> 200 (100.7 ms) client=127.0.0.1
+2026-12-16 08:53:33 | INFO     | driveease.api | GET /reservations -> 200 (6.5 ms) client=127.0.0.1
+2026-12-16 08:53:51 | INFO     | driveease.reservations | Reservation cancelled id=2 ref=DRV-87FC87E8
+2026-12-16 08:53:51 | INFO     | driveease.api | DELETE /reservations/2 -> 204 (28.8 ms) client=127.0.0.1
+2026-12-16 08:53:51 | INFO     | driveease.api | GET /reservations -> 200 (12.0 ms) client=127.0.0.1
+2026-12-16 08:53:51 | INFO     | driveease.api | GET /reservations -> 200 (13.3 ms) client=127.0.0.1
+2026-12-16 08:53:53 | INFO     | driveease.api | GET /reservations/2/receipt -> 200 (9.3 ms) client=127.0.0.1
+2026-12-16 08:56:43 | INFO     | driveease.api | DriveEase API stopped
+2026-12-16 08:57:34 | INFO     | driveease | Logging ready. File: C:\Users\Dell\OneDrive\Desktop\Template\Drive-Ease\backend\logs\driveease.log (level INFO)
+2026-12-16 08:57:34 | INFO     | driveease.api | DriveEase API started. Service area: Tagum City, Davao del Norte
+2026-12-16 08:59:25 | INFO     | driveease.auth | Login success id=6 role=customer
+2026-12-16 08:59:25 | INFO     | driveease.api | POST /auth/login -> 200 (315.7 ms) client=127.0.0.1
+2026-12-16 08:59:25 | INFO     | driveease.api | GET /dashboard/overview -> 200 (36.4 ms) client=127.0.0.1
+2026-12-16 08:59:25 | INFO     | driveease.api | GET /reservations -> 200 (11.1 ms) client=127.0.0.1
+2026-12-16 08:59:25 | INFO     | driveease.api | GET /uploads/profile-pictures/user_6_861ef7a09ab424d6.png -> 200 (109.8 ms) client=127.0.0.1
+2026-12-16 08:59:27 | INFO     | driveease.api | GET /reservations -> 200 (6.3 ms) client=127.0.0.1
+2026-12-16 08:59:30 | INFO     | driveease.api | GET /reservations/2/receipt -> 200 (13.8 ms) client=127.0.0.1
+2026-12-16 08:59:38 | INFO     | driveease.api | GET /cars -> 200 (34.2 ms) client=127.0.0.1
+2026-12-16 08:59:38 | INFO     | driveease.api | GET /storage/BMW 5 Series/BMW 5 Series.jpg -> 200 (12.9 ms) client=127.0.0.1
+2026-12-16 08:59:38 | INFO     | driveease.api | GET /storage/BYD Atto 3/BYD Atto 3.jpg -> 200 (14.3 ms) client=127.0.0.1
+2026-12-16 08:59:38 | INFO     | driveease.api | GET /storage/Ford Ranger/Ford Ranger.jpg -> 200 (14.7 ms) client=127.0.0.1
+2026-12-16 08:59:38 | INFO     | driveease.api | GET /storage/Ford Everest/Ford Everest.jpg -> 200 (16.2 ms) client=127.0.0.1
+2026-12-16 08:59:38 | INFO     | driveease.api | GET /storage/Ford Mustang/Ford Mustang.jpg -> 200 (16.9 ms) client=127.0.0.1
+2026-12-16 08:59:38 | INFO     | driveease.api | GET /storage/Honda Accord/Honda Accord.jpg -> 200 (17.8 ms) client=127.0.0.1
+2026-12-16 08:59:43 | INFO     | driveease.api | GET /storage/Ford Everest/Ford Everest Front.jpg -> 200 (4.1 ms) client=127.0.0.1
+2026-12-16 08:59:44 | INFO     | driveease.api | GET /storage/Ford Everest/Ford Everest Side.jpg -> 200 (4.1 ms) client=127.0.0.1
+2026-12-16 08:59:44 | INFO     | driveease.api | GET /storage/Ford Everest/Ford Everest Trunk.jpg -> 200 (3.8 ms) client=127.0.0.1
+2026-12-16 08:59:44 | INFO     | driveease.api | GET /storage/Ford Everest/Ford Everest Interior.jpg -> 200 (3.6 ms) client=127.0.0.1
+2026-12-16 08:59:50 | INFO     | driveease.api | DriveEase API stopped

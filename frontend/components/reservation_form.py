@@ -11,7 +11,7 @@ from assets.styles import Palette
 from components.base import Component
 from components.datetime_fields import DateField, TimeField
 from components.inputs import StyledCheckbox, StyledDropdown, StyledTextField
-from utils.models import ADD_ONS, LOCATIONS, VEHICLES, ReservationDraft
+from utils.models import ADD_ONS, PICKUP_CITY, VEHICLES, ReservationDraft
 from utils.formatters import money
 
 
@@ -59,9 +59,6 @@ class ReservationForm(Component):
             expand=True,
             on_change=self._handle_change,
         )
-        self.pickup_location = self._location_dropdown("Pickup location", draft.pickup_location)
-        self.dropoff_location = self._location_dropdown("Return location", draft.dropoff_location)
-
         self.pickup_date = DateField(
             palette, "Pick-up date", draft.pickup_date,
             on_change=self._handle_change, min_date=date.today(),
@@ -100,27 +97,6 @@ class ReservationForm(Component):
             prefix_icon=icon,
             expand=True,
             on_change=self._handle_change,
-        )
-
-    def _location_dropdown(self, label: str, value: str) -> ft.Dropdown:
-        p = self.palette
-        return ft.Dropdown(
-            label=label,
-            value=value,
-            expand=True,
-            options=[ft.dropdown.Option(location) for location in LOCATIONS],
-            on_select=self._handle_change,
-            height=52,
-            text_size=12,
-            content_padding=ft.Padding.symmetric(horizontal=12, vertical=10),
-            label_style=ft.TextStyle(size=10, color=p.muted),
-            text_style=ft.TextStyle(size=12, color=p.text),
-            border=ft.InputBorder.NONE,
-            border_radius=8,
-            filled=True,
-            fill_color=p.soft,
-            bgcolor=p.soft,
-            color=p.text,
         )
 
     def _label(self, text: str) -> ft.Text:
@@ -197,8 +173,6 @@ class ReservationForm(Component):
             vehicle_name=self.vehicle.value or VEHICLES[0].name,
             vehicle_id=self._selected_vehicle().vehicle_id,
             vehicle_data=self._selected_vehicle(),
-            pickup_location=self.pickup_location.value or LOCATIONS[0],
-            dropoff_location=self.dropoff_location.value or LOCATIONS[1],
             pickup_date=self.pickup_date.value or "",
             pickup_time=self.pickup_time.value or "",
             dropoff_date=self.dropoff_date.value or "",
@@ -263,10 +237,23 @@ class ReservationForm(Component):
                     ),
                     ft.Divider(height=1, color=p.border),
                     self._label("Rental schedule"),
-                    ft.ResponsiveRow(spacing=12, controls=[
-                        ft.Container(col={"xs": 12, "sm": 6}, content=self.pickup_location),
-                        ft.Container(col={"xs": 12, "sm": 6}, content=self.dropoff_location),
-                    ]),
+                    ft.Container(
+                        padding=ft.Padding.symmetric(horizontal=12, vertical=9),
+                        bgcolor=p.summary_bg,
+                        border_radius=8,
+                        content=ft.Row(
+                            spacing=8,
+                            controls=[
+                                ft.Icon(ft.Icons.LOCATION_ON_OUTLINED, size=16, color=p.primary),
+                                ft.Text(
+                                    f"Pick-up & return point: {PICKUP_CITY}",
+                                    size=11,
+                                    color=p.text,
+                                    expand=True,
+                                ),
+                            ],
+                        ),
+                    ),
                     ft.ResponsiveRow(spacing=12, controls=[
                         ft.Container(col={"xs": 12, "sm": 6}, content=self.pickup_date),
                         ft.Container(col={"xs": 12, "sm": 6}, content=self.dropoff_date),

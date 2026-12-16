@@ -3,6 +3,7 @@ from typing import Annotated
 
 from pydantic import BeforeValidator, BaseModel, ConfigDict, Field, computed_field
 
+from app.core.config import SERVICE_CITY
 from app.schemas.car import CarRead
 from app.schemas.user import UserRead
 from app.utils.money import to_int_money
@@ -14,8 +15,6 @@ class ReservationCreate(BaseModel):
     car_id: int = Field(..., gt=0)
     start_date: datetime.date
     end_date: datetime.date
-    pickup_location: str = Field(..., min_length=2, max_length=100)
-    dropoff_location: str = Field(..., min_length=2, max_length=100)
     pickup_time: str | None = Field(default=None, max_length=20)
     dropoff_time: str | None = Field(default=None, max_length=20)
     addons: list[str] = Field(default_factory=list)
@@ -31,8 +30,6 @@ class ReservationUpdate(BaseModel):
     car_id: int | None = Field(default=None, gt=0)
     start_date: datetime.date | None = None
     end_date: datetime.date | None = None
-    pickup_location: str | None = Field(default=None, min_length=2, max_length=100)
-    dropoff_location: str | None = Field(default=None, min_length=2, max_length=100)
     pickup_time: str | None = Field(default=None, max_length=20)
     dropoff_time: str | None = Field(default=None, max_length=20)
     addons: list[str] | None = None
@@ -80,8 +77,6 @@ class ReservationRead(BaseModel):
     amount_paid: int = 0
     late_fee: int = 0
     damage_fee: int = 0
-    pickup_location: str
-    dropoff_location: str
     pickup_time: str | None
     dropoff_time: str | None
     addons: list[str]
@@ -103,6 +98,12 @@ class ReservationRead(BaseModel):
 
     @computed_field
     @property
+    def pickup_city(self) -> str:
+        """DriveEase has one handover point: Tagum City, Davao del Norte."""
+        return SERVICE_CITY
+
+    @computed_field
+    @property
     def grand_total(self) -> int:
         return self.total_price + self.late_fee + self.damage_fee
 
@@ -111,6 +112,73 @@ class ReservationRead(BaseModel):
     def balance_due(self) -> int:
         due = self.grand_total - self.amount_paid
         return max(0, due)
+
+
+class ReceiptAddon(BaseModel):
+    code: str
+    name: str
+    daily_price: int
+    amount: int
+
+
+class ReceiptPayment(BaseModel):
+    id: int
+    amount: int
+    method: str
+    payment_type: str
+    status: str
+    transaction_reference: str | None
+    notes: str | None
+    paid_at: datetime.datetime | None
+
+
+class ReceiptRead(BaseModel):
+    """Itemized receipt data for one reservation."""
+
+    reference: str
+    issued_at: datetime.datetime | None
+    status: str
+    payment_status: str
+    customer_name: str
+    customer_phone: str | None
+    car_name: str
+    plate_number: str
+    start_date: datetime.date
+    end_date: datetime.date
+    pickup_time: str | None
+    dropoff_time: str | None
+    pickup_city: str = SERVICE_CITY
+    days: int
+    daily_rate: int
+    base_amount: int
+    addons: list[ReceiptAddon]
+    addons_amount: int
+    subtotal: int
+    vat: int
+    total_price: int
+    late_fee: int
+    damage_fee: int
+    grand_total: int
+    amount_paid: int
+    balance_due: int
+    payments: list[ReceiptPayment]
+
+
+class ReservationTrack(BaseModel):
+    """Public booking status lookup by reference (transactional tracking)."""
+
+    reference: str
+    status: str
+    payment_status: str
+    car_name: str
+    start_date: datetime.date
+    end_date: datetime.date
+    pickup_time: str | None
+    dropoff_time: str | None
+    pickup_city: str = SERVICE_CITY
+    total_price: int
+    amount_paid: int
+    balance_due: int
 
 
 class DashboardOverview(BaseModel):

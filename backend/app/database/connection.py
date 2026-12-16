@@ -1,44 +1,46 @@
-# Generator is used only for the type hint of the get_db() function below.
-from collections.abc import Generator
+"""Async database connection (SQLAlchemy 2.0 async + aiomysql)."""
 
-# create_engine builds the object that knows how to reach the database.
-from sqlalchemy import create_engine
-# Session is the type of one "conversation" with the database.
-from sqlalchemy.orm import Session, sessionmaker
+from collections.abc import AsyncGenerator
 
-# Our settings object (it contains DATABASE_URL).
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
+
 from app.core.config import settings
 
-# SQLite only: FastAPI may handle one request on a different thread than the
-# one that opened the connection, so we must allow that. Other databases need
-# an empty dictionary.
-CONNECT_ARGS = (
-    {"check_same_thread": False}
-    if settings.DATABASE_URL.startswith("sqlite")
-    else {}
-)
 
-# The engine holds the connection settings. It is created once per process.
-engine = create_engine(
-    settings.DATABASE_URL,
-    connect_args=CONNECT_ARGS,
+def _to_async_url(url: str) -> str:
+    """Convert the sync DATABASE_URL in .env to its async driver form."""
+    if url.startswith("mysql+pymysql://"):
+        return "mysql+aiomysql://" + url[len("mysql+pymysql://"):]
+    if url.startswith("mysql://"):
+        return "mysql+aiomysql://" + url[len("mysql://"):]
+    if url.startswith("sqlite://") and "+aiosqlite" not in url:
+        return url.replace("sqlite://", "sqlite+aiosqlite://", 1)
+    return url
+
+
+ASYNC_DATABASE_URL = _to_async_url(settings.DATABASE_URL)
+
+# One engine for the whole process. Connections are pooled and reused.
+engine = create_async_engine(
+    ASYNC_DATABASE_URL,
     pool_pre_ping=True,
+    pool_recycle=1800,
 )
 
-# sessionmaker is a factory: calling SessionLocal() gives us a new session.
-# autoflush=False and autocommit=False keep our data changes explicit.
-SessionLocal = sessionmaker(bind=engine, autoflush=False, autocommit=False)
+# async_sessionmaker is a factory: calling SessionLocal() gives a new AsyncSession.
+SessionLocal = async_sessionmaker(
+    bind=engine,
+    class_=AsyncSession,
+    expire_on_commit=False,
+    autoflush=False,
+)
 
 
-# This function is a FastAPI "dependency". FastAPI calls it for every request
-# that asks for a database session (look for "Depends(get_db)" in the routes).
-def get_db() -> Generator[Session, None, None]:
-    # Open a brand new session for this request.
-    db = SessionLocal()
-    # try/finally makes sure the session is closed no matter what happens.
-    try:
-        # yield hands the session to the route function and pauses here.
-        yield db
-    finally:
-        # After the response is sent, close the session and free the connection.
-        db.close()
+async def get_db() -> AsyncGenerator[AsyncSession, None]:
+    """FastAPI dependency: one async session per request."""
+    async with SessionLocal() as db:
+        try:
+            yield db
+        except Exception:
+            await db.rollback()
+            raise

@@ -27,6 +27,7 @@ class CarDetailsDialog:
         on_book: Callable[[dict[str, Any]], None],
         resolve_image_url: Callable[[str | None], str | None],
         format_price: Callable[[Any], str],
+        on_rate: Callable[[dict[str, Any]], None] | None = None,
     ) -> None:
         self.page = page
         self.palette = palette
@@ -34,6 +35,7 @@ class CarDetailsDialog:
         self.on_book = on_book
         self.resolve_image_url = resolve_image_url
         self.format_price = format_price
+        self.on_rate = on_rate
         self._gallery = self._build_gallery()
         self._gallery_index = 0
         self._gallery_image: ft.Image | None = None
@@ -241,7 +243,7 @@ class CarDetailsDialog:
                 color=p.text,
             ),
             content=ft.Container(
-                width=max(280, min(560, int(self.page.width or 1280) - 96)),
+                width=max(196, min(560, int(self.page.width or 1280) - 144)),
                 content=ft.Column(
                     tight=True,
                     spacing=14,
@@ -250,6 +252,15 @@ class CarDetailsDialog:
                 ),
             ),
             actions=[
+                *(
+                    [ft.TextButton(
+                        "Rate this car",
+                        icon=ft.Icons.STAR_OUTLINE,
+                        on_click=lambda _event: self._rate(),
+                    )]
+                    if self.on_rate is not None
+                    else []
+                ),
                 ft.TextButton(
                     "Close",
                     on_click=lambda _event: self.page.pop_dialog(),
@@ -262,3 +273,134 @@ class CarDetailsDialog:
     def _book(self) -> None:
         self.page.pop_dialog()
         self.on_book(self.car)
+
+    def _rate(self) -> None:
+        if self.on_rate is None:
+            return
+        self.page.pop_dialog()
+        self.on_rate(self.car)
+
+
+class RatingDialog:
+    """Let the customer give a car 1 to 5 stars with an optional comment."""
+
+    LABELS = {1: "Poor", 2: "Fair", 3: "Good", 4: "Very good", 5: "Excellent"}
+
+    def __init__(
+        self,
+        page: ft.Page,
+        palette: Palette,
+        car: dict[str, Any],
+        current_rating: float,
+        user_rating: int | None,
+        on_submit: Callable[[int, str], None],
+    ) -> None:
+        self.page = page
+        self.palette = palette
+        self.car = car
+        self.current_rating = float(current_rating or 0)
+        self.user_rating = user_rating
+        self.on_submit = on_submit
+
+    def show(self) -> None:
+        p = self.palette
+        car = self.car
+        state = {"score": int(self.user_rating or 0)}
+        name = f"{car.get('brand', '')} {car.get('model', '')}".strip() or "this car"
+        hint = ft.Text(
+            self.LABELS.get(state["score"], "Tap a star to rate."),
+            size=11,
+            color=p.muted,
+        )
+        stars: list[ft.IconButton] = []
+
+        def refresh(_event: ft.ControlEvent | None = None) -> None:
+            for value, button in enumerate(stars, start=1):
+                button.icon = ft.Icons.STAR if value <= state["score"] else ft.Icons.STAR_BORDER
+                button.icon_color = STAR if value <= state["score"] else p.muted
+                try:
+                    if button.page is not None:
+                        button.update()
+                except RuntimeError:
+                    pass
+            hint.value = self.LABELS.get(state["score"], "Tap a star to rate.")
+            hint.color = p.muted
+            try:
+                if hint.page is not None:
+                    hint.update()
+            except RuntimeError:
+                pass
+
+        def pick(value: int):
+            def handler(_event: ft.ControlEvent) -> None:
+                state["score"] = value
+                refresh(_event)
+            return handler
+
+        for value in range(1, 6):
+            stars.append(ft.IconButton(
+                icon=ft.Icons.STAR_BORDER,
+                icon_color=p.muted,
+                icon_size=34,
+                tooltip=f"{value} star{'s' if value > 1 else ''} - {self.LABELS[value]}",
+                on_click=pick(value),
+            ))
+        comment = ft.TextField(
+            hint_text="Tell us about your drive (optional)",
+            multiline=True,
+            min_lines=2,
+            max_lines=4,
+            text_size=12,
+            border_radius=10,
+            filled=True,
+            fill_color=p.soft,
+            border_color=p.border,
+            color=p.text,
+        )
+
+        def submit(_event: ft.ControlEvent) -> None:
+            if state["score"] <= 0:
+                hint.value = "Choose 1 to 5 stars first."
+                hint.color = "#B45D4A"
+                if hint.page is not None:
+                    hint.update()
+                return
+            self.page.pop_dialog()
+            self.on_submit(state["score"], (comment.value or "").strip())
+
+        refresh()
+        self.page.show_dialog(ft.AlertDialog(
+            modal=True,
+            bgcolor=p.card_bg,
+            shape=ft.RoundedRectangleBorder(radius=18),
+            title=ft.Text(f"Rate {name}", size=17, weight=ft.FontWeight.BOLD, color=p.text),
+            content=ft.Container(
+                width=max(196, min(400, int(self.page.width or 1280) - 144)),
+                content=ft.Column(
+                    tight=True,
+                    spacing=10,
+                    controls=[
+                        ft.Text(
+                            f"Current rating: {self.current_rating:.1f} / 5",
+                            size=11,
+                            color=p.muted,
+                        ),
+                        ft.Row(
+                            spacing=0,
+                            alignment=ft.MainAxisAlignment.CENTER,
+                            controls=stars,
+                        ),
+                        ft.Container(content=hint, alignment=ft.Alignment(0, 0)),
+                        comment,
+                    ],
+                ),
+            ),
+            actions=[
+                ft.TextButton("Cancel", on_click=lambda _event: self.page.pop_dialog()),
+                ft.FilledButton(
+                    "Submit rating",
+                    on_click=submit,
+                    style=ft.ButtonStyle(bgcolor=p.accent, color=p.on_accent),
+                ),
+            ],
+        ))

@@ -7,33 +7,46 @@ import secrets
 
 from fastapi import HTTPException, status
 from sqlalchemy import select
-from sqlalchemy.orm import Session
+from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.logging import get_logger
+from app.core.security import hash_password
 from app.models.car import Car
 from app.models.payment import Payment
 from app.models.reservation import Reservation
 from app.models.user import User
-from app.core.security import hash_password
 from app.repositories.car_repositories import CarRepository
 from app.repositories.maintenance_repositories import MaintenanceRepository
+from app.repositories.payment_repositories import PaymentRepository
 from app.repositories.reservation_repositories import ReservationRepository
 from app.repositories.user_repositories import UserRepository
 from app.schemas.reservation import (
+    ReceiptAddon,
+    ReceiptPayment,
+    ReceiptRead,
     ReservationCheckout,
     ReservationCreate,
     ReservationReturn,
+    ReservationTrack,
     ReservationUpdate,
 )
 from app.utils.money import to_int_money
+
+log = get_logger("reservations")
 
 reservation_repository = ReservationRepository()
 car_repository = CarRepository()
 user_repository = UserRepository()
 maintenance_repository = MaintenanceRepository()
+payment_repository = PaymentRepository()
 
 ADDON_PRICES: dict[str, int] = {
     "child_seat": 250,
     "additional_driver": 350,
+}
+ADDON_NAMES: dict[str, str] = {
+    "child_seat": "Child safety seat",
+    "additional_driver": "Additional driver",
 }
 TAX_NUMERATOR = 112  # 100% + 12% Philippine VAT
 TAX_DENOMINATOR = 100
@@ -48,37 +61,37 @@ def _money(value: object | None) -> int:
 
 
 class ReservationService:
-    def _supports_row_lock(self, db: Session) -> bool:
+    def _supports_row_lock(self, db: AsyncSession) -> bool:
         bind = db.get_bind()
         return bind is not None and bind.dialect.name != "sqlite"
 
-    def _lock_car(self, db: Session, car_id: int) -> Car | None:
+    async def _lock_car(self, db: AsyncSession, car_id: int) -> Car | None:
         stmt = select(Car).where(Car.id == car_id)
         if self._supports_row_lock(db):
             stmt = stmt.with_for_update()
-        return db.scalar(stmt)
+        return await db.scalar(stmt)
 
-    def _lock_reservation(self, db: Session, reservation_id: int) -> Reservation | None:
+    async def _lock_reservation(self, db: AsyncSession, reservation_id: int) -> Reservation | None:
         stmt = select(Reservation).where(Reservation.id == reservation_id)
         if self._supports_row_lock(db):
             stmt = stmt.with_for_update()
-        return db.scalar(stmt)
+        return await db.scalar(stmt)
 
-    def _require_car(self, db: Session, car_id: int, lock: bool = False) -> Car:
-        car = self._lock_car(db, car_id) if lock else car_repository.get_by_id(db, car_id)
+    async def _require_car(self, db: AsyncSession, car_id: int, lock: bool = False) -> Car:
+        car = await self._lock_car(db, car_id) if lock else await car_repository.get_by_id(db, car_id)
         if car is None:
             raise HTTPException(404, f"Car with id {car_id} was not found")
         if not car.is_available:
             raise HTTPException(409, "This car is not available for booking")
         return car
 
-    def _require_customer(self, db: Session, customer_id: int):
-        customer = user_repository.get_by_id(db, customer_id)
+    async def _require_customer(self, db: AsyncSession, customer_id: int):
+        customer = await user_repository.get_by_id(db, customer_id)
         if customer is None or not customer.is_active:
             raise HTTPException(404, f"Customer with id {customer_id} was not found")
         return customer
 
-    def _walk_in_customer(self, db: Session, data: ReservationCreate) -> User:
+    async def _walk_in_customer(self, db: AsyncSession, data: ReservationCreate) -> User:
         """Create a guest customer record for a walk-in with no account."""
         name = (data.driver_name or "").strip()
         phone = (data.driver_phone or "").strip()
@@ -99,7 +112,7 @@ class ReservationService:
             is_active=True,
         )
         db.add(guest)
-        db.flush()
+        await db.flush()
         return guest
 
     def _validate_dates(self, start_date: datetime.date, end_date: datetime.date) -> int:
@@ -117,15 +130,15 @@ class ReservationService:
         subtotal = days * (daily_rate + addon_daily)
         return (subtotal * TAX_NUMERATOR + TAX_DENOMINATOR // 2) // TAX_DENOMINATOR
 
-    def _check_overlap(
+    async def _check_overlap(
         self,
-        db: Session,
+        db: AsyncSession,
         car_id: int,
         start_date: datetime.date,
         end_date: datetime.date,
         ignore_id: int | None = None,
     ) -> None:
-        if reservation_repository.has_overlap(db, car_id, start_date, end_date, ignore_id):
+        if await reservation_repository.has_overlap(db, car_id, start_date, end_date, ignore_id):
             raise HTTPException(
                 status.HTTP_409_CONFLICT,
                 f"Car {car_id} is already booked between {start_date} and {end_date}",
@@ -144,32 +157,32 @@ class ReservationService:
         else:
             reservation.payment_status = "paid"
 
-    def list_reservations(
-        self, db: Session, skip: int, limit: int, customer_id: int | None = None
+    async def list_reservations(
+        self, db: AsyncSession, skip: int, limit: int, customer_id: int | None = None
     ) -> list[Reservation]:
-        return reservation_repository.get_all(db, skip, limit, customer_id)
+        return await reservation_repository.get_all(db, skip, limit, customer_id)
 
-    def get_reservation(self, db: Session, reservation_id: int) -> Reservation:
-        reservation = reservation_repository.get_by_id(db, reservation_id)
+    async def get_reservation(self, db: AsyncSession, reservation_id: int) -> Reservation:
+        reservation = await reservation_repository.get_by_id(db, reservation_id)
         if reservation is None:
             raise HTTPException(404, f"Reservation with id {reservation_id} was not found")
         return reservation
 
-    def create_reservation(
-        self, db: Session, data: ReservationCreate, customer_id: int
+    async def create_reservation(
+        self, db: AsyncSession, data: ReservationCreate, customer_id: int
     ) -> Reservation:
         if data.walk_in:
-            target_customer_id = self._walk_in_customer(db, data).id
+            target_customer_id = (await self._walk_in_customer(db, data)).id
         else:
             target_customer_id = data.customer_id or customer_id
-            self._require_customer(db, target_customer_id)
+            await self._require_customer(db, target_customer_id)
         if data.start_date < datetime.date.today():
             raise HTTPException(422, "start_date cannot be in the past")
         days = self._validate_dates(data.start_date, data.end_date)
 
         try:
-            car = self._require_car(db, data.car_id, lock=True)
-            self._check_overlap(db, data.car_id, data.start_date, data.end_date)
+            car = await self._require_car(db, data.car_id, lock=True)
+            await self._check_overlap(db, data.car_id, data.start_date, data.end_date)
             values = data.model_dump(exclude={"customer_id", "walk_in"})
             if (values.get("driver_name") or "").strip():
                 values["driver_name"] = " ".join(values["driver_name"].split())
@@ -188,21 +201,27 @@ class ReservationService:
             )
             reservation = Reservation(**values)
             db.add(reservation)
-            db.commit()
-            db.refresh(reservation)
+            await db.commit()
+            await db.refresh(reservation)
+            log.info(
+                "Reservation created id=%s ref=%s car=%s customer=%s total=%s days=%s",
+                reservation.id, reservation.reference, reservation.car_id,
+                reservation.customer_id, reservation.total_price, days,
+            )
             return reservation
         except HTTPException:
-            db.rollback()
+            await db.rollback()
             raise
         except Exception:
-            db.rollback()
+            await db.rollback()
+            log.exception("Failed to create reservation for car %s", data.car_id)
             raise
 
-    def update_reservation(
-        self, db: Session, reservation_id: int, data: ReservationUpdate
+    async def update_reservation(
+        self, db: AsyncSession, reservation_id: int, data: ReservationUpdate
     ) -> Reservation:
         try:
-            reservation = self._lock_reservation(db, reservation_id)
+            reservation = await self._lock_reservation(db, reservation_id)
             if reservation is None:
                 raise HTTPException(404, f"Reservation with id {reservation_id} was not found")
             if reservation.status in {"cancelled", "completed"}:
@@ -213,13 +232,11 @@ class ReservationService:
             start_date = changes.get("start_date", reservation.start_date)
             end_date = changes.get("end_date", reservation.end_date)
 
-            if (
-                "start_date" in changes or "end_date" in changes
-            ) and start_date < datetime.date.today():
+            if ("start_date" in changes or "end_date" in changes) and start_date < datetime.date.today():
                 raise HTTPException(422, "start_date cannot be in the past")
             days = self._validate_dates(start_date, end_date)
 
-            car = self._lock_car(db, car_id)
+            car = await self._lock_car(db, car_id)
             if car is None:
                 raise HTTPException(404, f"Car with id {car_id} was not found")
             if car_id != reservation.car_id and not car.is_available:
@@ -232,7 +249,7 @@ class ReservationService:
                 changes["addons"] = sorted(set(changes["addons"]))
 
             if changes.get("status") != "cancelled":
-                self._check_overlap(db, car_id, start_date, end_date, reservation.id)
+                await self._check_overlap(db, car_id, start_date, end_date, reservation.id)
 
             new_status = changes.get("status")
             if new_status == "on_rent":
@@ -249,40 +266,45 @@ class ReservationService:
                     raise HTTPException(409, "Only active rentals can be marked completed")
                 if not reservation.returned_at:
                     reservation.returned_at = _utc_now_naive()
-                if not maintenance_repository.has_active_for_car(db, car.id):
+                if not await maintenance_repository.has_active_for_car(db, car.id):
                     car.is_available = True
                     car.status = "available"
 
             for field, value in changes.items():
                 setattr(reservation, field, value)
             self.sync_payment_status(reservation)
-            db.commit()
-            db.refresh(reservation)
+            await db.commit()
+            await db.refresh(reservation)
+            log.info(
+                "Reservation updated id=%s ref=%s status=%s total=%s",
+                reservation.id, reservation.reference, reservation.status, reservation.total_price,
+            )
             return reservation
         except HTTPException:
-            db.rollback()
+            await db.rollback()
             raise
         except Exception:
-            db.rollback()
+            await db.rollback()
+            log.exception("Failed to update reservation %s", reservation_id)
             raise
 
-    def checkout_reservation(
-        self, db: Session, reservation_id: int, data: ReservationCheckout, staff_id: int
+    async def checkout_reservation(
+        self, db: AsyncSession, reservation_id: int, data: ReservationCheckout, staff_id: int
     ) -> Reservation:
         """Atomically hand over a vehicle, lock availability, and record deposit/payment."""
         try:
-            reservation = self._lock_reservation(db, reservation_id)
+            reservation = await self._lock_reservation(db, reservation_id)
             if reservation is None:
                 raise HTTPException(404, f"Reservation with id {reservation_id} was not found")
             if reservation.status != "confirmed":
                 raise HTTPException(409, "Only confirmed reservations can be checked out")
 
-            car = self._lock_car(db, reservation.car_id)
+            car = await self._lock_car(db, reservation.car_id)
             if car is None:
                 raise HTTPException(404, f"Car with id {reservation.car_id} was not found")
             if not car.is_available:
                 raise HTTPException(409, "This vehicle is currently unavailable or still on rent")
-            if maintenance_repository.has_active_for_car(db, car.id):
+            if await maintenance_repository.has_active_for_car(db, car.id):
                 raise HTTPException(409, "This vehicle has open maintenance and cannot be released")
 
             now = _utc_now_naive()
@@ -314,7 +336,7 @@ class ReservationService:
             if data.initial_payment_amount > 0:
                 pay_amount = _money(data.initial_payment_amount)
                 grand_total = reservation.total_price + reservation.late_fee + reservation.damage_fee
-                remaining = grand_total - reservation.amount_paid
+                remaining = grand_total - _money(reservation.amount_paid or 0)
                 if pay_amount > remaining:
                     raise HTTPException(
                         422,
@@ -337,22 +359,27 @@ class ReservationService:
                 reservation.amount_paid = _money(reservation.amount_paid or 0) + pay_amount
 
             self.sync_payment_status(reservation)
-            db.commit()
-            db.refresh(reservation)
+            await db.commit()
+            await db.refresh(reservation)
+            log.info(
+                "Vehicle checked out reservation=%s ref=%s car=%s staff=%s",
+                reservation.id, reservation.reference, car.plate_number, staff_id,
+            )
             return reservation
         except HTTPException:
-            db.rollback()
+            await db.rollback()
             raise
         except Exception:
-            db.rollback()
+            await db.rollback()
+            log.exception("Failed to check out reservation %s", reservation_id)
             raise
 
-    def return_reservation(
-        self, db: Session, reservation_id: int, data: ReservationReturn, staff_id: int
+    async def return_reservation(
+        self, db: AsyncSession, reservation_id: int, data: ReservationReturn, staff_id: int
     ) -> Reservation:
         """Atomically inspect returned vehicle, compute late/damage fees, settle balance, and free car."""
         try:
-            reservation = self._lock_reservation(db, reservation_id)
+            reservation = await self._lock_reservation(db, reservation_id)
             if reservation is None:
                 raise HTTPException(404, f"Reservation with id {reservation_id} was not found")
             if reservation.status != "on_rent":
@@ -364,7 +391,7 @@ class ReservationService:
                     f"odometer_in ({data.odometer_in}) cannot be less than odometer_out ({reservation.odometer_out})",
                 )
 
-            car = self._lock_car(db, reservation.car_id)
+            car = await self._lock_car(db, reservation.car_id)
             if car is None:
                 raise HTTPException(404, f"Car with id {reservation.car_id} was not found")
 
@@ -412,11 +439,13 @@ class ReservationService:
                 deposits_paid = sum(
                     (
                         p.amount
-                        for p in db.scalars(
-                            select(Payment).where(
-                                Payment.reservation_id == reservation.id,
-                                Payment.payment_type == "deposit",
-                                Payment.status == "paid",
+                        for p in (
+                            await db.scalars(
+                                select(Payment).where(
+                                    Payment.reservation_id == reservation.id,
+                                    Payment.payment_type == "deposit",
+                                    Payment.status == "paid",
+                                )
                             )
                         ).all()
                     ),
@@ -425,11 +454,13 @@ class ReservationService:
                 deposits_refunded = sum(
                     (
                         p.amount
-                        for p in db.scalars(
-                            select(Payment).where(
-                                Payment.reservation_id == reservation.id,
-                                Payment.payment_type == "refund",
-                                Payment.notes.ilike("%deposit%"),
+                        for p in (
+                            await db.scalars(
+                                select(Payment).where(
+                                    Payment.reservation_id == reservation.id,
+                                    Payment.payment_type == "refund",
+                                    Payment.notes.ilike("%deposit%"),
+                                )
                             )
                         ).all()
                     ),
@@ -452,25 +483,31 @@ class ReservationService:
                     )
 
             self.sync_payment_status(reservation)
-            if maintenance_repository.has_active_for_car(db, car.id):
+            if await maintenance_repository.has_active_for_car(db, car.id):
                 car.is_available = False
                 car.status = "maintenance"
             else:
                 car.is_available = True
                 car.status = "available"
 
-            db.commit()
-            db.refresh(reservation)
+            await db.commit()
+            await db.refresh(reservation)
+            log.info(
+                "Vehicle returned reservation=%s ref=%s car=%s late_fee=%s damage_fee=%s paid=%s",
+                reservation.id, reservation.reference, car.plate_number,
+                late_fee, damage_fee, reservation.amount_paid,
+            )
             return reservation
         except HTTPException:
-            db.rollback()
+            await db.rollback()
             raise
         except Exception:
-            db.rollback()
+            await db.rollback()
+            log.exception("Failed to return reservation %s", reservation_id)
             raise
 
-    def cancel_reservation(self, db: Session, reservation_id: int) -> None:
-        reservation = self.get_reservation(db, reservation_id)
+    async def cancel_reservation(self, db: AsyncSession, reservation_id: int) -> None:
+        reservation = await self.get_reservation(db, reservation_id)
         if reservation.status == "cancelled":
             return
         if reservation.status in {"on_rent", "completed"}:
@@ -478,10 +515,101 @@ class ReservationService:
         if reservation.start_date <= datetime.date.today():
             raise HTTPException(409, "A reservation that has started can no longer be cancelled")
         reservation.status = "cancelled"
-        db.commit()
+        await db.commit()
+        log.info("Reservation cancelled id=%s ref=%s", reservation.id, reservation.reference)
 
-    def delete_reservation(self, db: Session, reservation_id: int) -> None:
-        reservation_repository.delete(db, self.get_reservation(db, reservation_id))
+    async def delete_reservation(self, db: AsyncSession, reservation_id: int) -> None:
+        reservation = await self.get_reservation(db, reservation_id)
+        await reservation_repository.delete(db, reservation)
+        log.info("Reservation deleted ref=%s", reservation.reference)
+
+    async def build_receipt(self, db: AsyncSession, reservation_id: int) -> ReceiptRead:
+        """Itemized receipt totals for one reservation and its payment history."""
+        reservation = await self.get_reservation(db, reservation_id)
+        payments = await payment_repository.get_for_reservation(db, reservation.id)
+        days = self._validate_dates(reservation.start_date, reservation.end_date)
+        car = reservation.car
+        daily_rate = car.price_per_day if car else 0
+        base_amount = daily_rate * days
+        addons: list[ReceiptAddon] = []
+        for code in reservation.addons or []:
+            if code in ADDON_PRICES:
+                addons.append(
+                    ReceiptAddon(
+                        code=code,
+                        name=ADDON_NAMES.get(code, code),
+                        daily_price=ADDON_PRICES[code],
+                        amount=ADDON_PRICES[code] * days,
+                    )
+                )
+        addons_amount = sum(item.amount for item in addons)
+        subtotal = base_amount + addons_amount
+        total_price = _money(reservation.total_price)
+        grand_total = total_price + _money(reservation.late_fee) + _money(reservation.damage_fee)
+        amount_paid = _money(reservation.amount_paid)
+        return ReceiptRead(
+            reference=reservation.reference,
+            issued_at=reservation.created_at,
+            status=reservation.status,
+            payment_status=reservation.payment_status,
+            customer_name=reservation.customer.full_name if reservation.customer else (reservation.driver_name or "Guest"),
+            customer_phone=reservation.driver_phone or (reservation.customer.phone if reservation.customer else None),
+            car_name=f"{car.brand} {car.model}".strip() if car else "Vehicle",
+            plate_number=car.plate_number if car else "",
+            start_date=reservation.start_date,
+            end_date=reservation.end_date,
+            pickup_time=reservation.pickup_time,
+            dropoff_time=reservation.dropoff_time,
+            days=days,
+            daily_rate=_money(daily_rate),
+            base_amount=_money(base_amount),
+            addons=addons,
+            addons_amount=_money(addons_amount),
+            subtotal=_money(subtotal),
+            vat=_money(max(0, total_price - subtotal)),
+            total_price=total_price,
+            late_fee=_money(reservation.late_fee),
+            damage_fee=_money(reservation.damage_fee),
+            grand_total=_money(grand_total),
+            amount_paid=amount_paid,
+            balance_due=_money(max(0, grand_total - amount_paid)),
+            payments=[
+                ReceiptPayment(
+                    id=p.id,
+                    amount=_money(p.amount),
+                    method=p.method,
+                    payment_type=p.payment_type,
+                    status=p.status,
+                    transaction_reference=p.transaction_reference,
+                    notes=p.notes,
+                    paid_at=p.paid_at,
+                )
+                for p in payments
+            ],
+        )
+
+    async def track_by_reference(self, db: AsyncSession, reference: str) -> ReservationTrack:
+        """Public booking tracker: look up one reservation by its receipt number."""
+        clean = reference.strip().upper()
+        reservation = await reservation_repository.get_by_reference(db, clean)
+        if reservation is None:
+            raise HTTPException(404, f"No reservation found for reference {clean}")
+        car = reservation.car
+        grand_total = _money(reservation.total_price) + _money(reservation.late_fee) + _money(reservation.damage_fee)
+        paid = _money(reservation.amount_paid)
+        return ReservationTrack(
+            reference=reservation.reference,
+            status=reservation.status,
+            payment_status=reservation.payment_status,
+            car_name=f"{car.brand} {car.model}".strip() if car else "Vehicle",
+            start_date=reservation.start_date,
+            end_date=reservation.end_date,
+            pickup_time=reservation.pickup_time,
+            dropoff_time=reservation.dropoff_time,
+            total_price=_money(reservation.total_price),
+            amount_paid=paid,
+            balance_due=_money(max(0, grand_total - paid)),
+        )
 
 
 reservation_service = ReservationService()
