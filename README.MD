@@ -30,7 +30,7 @@ Install the following:
 2. [Git](https://git-scm.com/downloads)
 3. [Visual Studio Code](https://code.visualstudio.com/)
 4. [GitHub Account](https://github.com/)
-5. [Laragon](https://laragon.org/download/) (with MySQL/MariaDB)
+5. MYSQL/MARIA DB (WORKBENCH OR SQLYOG)
 
 Recommended VS Code extensions:
 - Python
@@ -196,13 +196,13 @@ The frontend communicates with FastAPI through HTTP requests.
 Example backend URL:
 
 ```text
-http://127.0.0.1:8001
+http://127.0.0.1:8000
 ```
 
 FastAPI documentation:
 
 ```text
-http://127.0.0.1:8001/docs
+http://127.0.0.1:8000/docs
 ```
 
 Use mock data while backend endpoints are still being developed.
