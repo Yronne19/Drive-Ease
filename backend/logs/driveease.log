@@ -10914,3 +10914,1274 @@ WHERE reservations.customer_id = %s ORDER BY reservations.created_at DESC, reser
 2026-12-17 03:40:34 | INFO     | driveease.api | GET /storage/Toyota Vios/Toyota Vios.jpg -> 200 (4.1 ms) client=127.0.0.1
 2026-12-17 03:40:34 | INFO     | driveease.api | GET /storage/Toyota Hilux/Toyota Hilux.jpg -> 200 (4.6 ms) client=127.0.0.1
 2026-12-17 03:40:34 | INFO     | driveease.api | GET /storage/Toyota Wigo/Toyota Wigo.jpg -> 200 (5.1 ms) client=127.0.0.1
+2026-12-17 05:48:30 | INFO     | driveease | Logging ready. File: C:\Users\Cedrick Andrianne\Drive-Ease\backend\logs\driveease.log (level INFO)
+2026-12-17 05:48:32 | INFO     | driveease.schema | Dropped retired cars.odometer column
+2026-12-17 05:48:33 | INFO     | driveease.schema | Dropped retired reservations.odometer_out column
+2026-12-17 05:48:33 | INFO     | driveease.schema | Dropped retired reservations.odometer_in column
+2026-12-17 05:48:33 | INFO     | driveease.api | DriveEase API started. Service area: Tagum City, Davao del Norte
+2026-12-17 05:52:42 | INFO     | driveease.auth | Login success id=3 role=staff
+2026-12-17 05:52:42 | INFO     | driveease.api | POST /auth/login -> 200 (221.4 ms) client=127.0.0.1
+2026-12-17 05:52:42 | INFO     | driveease.api | GET /reservations -> 200 (50.7 ms) client=127.0.0.1
+2026-12-17 05:52:42 | INFO     | driveease.api | GET /cars -> 200 (227.7 ms) client=127.0.0.1
+2026-12-17 05:52:46 | INFO     | driveease.api | GET /reservations -> 200 (14.7 ms) client=127.0.0.1
+2026-12-17 05:52:49 | INFO     | driveease.api | GET /reservations -> 200 (14.0 ms) client=127.0.0.1
+2026-12-17 05:52:51 | INFO     | driveease.api | GET /cars -> 200 (65.1 ms) client=127.0.0.1
+2026-12-17 05:52:52 | INFO     | driveease.api | GET /storage/Ford Ranger/Ford Ranger.jpg -> 200 (226.4 ms) client=127.0.0.1
+2026-12-17 05:52:52 | INFO     | driveease.api | GET /storage/Honda Accord/Honda Accord.jpg -> 200 (229.8 ms) client=127.0.0.1
+2026-12-17 05:52:52 | INFO     | driveease.api | GET /storage/BMW 5 Series/BMW 5 Series.jpg -> 200 (236.3 ms) client=127.0.0.1
+2026-12-17 05:52:52 | INFO     | driveease.api | GET /storage/BYD Atto 3/BYD Atto 3.jpg -> 200 (237.6 ms) client=127.0.0.1
+2026-12-17 05:52:52 | INFO     | driveease.api | GET /storage/Ford Mustang/Ford Mustang.jpg -> 200 (234.8 ms) client=127.0.0.1
+2026-12-17 05:52:52 | INFO     | driveease.api | GET /storage/Ford Everest/Ford Everest.jpg -> 200 (236.4 ms) client=127.0.0.1
+2026-12-17 05:52:54 | INFO     | driveease.api | GET /reservations -> 200 (16.1 ms) client=127.0.0.1
+2026-12-17 05:53:00 | INFO     | driveease.api | GET /reservations -> 200 (15.5 ms) client=127.0.0.1
+2026-12-17 05:53:00 | INFO     | driveease.api | GET /cars -> 200 (69.6 ms) client=127.0.0.1
+2026-12-17 05:53:23 | INFO     | driveease.reservations | Vehicle checked out reservation=13 ref=DRV-0756ACC5 car=STO-0006 staff=3
+2026-12-17 05:53:23 | INFO     | driveease.api | POST /reservations/13/checkout -> 200 (65.6 ms) client=127.0.0.1
+2026-12-17 05:53:23 | INFO     | driveease.api | GET /reservations -> 200 (14.2 ms) client=127.0.0.1
+2026-12-17 05:53:23 | INFO     | driveease.api | GET /cars -> 200 (70.7 ms) client=127.0.0.1
+2026-12-17 05:53:23 | INFO     | driveease.api | GET /reservations -> 200 (14.1 ms) client=127.0.0.1
+2026-12-17 05:53:23 | INFO     | driveease.api | GET /cars -> 200 (64.1 ms) client=127.0.0.1
+2026-12-17 05:53:27 | INFO     | driveease.api | GET /reservations -> 200 (11.3 ms) client=127.0.0.1
+2026-12-17 05:53:32 | INFO     | driveease.api | GET /payments -> 200 (23.0 ms) client=127.0.0.1
+2026-12-17 05:54:39 | INFO     | driveease.reservations | Vehicle returned reservation=13 ref=DRV-0756ACC5 car=STO-0006 late_fee=12000 damage_fee=1800 paid=25560
+2026-12-17 05:54:39 | INFO     | driveease.api | POST /reservations/13/return -> 200 (54.4 ms) client=127.0.0.1
+2026-12-17 05:54:39 | INFO     | driveease.api | GET /reservations -> 200 (16.4 ms) client=127.0.0.1
+2026-12-17 05:54:39 | INFO     | driveease.api | GET /cars -> 200 (67.6 ms) client=127.0.0.1
+2026-12-17 05:54:39 | INFO     | driveease.api | GET /reservations -> 200 (14.9 ms) client=127.0.0.1
+2026-12-17 05:54:42 | INFO     | driveease.api | GET /payments -> 200 (14.2 ms) client=127.0.0.1
+2026-12-17 05:55:01 | INFO     | driveease.reservations | Vehicle returned reservation=14 ref=DRV-29384209 car=STO-0001 late_fee=0 damage_fee=1800 paid=11320
+2026-12-17 05:55:01 | INFO     | driveease.api | POST /reservations/14/return -> 200 (47.7 ms) client=127.0.0.1
+2026-12-17 05:55:01 | INFO     | driveease.api | GET /reservations -> 200 (15.2 ms) client=127.0.0.1
+2026-12-17 05:55:02 | INFO     | driveease.api | GET /cars -> 200 (71.7 ms) client=127.0.0.1
+2026-12-17 05:55:02 | INFO     | driveease.api | GET /reservations -> 200 (15.8 ms) client=127.0.0.1
+2026-12-17 05:55:13 | INFO     | driveease.api | GET /cars -> 200 (61.3 ms) client=127.0.0.1
+2026-12-17 05:55:17 | INFO     | driveease.api | GET /reservations -> 200 (11.7 ms) client=127.0.0.1
+2026-12-17 05:55:17 | INFO     | driveease.api | GET /cars -> 200 (67.8 ms) client=127.0.0.1
+2026-12-17 05:55:48 | INFO     | driveease.auth | Login success id=1 role=admin
+2026-12-17 05:55:48 | INFO     | driveease.api | POST /auth/login -> 200 (113.5 ms) client=127.0.0.1
+2026-12-17 05:55:48 | INFO     | driveease.api | GET /reservations -> 200 (17.7 ms) client=127.0.0.1
+2026-12-17 05:55:48 | INFO     | driveease.api | GET /cars -> 200 (75.4 ms) client=127.0.0.1
+2026-12-17 05:55:49 | INFO     | driveease.api | GET /payments/summary -> 200 (66.3 ms) client=127.0.0.1
+2026-12-17 05:55:49 | INFO     | driveease.api | GET /uploads/profile-pictures/user_1_8dd79ca27fd21835.png -> 200 (6.3 ms) client=127.0.0.1
+2026-12-17 05:55:52 | INFO     | driveease.api | GET /reservations -> 200 (14.7 ms) client=127.0.0.1
+2026-12-17 05:55:54 | INFO     | driveease.api | GET /cars -> 200 (60.3 ms) client=127.0.0.1
+2026-12-17 05:55:54 | INFO     | driveease.api | GET /maintenance -> 200 (16.9 ms) client=127.0.0.1
+2026-12-17 05:56:07 | INFO     | driveease.api | GET /storage/BMW 5 Series/BMW 5 Series Front.jpg -> 200 (12.7 ms) client=127.0.0.1
+2026-12-17 05:56:07 | INFO     | driveease.api | GET /storage/BMW 5 Series/BMW 5 Series Side.jpg -> 200 (15.7 ms) client=127.0.0.1
+2026-12-17 05:56:07 | INFO     | driveease.api | GET /storage/BMW 5 Series/BMW 5 Series Interior.jpg -> 200 (17.9 ms) client=127.0.0.1
+2026-12-17 05:56:07 | INFO     | driveease.api | GET /storage/BMW 5 Series/BMW 5 Series Trunk.jpg -> 200 (20.5 ms) client=127.0.0.1
+2026-12-17 05:56:24 | INFO     | driveease.api | GET /cars -> 200 (58.0 ms) client=127.0.0.1
+2026-12-17 05:56:30 | INFO     | driveease.api | GET /payments -> 200 (23.9 ms) client=127.0.0.1
+2026-12-17 05:56:30 | INFO     | driveease.api | GET /payments/summary -> 200 (28.4 ms) client=127.0.0.1
+2026-12-17 05:56:30 | INFO     | driveease.api | GET /reservations -> 200 (18.3 ms) client=127.0.0.1
+2026-12-17 05:56:34 | INFO     | driveease.api | GET /reservations -> 200 (13.1 ms) client=127.0.0.1
+2026-12-17 05:56:37 | INFO     | driveease.api | GET /payments -> 200 (20.8 ms) client=127.0.0.1
+2026-12-17 05:56:37 | INFO     | driveease.api | GET /payments/summary -> 200 (26.9 ms) client=127.0.0.1
+2026-12-17 05:56:37 | INFO     | driveease.api | GET /reservations -> 200 (15.1 ms) client=127.0.0.1
+2026-12-17 05:56:39 | INFO     | driveease.api | GET /reservations -> 200 (13.1 ms) client=127.0.0.1
+2026-12-17 05:56:45 | INFO     | driveease.api | GET /users -> 200 (13.7 ms) client=127.0.0.1
+2026-12-17 05:57:22 | INFO     | driveease.api | GET /reservations -> 200 (13.1 ms) client=127.0.0.1
+2026-12-17 05:57:22 | INFO     | driveease.api | GET /cars -> 200 (64.1 ms) client=127.0.0.1
+2026-12-17 05:57:22 | INFO     | driveease.api | GET /payments/summary -> 200 (26.5 ms) client=127.0.0.1
+2026-12-17 05:57:23 | INFO     | driveease.api | GET /reservations -> 200 (13.8 ms) client=127.0.0.1
+2026-12-17 05:57:26 | INFO     | driveease.api | GET /reservations -> 200 (15.3 ms) client=127.0.0.1
+2026-12-17 05:57:26 | INFO     | driveease.api | GET /cars -> 200 (70.6 ms) client=127.0.0.1
+2026-12-17 05:57:26 | INFO     | driveease.api | GET /payments/summary -> 200 (27.8 ms) client=127.0.0.1
+2026-12-17 05:57:27 | INFO     | driveease.api | GET /cars -> 200 (68.7 ms) client=127.0.0.1
+2026-12-17 05:57:27 | INFO     | driveease.api | GET /maintenance -> 200 (9.1 ms) client=127.0.0.1
+2026-12-17 05:57:31 | INFO     | driveease.api | GET /reservations -> 200 (8.2 ms) client=127.0.0.1
+2026-12-17 05:57:31 | INFO     | driveease.api | GET /cars -> 200 (43.5 ms) client=127.0.0.1
+2026-12-17 05:57:31 | INFO     | driveease.api | GET /payments/summary -> 200 (22.5 ms) client=127.0.0.1
+2026-12-17 05:57:33 | INFO     | driveease.api | GET /users -> 200 (6.1 ms) client=127.0.0.1
+2026-12-17 05:57:34 | INFO     | driveease.api | GET /cars -> 200 (65.8 ms) client=127.0.0.1
+2026-12-17 05:58:37 | ERROR    | driveease.api | Unhandled error on POST /reservations
+Traceback (most recent call last):
+  File "C:\Users\Cedrick Andrianne\Drive-Ease\backend\app\main.py", line 69, in log_requests
+    response = await call_next(request)
+               ^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\Cedrick Andrianne\Drive-Ease\backend\.venv\Lib\site-packages\starlette\middleware\base.py", line 179, in call_next
+    raise app_exc from app_exc.__cause__ or app_exc.__context__
+  File "C:\Users\Cedrick Andrianne\Drive-Ease\backend\.venv\Lib\site-packages\starlette\middleware\base.py", line 149, in coro
+    await self.app(scope, receive_or_disconnect, send_no_error)
+  File "C:\Users\Cedrick Andrianne\Drive-Ease\backend\.venv\Lib\site-packages\starlette\middleware\cors.py", line 91, in __call__
+    await self.simple_response(scope, receive, send, request_headers=headers)
+  File "C:\Users\Cedrick Andrianne\Drive-Ease\backend\.venv\Lib\site-packages\starlette\middleware\cors.py", line 149, in simple_response
+    await self.app(scope, receive, send)
+  File "C:\Users\Cedrick Andrianne\Drive-Ease\backend\.venv\Lib\site-packages\starlette\middleware\exceptions.py", line 63, in __call__
+    await wrap_app_handling_exceptions(self.app, conn)(scope, receive, send)
+  File "C:\Users\Cedrick Andrianne\Drive-Ease\backend\.venv\Lib\site-packages\starlette\_exception_handler.py", line 53, in wrapped_app
+    raise exc
+  File "C:\Users\Cedrick Andrianne\Drive-Ease\backend\.venv\Lib\site-packages\starlette\_exception_handler.py", line 42, in wrapped_app
+    await app(scope, receive, sender)
+  File "C:\Users\Cedrick Andrianne\Drive-Ease\backend\.venv\Lib\site-packages\fastapi\middleware\asyncexitstack.py", line 18, in __call__
+    await self.app(scope, receive, send)
+  File "C:\Users\Cedrick Andrianne\Drive-Ease\backend\.venv\Lib\site-packages\starlette\routing.py", line 683, in __call__
+    await self.middleware_stack(scope, receive, send)
+  File "C:\Users\Cedrick Andrianne\Drive-Ease\backend\.venv\Lib\site-packages\fastapi\routing.py", line 2929, in app
+    await route.handle(scope, receive, send)
+  File "C:\Users\Cedrick Andrianne\Drive-Ease\backend\.venv\Lib\site-packages\fastapi\routing.py", line 1916, in handle
+    await self.original_router.handle(scope, receive, send)
+  File "C:\Users\Cedrick Andrianne\Drive-Ease\backend\.venv\Lib\site-packages\fastapi\routing.py", line 3015, in handle
+    await included_router._handle_selected(scope, receive, send)
+  File "C:\Users\Cedrick Andrianne\Drive-Ease\backend\.venv\Lib\site-packages\fastapi\routing.py", line 1945, in _handle_selected
+    await original_route.handle(scope, receive, send)
+  File "C:\Users\Cedrick Andrianne\Drive-Ease\backend\.venv\Lib\site-packages\fastapi\routing.py", line 1373, in handle
+    await effective_context.app(scope, receive, send)
+  File "C:\Users\Cedrick Andrianne\Drive-Ease\backend\.venv\Lib\site-packages\fastapi\routing.py", line 175, in app
+    await wrap_app_handling_exceptions(app, request)(scope, receive, send)
+  File "C:\Users\Cedrick Andrianne\Drive-Ease\backend\.venv\Lib\site-packages\starlette\_exception_handler.py", line 53, in wrapped_app
+    raise exc
+  File "C:\Users\Cedrick Andrianne\Drive-Ease\backend\.venv\Lib\site-packages\starlette\_exception_handler.py", line 42, in wrapped_app
+    await app(scope, receive, sender)
+  File "C:\Users\Cedrick Andrianne\Drive-Ease\backend\.venv\Lib\site-packages\fastapi\routing.py", line 161, in app
+    response = await f(request)
+               ^^^^^^^^^^^^^^^^
+  File "C:\Users\Cedrick Andrianne\Drive-Ease\backend\.venv\Lib\site-packages\fastapi\routing.py", line 762, in app
+    raw_response = await run_endpoint_function(
+                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    ...<3 lines>...
+    )
+    ^
+  File "C:\Users\Cedrick Andrianne\Drive-Ease\backend\.venv\Lib\site-packages\fastapi\routing.py", line 381, in run_endpoint_function
+    return await dependant.call(**values)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\Cedrick Andrianne\Drive-Ease\backend\app\routes\reservation_routes.py", line 43, in create_reservation
+    return await reservation_service.create_reservation(db, payload, current_user.id)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\Cedrick Andrianne\Drive-Ease\backend\app\service\reservation_service.py", line 286, in create_reservation
+    target_customer_id = (await self._walk_in_customer(db, data)).id
+                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\Cedrick Andrianne\Drive-Ease\backend\app\service\reservation_service.py", line 120, in _walk_in_customer
+    guest = User(
+        full_name=" ".join(name.split()),
+    ...<5 lines>...
+        is_active=True,
+    )
+  File "<sqlalchemy generated __init__ for class app.models.user.User>", line 4, in __init__
+    return new_state._initialize_instance(self, **kwargs)
+           ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^
+  File "C:\Users\Cedrick Andrianne\Drive-Ease\backend\.venv\Lib\site-packages\sqlalchemy\orm\state.py", line 597, in _initialize_instance
+    with util.safe_reraise():
+         ~~~~~~~~~~~~~~~~~^^
+  File "C:\Users\Cedrick Andrianne\Drive-Ease\backend\.venv\Lib\site-packages\sqlalchemy\util\langhelpers.py", line 166, in __exit__
+    raise exc_value.with_traceback(exc_tb)
+  File "C:\Users\Cedrick Andrianne\Drive-Ease\backend\.venv\Lib\site-packages\sqlalchemy\orm\state.py", line 595, in _initialize_instance
+    manager.original_init(*mixed[1:], **kwargs)
+    ~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\Cedrick Andrianne\Drive-Ease\backend\.venv\Lib\site-packages\sqlalchemy\orm\decl_base.py", line 2361, in _declarative_constructor
+    raise TypeError(
+        "%r is an invalid keyword argument for %s" % (k, cls_.__name__)
+    )
+TypeError: 'license_number' is an invalid keyword argument for User
+2026-12-17 05:58:46 | ERROR    | driveease.api | Unhandled error on POST /reservations
+Traceback (most recent call last):
+  File "C:\Users\Cedrick Andrianne\Drive-Ease\backend\app\main.py", line 69, in log_requests
+    response = await call_next(request)
+               ^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\Cedrick Andrianne\Drive-Ease\backend\.venv\Lib\site-packages\starlette\middleware\base.py", line 179, in call_next
+    raise app_exc from app_exc.__cause__ or app_exc.__context__
+  File "C:\Users\Cedrick Andrianne\Drive-Ease\backend\.venv\Lib\site-packages\starlette\middleware\base.py", line 149, in coro
+    await self.app(scope, receive_or_disconnect, send_no_error)
+  File "C:\Users\Cedrick Andrianne\Drive-Ease\backend\.venv\Lib\site-packages\starlette\middleware\cors.py", line 91, in __call__
+    await self.simple_response(scope, receive, send, request_headers=headers)
+  File "C:\Users\Cedrick Andrianne\Drive-Ease\backend\.venv\Lib\site-packages\starlette\middleware\cors.py", line 149, in simple_response
+    await self.app(scope, receive, send)
+  File "C:\Users\Cedrick Andrianne\Drive-Ease\backend\.venv\Lib\site-packages\starlette\middleware\exceptions.py", line 63, in __call__
+    await wrap_app_handling_exceptions(self.app, conn)(scope, receive, send)
+  File "C:\Users\Cedrick Andrianne\Drive-Ease\backend\.venv\Lib\site-packages\starlette\_exception_handler.py", line 53, in wrapped_app
+    raise exc
+  File "C:\Users\Cedrick Andrianne\Drive-Ease\backend\.venv\Lib\site-packages\starlette\_exception_handler.py", line 42, in wrapped_app
+    await app(scope, receive, sender)
+  File "C:\Users\Cedrick Andrianne\Drive-Ease\backend\.venv\Lib\site-packages\fastapi\middleware\asyncexitstack.py", line 18, in __call__
+    await self.app(scope, receive, send)
+  File "C:\Users\Cedrick Andrianne\Drive-Ease\backend\.venv\Lib\site-packages\starlette\routing.py", line 683, in __call__
+    await self.middleware_stack(scope, receive, send)
+  File "C:\Users\Cedrick Andrianne\Drive-Ease\backend\.venv\Lib\site-packages\fastapi\routing.py", line 2929, in app
+    await route.handle(scope, receive, send)
+  File "C:\Users\Cedrick Andrianne\Drive-Ease\backend\.venv\Lib\site-packages\fastapi\routing.py", line 1916, in handle
+    await self.original_router.handle(scope, receive, send)
+  File "C:\Users\Cedrick Andrianne\Drive-Ease\backend\.venv\Lib\site-packages\fastapi\routing.py", line 3015, in handle
+    await included_router._handle_selected(scope, receive, send)
+  File "C:\Users\Cedrick Andrianne\Drive-Ease\backend\.venv\Lib\site-packages\fastapi\routing.py", line 1945, in _handle_selected
+    await original_route.handle(scope, receive, send)
+  File "C:\Users\Cedrick Andrianne\Drive-Ease\backend\.venv\Lib\site-packages\fastapi\routing.py", line 1373, in handle
+    await effective_context.app(scope, receive, send)
+  File "C:\Users\Cedrick Andrianne\Drive-Ease\backend\.venv\Lib\site-packages\fastapi\routing.py", line 175, in app
+    await wrap_app_handling_exceptions(app, request)(scope, receive, send)
+  File "C:\Users\Cedrick Andrianne\Drive-Ease\backend\.venv\Lib\site-packages\starlette\_exception_handler.py", line 53, in wrapped_app
+    raise exc
+  File "C:\Users\Cedrick Andrianne\Drive-Ease\backend\.venv\Lib\site-packages\starlette\_exception_handler.py", line 42, in wrapped_app
+    await app(scope, receive, sender)
+  File "C:\Users\Cedrick Andrianne\Drive-Ease\backend\.venv\Lib\site-packages\fastapi\routing.py", line 161, in app
+    response = await f(request)
+               ^^^^^^^^^^^^^^^^
+  File "C:\Users\Cedrick Andrianne\Drive-Ease\backend\.venv\Lib\site-packages\fastapi\routing.py", line 762, in app
+    raw_response = await run_endpoint_function(
+                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    ...<3 lines>...
+    )
+    ^
+  File "C:\Users\Cedrick Andrianne\Drive-Ease\backend\.venv\Lib\site-packages\fastapi\routing.py", line 381, in run_endpoint_function
+    return await dependant.call(**values)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\Cedrick Andrianne\Drive-Ease\backend\app\routes\reservation_routes.py", line 43, in create_reservation
+    return await reservation_service.create_reservation(db, payload, current_user.id)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\Cedrick Andrianne\Drive-Ease\backend\app\service\reservation_service.py", line 286, in create_reservation
+    target_customer_id = (await self._walk_in_customer(db, data)).id
+                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\Cedrick Andrianne\Drive-Ease\backend\app\service\reservation_service.py", line 120, in _walk_in_customer
+    guest = User(
+        full_name=" ".join(name.split()),
+    ...<5 lines>...
+        is_active=True,
+    )
+  File "<sqlalchemy generated __init__ for class app.models.user.User>", line 4, in __init__
+    return new_state._initialize_instance(self, **kwargs)
+           ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^
+  File "C:\Users\Cedrick Andrianne\Drive-Ease\backend\.venv\Lib\site-packages\sqlalchemy\orm\state.py", line 597, in _initialize_instance
+    with util.safe_reraise():
+         ~~~~~~~~~~~~~~~~~^^
+  File "C:\Users\Cedrick Andrianne\Drive-Ease\backend\.venv\Lib\site-packages\sqlalchemy\util\langhelpers.py", line 166, in __exit__
+    raise exc_value.with_traceback(exc_tb)
+  File "C:\Users\Cedrick Andrianne\Drive-Ease\backend\.venv\Lib\site-packages\sqlalchemy\orm\state.py", line 595, in _initialize_instance
+    manager.original_init(*mixed[1:], **kwargs)
+    ~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\Cedrick Andrianne\Drive-Ease\backend\.venv\Lib\site-packages\sqlalchemy\orm\decl_base.py", line 2361, in _declarative_constructor
+    raise TypeError(
+        "%r is an invalid keyword argument for %s" % (k, cls_.__name__)
+    )
+TypeError: 'license_number' is an invalid keyword argument for User
+2026-12-17 05:59:09 | ERROR    | driveease.api | Unhandled error on POST /reservations
+Traceback (most recent call last):
+  File "C:\Users\Cedrick Andrianne\Drive-Ease\backend\app\main.py", line 69, in log_requests
+    response = await call_next(request)
+               ^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\Cedrick Andrianne\Drive-Ease\backend\.venv\Lib\site-packages\starlette\middleware\base.py", line 179, in call_next
+    raise app_exc from app_exc.__cause__ or app_exc.__context__
+  File "C:\Users\Cedrick Andrianne\Drive-Ease\backend\.venv\Lib\site-packages\starlette\middleware\base.py", line 149, in coro
+    await self.app(scope, receive_or_disconnect, send_no_error)
+  File "C:\Users\Cedrick Andrianne\Drive-Ease\backend\.venv\Lib\site-packages\starlette\middleware\cors.py", line 91, in __call__
+    await self.simple_response(scope, receive, send, request_headers=headers)
+  File "C:\Users\Cedrick Andrianne\Drive-Ease\backend\.venv\Lib\site-packages\starlette\middleware\cors.py", line 149, in simple_response
+    await self.app(scope, receive, send)
+  File "C:\Users\Cedrick Andrianne\Drive-Ease\backend\.venv\Lib\site-packages\starlette\middleware\exceptions.py", line 63, in __call__
+    await wrap_app_handling_exceptions(self.app, conn)(scope, receive, send)
+  File "C:\Users\Cedrick Andrianne\Drive-Ease\backend\.venv\Lib\site-packages\starlette\_exception_handler.py", line 53, in wrapped_app
+    raise exc
+  File "C:\Users\Cedrick Andrianne\Drive-Ease\backend\.venv\Lib\site-packages\starlette\_exception_handler.py", line 42, in wrapped_app
+    await app(scope, receive, sender)
+  File "C:\Users\Cedrick Andrianne\Drive-Ease\backend\.venv\Lib\site-packages\fastapi\middleware\asyncexitstack.py", line 18, in __call__
+    await self.app(scope, receive, send)
+  File "C:\Users\Cedrick Andrianne\Drive-Ease\backend\.venv\Lib\site-packages\starlette\routing.py", line 683, in __call__
+    await self.middleware_stack(scope, receive, send)
+  File "C:\Users\Cedrick Andrianne\Drive-Ease\backend\.venv\Lib\site-packages\fastapi\routing.py", line 2929, in app
+    await route.handle(scope, receive, send)
+  File "C:\Users\Cedrick Andrianne\Drive-Ease\backend\.venv\Lib\site-packages\fastapi\routing.py", line 1916, in handle
+    await self.original_router.handle(scope, receive, send)
+  File "C:\Users\Cedrick Andrianne\Drive-Ease\backend\.venv\Lib\site-packages\fastapi\routing.py", line 3015, in handle
+    await included_router._handle_selected(scope, receive, send)
+  File "C:\Users\Cedrick Andrianne\Drive-Ease\backend\.venv\Lib\site-packages\fastapi\routing.py", line 1945, in _handle_selected
+    await original_route.handle(scope, receive, send)
+  File "C:\Users\Cedrick Andrianne\Drive-Ease\backend\.venv\Lib\site-packages\fastapi\routing.py", line 1373, in handle
+    await effective_context.app(scope, receive, send)
+  File "C:\Users\Cedrick Andrianne\Drive-Ease\backend\.venv\Lib\site-packages\fastapi\routing.py", line 175, in app
+    await wrap_app_handling_exceptions(app, request)(scope, receive, send)
+  File "C:\Users\Cedrick Andrianne\Drive-Ease\backend\.venv\Lib\site-packages\starlette\_exception_handler.py", line 53, in wrapped_app
+    raise exc
+  File "C:\Users\Cedrick Andrianne\Drive-Ease\backend\.venv\Lib\site-packages\starlette\_exception_handler.py", line 42, in wrapped_app
+    await app(scope, receive, sender)
+  File "C:\Users\Cedrick Andrianne\Drive-Ease\backend\.venv\Lib\site-packages\fastapi\routing.py", line 161, in app
+    response = await f(request)
+               ^^^^^^^^^^^^^^^^
+  File "C:\Users\Cedrick Andrianne\Drive-Ease\backend\.venv\Lib\site-packages\fastapi\routing.py", line 762, in app
+    raw_response = await run_endpoint_function(
+                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    ...<3 lines>...
+    )
+    ^
+  File "C:\Users\Cedrick Andrianne\Drive-Ease\backend\.venv\Lib\site-packages\fastapi\routing.py", line 381, in run_endpoint_function
+    return await dependant.call(**values)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\Cedrick Andrianne\Drive-Ease\backend\app\routes\reservation_routes.py", line 43, in create_reservation
+    return await reservation_service.create_reservation(db, payload, current_user.id)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\Cedrick Andrianne\Drive-Ease\backend\app\service\reservation_service.py", line 286, in create_reservation
+    target_customer_id = (await self._walk_in_customer(db, data)).id
+                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\Cedrick Andrianne\Drive-Ease\backend\app\service\reservation_service.py", line 120, in _walk_in_customer
+    guest = User(
+        full_name=" ".join(name.split()),
+    ...<5 lines>...
+        is_active=True,
+    )
+  File "<sqlalchemy generated __init__ for class app.models.user.User>", line 4, in __init__
+    return new_state._initialize_instance(self, **kwargs)
+           ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^
+  File "C:\Users\Cedrick Andrianne\Drive-Ease\backend\.venv\Lib\site-packages\sqlalchemy\orm\state.py", line 597, in _initialize_instance
+    with util.safe_reraise():
+         ~~~~~~~~~~~~~~~~~^^
+  File "C:\Users\Cedrick Andrianne\Drive-Ease\backend\.venv\Lib\site-packages\sqlalchemy\util\langhelpers.py", line 166, in __exit__
+    raise exc_value.with_traceback(exc_tb)
+  File "C:\Users\Cedrick Andrianne\Drive-Ease\backend\.venv\Lib\site-packages\sqlalchemy\orm\state.py", line 595, in _initialize_instance
+    manager.original_init(*mixed[1:], **kwargs)
+    ~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\Cedrick Andrianne\Drive-Ease\backend\.venv\Lib\site-packages\sqlalchemy\orm\decl_base.py", line 2361, in _declarative_constructor
+    raise TypeError(
+        "%r is an invalid keyword argument for %s" % (k, cls_.__name__)
+    )
+TypeError: 'license_number' is an invalid keyword argument for User
+2026-12-17 06:00:36 | ERROR    | driveease.api | Unhandled error on POST /reservations
+Traceback (most recent call last):
+  File "C:\Users\Cedrick Andrianne\Drive-Ease\backend\app\main.py", line 69, in log_requests
+    response = await call_next(request)
+               ^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\Cedrick Andrianne\Drive-Ease\backend\.venv\Lib\site-packages\starlette\middleware\base.py", line 179, in call_next
+    raise app_exc from app_exc.__cause__ or app_exc.__context__
+  File "C:\Users\Cedrick Andrianne\Drive-Ease\backend\.venv\Lib\site-packages\starlette\middleware\base.py", line 149, in coro
+    await self.app(scope, receive_or_disconnect, send_no_error)
+  File "C:\Users\Cedrick Andrianne\Drive-Ease\backend\.venv\Lib\site-packages\starlette\middleware\cors.py", line 91, in __call__
+    await self.simple_response(scope, receive, send, request_headers=headers)
+  File "C:\Users\Cedrick Andrianne\Drive-Ease\backend\.venv\Lib\site-packages\starlette\middleware\cors.py", line 149, in simple_response
+    await self.app(scope, receive, send)
+  File "C:\Users\Cedrick Andrianne\Drive-Ease\backend\.venv\Lib\site-packages\starlette\middleware\exceptions.py", line 63, in __call__
+    await wrap_app_handling_exceptions(self.app, conn)(scope, receive, send)
+  File "C:\Users\Cedrick Andrianne\Drive-Ease\backend\.venv\Lib\site-packages\starlette\_exception_handler.py", line 53, in wrapped_app
+    raise exc
+  File "C:\Users\Cedrick Andrianne\Drive-Ease\backend\.venv\Lib\site-packages\starlette\_exception_handler.py", line 42, in wrapped_app
+    await app(scope, receive, sender)
+  File "C:\Users\Cedrick Andrianne\Drive-Ease\backend\.venv\Lib\site-packages\fastapi\middleware\asyncexitstack.py", line 18, in __call__
+    await self.app(scope, receive, send)
+  File "C:\Users\Cedrick Andrianne\Drive-Ease\backend\.venv\Lib\site-packages\starlette\routing.py", line 683, in __call__
+    await self.middleware_stack(scope, receive, send)
+  File "C:\Users\Cedrick Andrianne\Drive-Ease\backend\.venv\Lib\site-packages\fastapi\routing.py", line 2929, in app
+    await route.handle(scope, receive, send)
+  File "C:\Users\Cedrick Andrianne\Drive-Ease\backend\.venv\Lib\site-packages\fastapi\routing.py", line 1916, in handle
+    await self.original_router.handle(scope, receive, send)
+  File "C:\Users\Cedrick Andrianne\Drive-Ease\backend\.venv\Lib\site-packages\fastapi\routing.py", line 3015, in handle
+    await included_router._handle_selected(scope, receive, send)
+  File "C:\Users\Cedrick Andrianne\Drive-Ease\backend\.venv\Lib\site-packages\fastapi\routing.py", line 1945, in _handle_selected
+    await original_route.handle(scope, receive, send)
+  File "C:\Users\Cedrick Andrianne\Drive-Ease\backend\.venv\Lib\site-packages\fastapi\routing.py", line 1373, in handle
+    await effective_context.app(scope, receive, send)
+  File "C:\Users\Cedrick Andrianne\Drive-Ease\backend\.venv\Lib\site-packages\fastapi\routing.py", line 175, in app
+    await wrap_app_handling_exceptions(app, request)(scope, receive, send)
+  File "C:\Users\Cedrick Andrianne\Drive-Ease\backend\.venv\Lib\site-packages\starlette\_exception_handler.py", line 53, in wrapped_app
+    raise exc
+  File "C:\Users\Cedrick Andrianne\Drive-Ease\backend\.venv\Lib\site-packages\starlette\_exception_handler.py", line 42, in wrapped_app
+    await app(scope, receive, sender)
+  File "C:\Users\Cedrick Andrianne\Drive-Ease\backend\.venv\Lib\site-packages\fastapi\routing.py", line 161, in app
+    response = await f(request)
+               ^^^^^^^^^^^^^^^^
+  File "C:\Users\Cedrick Andrianne\Drive-Ease\backend\.venv\Lib\site-packages\fastapi\routing.py", line 762, in app
+    raw_response = await run_endpoint_function(
+                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    ...<3 lines>...
+    )
+    ^
+  File "C:\Users\Cedrick Andrianne\Drive-Ease\backend\.venv\Lib\site-packages\fastapi\routing.py", line 381, in run_endpoint_function
+    return await dependant.call(**values)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\Cedrick Andrianne\Drive-Ease\backend\app\routes\reservation_routes.py", line 43, in create_reservation
+    return await reservation_service.create_reservation(db, payload, current_user.id)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\Cedrick Andrianne\Drive-Ease\backend\app\service\reservation_service.py", line 286, in create_reservation
+    target_customer_id = (await self._walk_in_customer(db, data)).id
+                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\Cedrick Andrianne\Drive-Ease\backend\app\service\reservation_service.py", line 120, in _walk_in_customer
+    guest = User(
+        full_name=" ".join(name.split()),
+    ...<5 lines>...
+        is_active=True,
+    )
+  File "<sqlalchemy generated __init__ for class app.models.user.User>", line 4, in __init__
+    return new_state._initialize_instance(self, **kwargs)
+           ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^
+  File "C:\Users\Cedrick Andrianne\Drive-Ease\backend\.venv\Lib\site-packages\sqlalchemy\orm\state.py", line 597, in _initialize_instance
+    with util.safe_reraise():
+         ~~~~~~~~~~~~~~~~~^^
+  File "C:\Users\Cedrick Andrianne\Drive-Ease\backend\.venv\Lib\site-packages\sqlalchemy\util\langhelpers.py", line 166, in __exit__
+    raise exc_value.with_traceback(exc_tb)
+  File "C:\Users\Cedrick Andrianne\Drive-Ease\backend\.venv\Lib\site-packages\sqlalchemy\orm\state.py", line 595, in _initialize_instance
+    manager.original_init(*mixed[1:], **kwargs)
+    ~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\Cedrick Andrianne\Drive-Ease\backend\.venv\Lib\site-packages\sqlalchemy\orm\decl_base.py", line 2361, in _declarative_constructor
+    raise TypeError(
+        "%r is an invalid keyword argument for %s" % (k, cls_.__name__)
+    )
+TypeError: 'license_number' is an invalid keyword argument for User
+2026-12-17 06:00:36 | ERROR    | driveease.api | Unhandled error on POST /reservations
+Traceback (most recent call last):
+  File "C:\Users\Cedrick Andrianne\Drive-Ease\backend\app\main.py", line 69, in log_requests
+    response = await call_next(request)
+               ^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\Cedrick Andrianne\Drive-Ease\backend\.venv\Lib\site-packages\starlette\middleware\base.py", line 179, in call_next
+    raise app_exc from app_exc.__cause__ or app_exc.__context__
+  File "C:\Users\Cedrick Andrianne\Drive-Ease\backend\.venv\Lib\site-packages\starlette\middleware\base.py", line 149, in coro
+    await self.app(scope, receive_or_disconnect, send_no_error)
+  File "C:\Users\Cedrick Andrianne\Drive-Ease\backend\.venv\Lib\site-packages\starlette\middleware\cors.py", line 91, in __call__
+    await self.simple_response(scope, receive, send, request_headers=headers)
+  File "C:\Users\Cedrick Andrianne\Drive-Ease\backend\.venv\Lib\site-packages\starlette\middleware\cors.py", line 149, in simple_response
+    await self.app(scope, receive, send)
+  File "C:\Users\Cedrick Andrianne\Drive-Ease\backend\.venv\Lib\site-packages\starlette\middleware\exceptions.py", line 63, in __call__
+    await wrap_app_handling_exceptions(self.app, conn)(scope, receive, send)
+  File "C:\Users\Cedrick Andrianne\Drive-Ease\backend\.venv\Lib\site-packages\starlette\_exception_handler.py", line 53, in wrapped_app
+    raise exc
+  File "C:\Users\Cedrick Andrianne\Drive-Ease\backend\.venv\Lib\site-packages\starlette\_exception_handler.py", line 42, in wrapped_app
+    await app(scope, receive, sender)
+  File "C:\Users\Cedrick Andrianne\Drive-Ease\backend\.venv\Lib\site-packages\fastapi\middleware\asyncexitstack.py", line 18, in __call__
+    await self.app(scope, receive, send)
+  File "C:\Users\Cedrick Andrianne\Drive-Ease\backend\.venv\Lib\site-packages\starlette\routing.py", line 683, in __call__
+    await self.middleware_stack(scope, receive, send)
+  File "C:\Users\Cedrick Andrianne\Drive-Ease\backend\.venv\Lib\site-packages\fastapi\routing.py", line 2929, in app
+    await route.handle(scope, receive, send)
+  File "C:\Users\Cedrick Andrianne\Drive-Ease\backend\.venv\Lib\site-packages\fastapi\routing.py", line 1916, in handle
+    await self.original_router.handle(scope, receive, send)
+  File "C:\Users\Cedrick Andrianne\Drive-Ease\backend\.venv\Lib\site-packages\fastapi\routing.py", line 3015, in handle
+    await included_router._handle_selected(scope, receive, send)
+  File "C:\Users\Cedrick Andrianne\Drive-Ease\backend\.venv\Lib\site-packages\fastapi\routing.py", line 1945, in _handle_selected
+    await original_route.handle(scope, receive, send)
+  File "C:\Users\Cedrick Andrianne\Drive-Ease\backend\.venv\Lib\site-packages\fastapi\routing.py", line 1373, in handle
+    await effective_context.app(scope, receive, send)
+  File "C:\Users\Cedrick Andrianne\Drive-Ease\backend\.venv\Lib\site-packages\fastapi\routing.py", line 175, in app
+    await wrap_app_handling_exceptions(app, request)(scope, receive, send)
+  File "C:\Users\Cedrick Andrianne\Drive-Ease\backend\.venv\Lib\site-packages\starlette\_exception_handler.py", line 53, in wrapped_app
+    raise exc
+  File "C:\Users\Cedrick Andrianne\Drive-Ease\backend\.venv\Lib\site-packages\starlette\_exception_handler.py", line 42, in wrapped_app
+    await app(scope, receive, sender)
+  File "C:\Users\Cedrick Andrianne\Drive-Ease\backend\.venv\Lib\site-packages\fastapi\routing.py", line 161, in app
+    response = await f(request)
+               ^^^^^^^^^^^^^^^^
+  File "C:\Users\Cedrick Andrianne\Drive-Ease\backend\.venv\Lib\site-packages\fastapi\routing.py", line 762, in app
+    raw_response = await run_endpoint_function(
+                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    ...<3 lines>...
+    )
+    ^
+  File "C:\Users\Cedrick Andrianne\Drive-Ease\backend\.venv\Lib\site-packages\fastapi\routing.py", line 381, in run_endpoint_function
+    return await dependant.call(**values)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\Cedrick Andrianne\Drive-Ease\backend\app\routes\reservation_routes.py", line 43, in create_reservation
+    return await reservation_service.create_reservation(db, payload, current_user.id)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\Cedrick Andrianne\Drive-Ease\backend\app\service\reservation_service.py", line 286, in create_reservation
+    target_customer_id = (await self._walk_in_customer(db, data)).id
+                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\Cedrick Andrianne\Drive-Ease\backend\app\service\reservation_service.py", line 120, in _walk_in_customer
+    guest = User(
+        full_name=" ".join(name.split()),
+    ...<5 lines>...
+        is_active=True,
+    )
+  File "<sqlalchemy generated __init__ for class app.models.user.User>", line 4, in __init__
+    return new_state._initialize_instance(self, **kwargs)
+           ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^
+  File "C:\Users\Cedrick Andrianne\Drive-Ease\backend\.venv\Lib\site-packages\sqlalchemy\orm\state.py", line 597, in _initialize_instance
+    with util.safe_reraise():
+         ~~~~~~~~~~~~~~~~~^^
+  File "C:\Users\Cedrick Andrianne\Drive-Ease\backend\.venv\Lib\site-packages\sqlalchemy\util\langhelpers.py", line 166, in __exit__
+    raise exc_value.with_traceback(exc_tb)
+  File "C:\Users\Cedrick Andrianne\Drive-Ease\backend\.venv\Lib\site-packages\sqlalchemy\orm\state.py", line 595, in _initialize_instance
+    manager.original_init(*mixed[1:], **kwargs)
+    ~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\Cedrick Andrianne\Drive-Ease\backend\.venv\Lib\site-packages\sqlalchemy\orm\decl_base.py", line 2361, in _declarative_constructor
+    raise TypeError(
+        "%r is an invalid keyword argument for %s" % (k, cls_.__name__)
+    )
+TypeError: 'license_number' is an invalid keyword argument for User
+2026-12-17 06:00:36 | ERROR    | driveease.api | Unhandled error on POST /reservations
+Traceback (most recent call last):
+  File "C:\Users\Cedrick Andrianne\Drive-Ease\backend\app\main.py", line 69, in log_requests
+    response = await call_next(request)
+               ^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\Cedrick Andrianne\Drive-Ease\backend\.venv\Lib\site-packages\starlette\middleware\base.py", line 179, in call_next
+    raise app_exc from app_exc.__cause__ or app_exc.__context__
+  File "C:\Users\Cedrick Andrianne\Drive-Ease\backend\.venv\Lib\site-packages\starlette\middleware\base.py", line 149, in coro
+    await self.app(scope, receive_or_disconnect, send_no_error)
+  File "C:\Users\Cedrick Andrianne\Drive-Ease\backend\.venv\Lib\site-packages\starlette\middleware\cors.py", line 91, in __call__
+    await self.simple_response(scope, receive, send, request_headers=headers)
+  File "C:\Users\Cedrick Andrianne\Drive-Ease\backend\.venv\Lib\site-packages\starlette\middleware\cors.py", line 149, in simple_response
+    await self.app(scope, receive, send)
+  File "C:\Users\Cedrick Andrianne\Drive-Ease\backend\.venv\Lib\site-packages\starlette\middleware\exceptions.py", line 63, in __call__
+    await wrap_app_handling_exceptions(self.app, conn)(scope, receive, send)
+  File "C:\Users\Cedrick Andrianne\Drive-Ease\backend\.venv\Lib\site-packages\starlette\_exception_handler.py", line 53, in wrapped_app
+    raise exc
+  File "C:\Users\Cedrick Andrianne\Drive-Ease\backend\.venv\Lib\site-packages\starlette\_exception_handler.py", line 42, in wrapped_app
+    await app(scope, receive, sender)
+  File "C:\Users\Cedrick Andrianne\Drive-Ease\backend\.venv\Lib\site-packages\fastapi\middleware\asyncexitstack.py", line 18, in __call__
+    await self.app(scope, receive, send)
+  File "C:\Users\Cedrick Andrianne\Drive-Ease\backend\.venv\Lib\site-packages\starlette\routing.py", line 683, in __call__
+    await self.middleware_stack(scope, receive, send)
+  File "C:\Users\Cedrick Andrianne\Drive-Ease\backend\.venv\Lib\site-packages\fastapi\routing.py", line 2929, in app
+    await route.handle(scope, receive, send)
+  File "C:\Users\Cedrick Andrianne\Drive-Ease\backend\.venv\Lib\site-packages\fastapi\routing.py", line 1916, in handle
+    await self.original_router.handle(scope, receive, send)
+  File "C:\Users\Cedrick Andrianne\Drive-Ease\backend\.venv\Lib\site-packages\fastapi\routing.py", line 3015, in handle
+    await included_router._handle_selected(scope, receive, send)
+  File "C:\Users\Cedrick Andrianne\Drive-Ease\backend\.venv\Lib\site-packages\fastapi\routing.py", line 1945, in _handle_selected
+    await original_route.handle(scope, receive, send)
+  File "C:\Users\Cedrick Andrianne\Drive-Ease\backend\.venv\Lib\site-packages\fastapi\routing.py", line 1373, in handle
+    await effective_context.app(scope, receive, send)
+  File "C:\Users\Cedrick Andrianne\Drive-Ease\backend\.venv\Lib\site-packages\fastapi\routing.py", line 175, in app
+    await wrap_app_handling_exceptions(app, request)(scope, receive, send)
+  File "C:\Users\Cedrick Andrianne\Drive-Ease\backend\.venv\Lib\site-packages\starlette\_exception_handler.py", line 53, in wrapped_app
+    raise exc
+  File "C:\Users\Cedrick Andrianne\Drive-Ease\backend\.venv\Lib\site-packages\starlette\_exception_handler.py", line 42, in wrapped_app
+    await app(scope, receive, sender)
+  File "C:\Users\Cedrick Andrianne\Drive-Ease\backend\.venv\Lib\site-packages\fastapi\routing.py", line 161, in app
+    response = await f(request)
+               ^^^^^^^^^^^^^^^^
+  File "C:\Users\Cedrick Andrianne\Drive-Ease\backend\.venv\Lib\site-packages\fastapi\routing.py", line 762, in app
+    raw_response = await run_endpoint_function(
+                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    ...<3 lines>...
+    )
+    ^
+  File "C:\Users\Cedrick Andrianne\Drive-Ease\backend\.venv\Lib\site-packages\fastapi\routing.py", line 381, in run_endpoint_function
+    return await dependant.call(**values)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\Cedrick Andrianne\Drive-Ease\backend\app\routes\reservation_routes.py", line 43, in create_reservation
+    return await reservation_service.create_reservation(db, payload, current_user.id)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\Cedrick Andrianne\Drive-Ease\backend\app\service\reservation_service.py", line 286, in create_reservation
+    target_customer_id = (await self._walk_in_customer(db, data)).id
+                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\Cedrick Andrianne\Drive-Ease\backend\app\service\reservation_service.py", line 120, in _walk_in_customer
+    guest = User(
+        full_name=" ".join(name.split()),
+    ...<5 lines>...
+        is_active=True,
+    )
+  File "<sqlalchemy generated __init__ for class app.models.user.User>", line 4, in __init__
+    return new_state._initialize_instance(self, **kwargs)
+           ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^
+  File "C:\Users\Cedrick Andrianne\Drive-Ease\backend\.venv\Lib\site-packages\sqlalchemy\orm\state.py", line 597, in _initialize_instance
+    with util.safe_reraise():
+         ~~~~~~~~~~~~~~~~~^^
+  File "C:\Users\Cedrick Andrianne\Drive-Ease\backend\.venv\Lib\site-packages\sqlalchemy\util\langhelpers.py", line 166, in __exit__
+    raise exc_value.with_traceback(exc_tb)
+  File "C:\Users\Cedrick Andrianne\Drive-Ease\backend\.venv\Lib\site-packages\sqlalchemy\orm\state.py", line 595, in _initialize_instance
+    manager.original_init(*mixed[1:], **kwargs)
+    ~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\Cedrick Andrianne\Drive-Ease\backend\.venv\Lib\site-packages\sqlalchemy\orm\decl_base.py", line 2361, in _declarative_constructor
+    raise TypeError(
+        "%r is an invalid keyword argument for %s" % (k, cls_.__name__)
+    )
+TypeError: 'license_number' is an invalid keyword argument for User
+2026-12-17 06:00:37 | ERROR    | driveease.api | Unhandled error on POST /reservations
+Traceback (most recent call last):
+  File "C:\Users\Cedrick Andrianne\Drive-Ease\backend\app\main.py", line 69, in log_requests
+    response = await call_next(request)
+               ^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\Cedrick Andrianne\Drive-Ease\backend\.venv\Lib\site-packages\starlette\middleware\base.py", line 179, in call_next
+    raise app_exc from app_exc.__cause__ or app_exc.__context__
+  File "C:\Users\Cedrick Andrianne\Drive-Ease\backend\.venv\Lib\site-packages\starlette\middleware\base.py", line 149, in coro
+    await self.app(scope, receive_or_disconnect, send_no_error)
+  File "C:\Users\Cedrick Andrianne\Drive-Ease\backend\.venv\Lib\site-packages\starlette\middleware\cors.py", line 91, in __call__
+    await self.simple_response(scope, receive, send, request_headers=headers)
+  File "C:\Users\Cedrick Andrianne\Drive-Ease\backend\.venv\Lib\site-packages\starlette\middleware\cors.py", line 149, in simple_response
+    await self.app(scope, receive, send)
+  File "C:\Users\Cedrick Andrianne\Drive-Ease\backend\.venv\Lib\site-packages\starlette\middleware\exceptions.py", line 63, in __call__
+    await wrap_app_handling_exceptions(self.app, conn)(scope, receive, send)
+  File "C:\Users\Cedrick Andrianne\Drive-Ease\backend\.venv\Lib\site-packages\starlette\_exception_handler.py", line 53, in wrapped_app
+    raise exc
+  File "C:\Users\Cedrick Andrianne\Drive-Ease\backend\.venv\Lib\site-packages\starlette\_exception_handler.py", line 42, in wrapped_app
+    await app(scope, receive, sender)
+  File "C:\Users\Cedrick Andrianne\Drive-Ease\backend\.venv\Lib\site-packages\fastapi\middleware\asyncexitstack.py", line 18, in __call__
+    await self.app(scope, receive, send)
+  File "C:\Users\Cedrick Andrianne\Drive-Ease\backend\.venv\Lib\site-packages\starlette\routing.py", line 683, in __call__
+    await self.middleware_stack(scope, receive, send)
+  File "C:\Users\Cedrick Andrianne\Drive-Ease\backend\.venv\Lib\site-packages\fastapi\routing.py", line 2929, in app
+    await route.handle(scope, receive, send)
+  File "C:\Users\Cedrick Andrianne\Drive-Ease\backend\.venv\Lib\site-packages\fastapi\routing.py", line 1916, in handle
+    await self.original_router.handle(scope, receive, send)
+  File "C:\Users\Cedrick Andrianne\Drive-Ease\backend\.venv\Lib\site-packages\fastapi\routing.py", line 3015, in handle
+    await included_router._handle_selected(scope, receive, send)
+  File "C:\Users\Cedrick Andrianne\Drive-Ease\backend\.venv\Lib\site-packages\fastapi\routing.py", line 1945, in _handle_selected
+    await original_route.handle(scope, receive, send)
+  File "C:\Users\Cedrick Andrianne\Drive-Ease\backend\.venv\Lib\site-packages\fastapi\routing.py", line 1373, in handle
+    await effective_context.app(scope, receive, send)
+  File "C:\Users\Cedrick Andrianne\Drive-Ease\backend\.venv\Lib\site-packages\fastapi\routing.py", line 175, in app
+    await wrap_app_handling_exceptions(app, request)(scope, receive, send)
+  File "C:\Users\Cedrick Andrianne\Drive-Ease\backend\.venv\Lib\site-packages\starlette\_exception_handler.py", line 53, in wrapped_app
+    raise exc
+  File "C:\Users\Cedrick Andrianne\Drive-Ease\backend\.venv\Lib\site-packages\starlette\_exception_handler.py", line 42, in wrapped_app
+    await app(scope, receive, sender)
+  File "C:\Users\Cedrick Andrianne\Drive-Ease\backend\.venv\Lib\site-packages\fastapi\routing.py", line 161, in app
+    response = await f(request)
+               ^^^^^^^^^^^^^^^^
+  File "C:\Users\Cedrick Andrianne\Drive-Ease\backend\.venv\Lib\site-packages\fastapi\routing.py", line 762, in app
+    raw_response = await run_endpoint_function(
+                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    ...<3 lines>...
+    )
+    ^
+  File "C:\Users\Cedrick Andrianne\Drive-Ease\backend\.venv\Lib\site-packages\fastapi\routing.py", line 381, in run_endpoint_function
+    return await dependant.call(**values)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\Cedrick Andrianne\Drive-Ease\backend\app\routes\reservation_routes.py", line 43, in create_reservation
+    return await reservation_service.create_reservation(db, payload, current_user.id)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\Cedrick Andrianne\Drive-Ease\backend\app\service\reservation_service.py", line 286, in create_reservation
+    target_customer_id = (await self._walk_in_customer(db, data)).id
+                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\Cedrick Andrianne\Drive-Ease\backend\app\service\reservation_service.py", line 120, in _walk_in_customer
+    guest = User(
+        full_name=" ".join(name.split()),
+    ...<5 lines>...
+        is_active=True,
+    )
+  File "<sqlalchemy generated __init__ for class app.models.user.User>", line 4, in __init__
+    return new_state._initialize_instance(self, **kwargs)
+           ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^
+  File "C:\Users\Cedrick Andrianne\Drive-Ease\backend\.venv\Lib\site-packages\sqlalchemy\orm\state.py", line 597, in _initialize_instance
+    with util.safe_reraise():
+         ~~~~~~~~~~~~~~~~~^^
+  File "C:\Users\Cedrick Andrianne\Drive-Ease\backend\.venv\Lib\site-packages\sqlalchemy\util\langhelpers.py", line 166, in __exit__
+    raise exc_value.with_traceback(exc_tb)
+  File "C:\Users\Cedrick Andrianne\Drive-Ease\backend\.venv\Lib\site-packages\sqlalchemy\orm\state.py", line 595, in _initialize_instance
+    manager.original_init(*mixed[1:], **kwargs)
+    ~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\Cedrick Andrianne\Drive-Ease\backend\.venv\Lib\site-packages\sqlalchemy\orm\decl_base.py", line 2361, in _declarative_constructor
+    raise TypeError(
+        "%r is an invalid keyword argument for %s" % (k, cls_.__name__)
+    )
+TypeError: 'license_number' is an invalid keyword argument for User
+2026-12-17 06:00:38 | ERROR    | driveease.api | Unhandled error on POST /reservations
+Traceback (most recent call last):
+  File "C:\Users\Cedrick Andrianne\Drive-Ease\backend\app\main.py", line 69, in log_requests
+    response = await call_next(request)
+               ^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\Cedrick Andrianne\Drive-Ease\backend\.venv\Lib\site-packages\starlette\middleware\base.py", line 179, in call_next
+    raise app_exc from app_exc.__cause__ or app_exc.__context__
+  File "C:\Users\Cedrick Andrianne\Drive-Ease\backend\.venv\Lib\site-packages\starlette\middleware\base.py", line 149, in coro
+    await self.app(scope, receive_or_disconnect, send_no_error)
+  File "C:\Users\Cedrick Andrianne\Drive-Ease\backend\.venv\Lib\site-packages\starlette\middleware\cors.py", line 91, in __call__
+    await self.simple_response(scope, receive, send, request_headers=headers)
+  File "C:\Users\Cedrick Andrianne\Drive-Ease\backend\.venv\Lib\site-packages\starlette\middleware\cors.py", line 149, in simple_response
+    await self.app(scope, receive, send)
+  File "C:\Users\Cedrick Andrianne\Drive-Ease\backend\.venv\Lib\site-packages\starlette\middleware\exceptions.py", line 63, in __call__
+    await wrap_app_handling_exceptions(self.app, conn)(scope, receive, send)
+  File "C:\Users\Cedrick Andrianne\Drive-Ease\backend\.venv\Lib\site-packages\starlette\_exception_handler.py", line 53, in wrapped_app
+    raise exc
+  File "C:\Users\Cedrick Andrianne\Drive-Ease\backend\.venv\Lib\site-packages\starlette\_exception_handler.py", line 42, in wrapped_app
+    await app(scope, receive, sender)
+  File "C:\Users\Cedrick Andrianne\Drive-Ease\backend\.venv\Lib\site-packages\fastapi\middleware\asyncexitstack.py", line 18, in __call__
+    await self.app(scope, receive, send)
+  File "C:\Users\Cedrick Andrianne\Drive-Ease\backend\.venv\Lib\site-packages\starlette\routing.py", line 683, in __call__
+    await self.middleware_stack(scope, receive, send)
+  File "C:\Users\Cedrick Andrianne\Drive-Ease\backend\.venv\Lib\site-packages\fastapi\routing.py", line 2929, in app
+    await route.handle(scope, receive, send)
+  File "C:\Users\Cedrick Andrianne\Drive-Ease\backend\.venv\Lib\site-packages\fastapi\routing.py", line 1916, in handle
+    await self.original_router.handle(scope, receive, send)
+  File "C:\Users\Cedrick Andrianne\Drive-Ease\backend\.venv\Lib\site-packages\fastapi\routing.py", line 3015, in handle
+    await included_router._handle_selected(scope, receive, send)
+  File "C:\Users\Cedrick Andrianne\Drive-Ease\backend\.venv\Lib\site-packages\fastapi\routing.py", line 1945, in _handle_selected
+    await original_route.handle(scope, receive, send)
+  File "C:\Users\Cedrick Andrianne\Drive-Ease\backend\.venv\Lib\site-packages\fastapi\routing.py", line 1373, in handle
+    await effective_context.app(scope, receive, send)
+  File "C:\Users\Cedrick Andrianne\Drive-Ease\backend\.venv\Lib\site-packages\fastapi\routing.py", line 175, in app
+    await wrap_app_handling_exceptions(app, request)(scope, receive, send)
+  File "C:\Users\Cedrick Andrianne\Drive-Ease\backend\.venv\Lib\site-packages\starlette\_exception_handler.py", line 53, in wrapped_app
+    raise exc
+  File "C:\Users\Cedrick Andrianne\Drive-Ease\backend\.venv\Lib\site-packages\starlette\_exception_handler.py", line 42, in wrapped_app
+    await app(scope, receive, sender)
+  File "C:\Users\Cedrick Andrianne\Drive-Ease\backend\.venv\Lib\site-packages\fastapi\routing.py", line 161, in app
+    response = await f(request)
+               ^^^^^^^^^^^^^^^^
+  File "C:\Users\Cedrick Andrianne\Drive-Ease\backend\.venv\Lib\site-packages\fastapi\routing.py", line 762, in app
+    raw_response = await run_endpoint_function(
+                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    ...<3 lines>...
+    )
+    ^
+  File "C:\Users\Cedrick Andrianne\Drive-Ease\backend\.venv\Lib\site-packages\fastapi\routing.py", line 381, in run_endpoint_function
+    return await dependant.call(**values)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\Cedrick Andrianne\Drive-Ease\backend\app\routes\reservation_routes.py", line 43, in create_reservation
+    return await reservation_service.create_reservation(db, payload, current_user.id)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\Cedrick Andrianne\Drive-Ease\backend\app\service\reservation_service.py", line 286, in create_reservation
+    target_customer_id = (await self._walk_in_customer(db, data)).id
+                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\Cedrick Andrianne\Drive-Ease\backend\app\service\reservation_service.py", line 120, in _walk_in_customer
+    guest = User(
+        full_name=" ".join(name.split()),
+    ...<5 lines>...
+        is_active=True,
+    )
+  File "<sqlalchemy generated __init__ for class app.models.user.User>", line 4, in __init__
+    return new_state._initialize_instance(self, **kwargs)
+           ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^
+  File "C:\Users\Cedrick Andrianne\Drive-Ease\backend\.venv\Lib\site-packages\sqlalchemy\orm\state.py", line 597, in _initialize_instance
+    with util.safe_reraise():
+         ~~~~~~~~~~~~~~~~~^^
+  File "C:\Users\Cedrick Andrianne\Drive-Ease\backend\.venv\Lib\site-packages\sqlalchemy\util\langhelpers.py", line 166, in __exit__
+    raise exc_value.with_traceback(exc_tb)
+  File "C:\Users\Cedrick Andrianne\Drive-Ease\backend\.venv\Lib\site-packages\sqlalchemy\orm\state.py", line 595, in _initialize_instance
+    manager.original_init(*mixed[1:], **kwargs)
+    ~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\Cedrick Andrianne\Drive-Ease\backend\.venv\Lib\site-packages\sqlalchemy\orm\decl_base.py", line 2361, in _declarative_constructor
+    raise TypeError(
+        "%r is an invalid keyword argument for %s" % (k, cls_.__name__)
+    )
+TypeError: 'license_number' is an invalid keyword argument for User
+2026-12-17 06:00:38 | ERROR    | driveease.api | Unhandled error on POST /reservations
+Traceback (most recent call last):
+  File "C:\Users\Cedrick Andrianne\Drive-Ease\backend\app\main.py", line 69, in log_requests
+    response = await call_next(request)
+               ^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\Cedrick Andrianne\Drive-Ease\backend\.venv\Lib\site-packages\starlette\middleware\base.py", line 179, in call_next
+    raise app_exc from app_exc.__cause__ or app_exc.__context__
+  File "C:\Users\Cedrick Andrianne\Drive-Ease\backend\.venv\Lib\site-packages\starlette\middleware\base.py", line 149, in coro
+    await self.app(scope, receive_or_disconnect, send_no_error)
+  File "C:\Users\Cedrick Andrianne\Drive-Ease\backend\.venv\Lib\site-packages\starlette\middleware\cors.py", line 91, in __call__
+    await self.simple_response(scope, receive, send, request_headers=headers)
+  File "C:\Users\Cedrick Andrianne\Drive-Ease\backend\.venv\Lib\site-packages\starlette\middleware\cors.py", line 149, in simple_response
+    await self.app(scope, receive, send)
+  File "C:\Users\Cedrick Andrianne\Drive-Ease\backend\.venv\Lib\site-packages\starlette\middleware\exceptions.py", line 63, in __call__
+    await wrap_app_handling_exceptions(self.app, conn)(scope, receive, send)
+  File "C:\Users\Cedrick Andrianne\Drive-Ease\backend\.venv\Lib\site-packages\starlette\_exception_handler.py", line 53, in wrapped_app
+    raise exc
+  File "C:\Users\Cedrick Andrianne\Drive-Ease\backend\.venv\Lib\site-packages\starlette\_exception_handler.py", line 42, in wrapped_app
+    await app(scope, receive, sender)
+  File "C:\Users\Cedrick Andrianne\Drive-Ease\backend\.venv\Lib\site-packages\fastapi\middleware\asyncexitstack.py", line 18, in __call__
+    await self.app(scope, receive, send)
+  File "C:\Users\Cedrick Andrianne\Drive-Ease\backend\.venv\Lib\site-packages\starlette\routing.py", line 683, in __call__
+    await self.middleware_stack(scope, receive, send)
+  File "C:\Users\Cedrick Andrianne\Drive-Ease\backend\.venv\Lib\site-packages\fastapi\routing.py", line 2929, in app
+    await route.handle(scope, receive, send)
+  File "C:\Users\Cedrick Andrianne\Drive-Ease\backend\.venv\Lib\site-packages\fastapi\routing.py", line 1916, in handle
+    await self.original_router.handle(scope, receive, send)
+  File "C:\Users\Cedrick Andrianne\Drive-Ease\backend\.venv\Lib\site-packages\fastapi\routing.py", line 3015, in handle
+    await included_router._handle_selected(scope, receive, send)
+  File "C:\Users\Cedrick Andrianne\Drive-Ease\backend\.venv\Lib\site-packages\fastapi\routing.py", line 1945, in _handle_selected
+    await original_route.handle(scope, receive, send)
+  File "C:\Users\Cedrick Andrianne\Drive-Ease\backend\.venv\Lib\site-packages\fastapi\routing.py", line 1373, in handle
+    await effective_context.app(scope, receive, send)
+  File "C:\Users\Cedrick Andrianne\Drive-Ease\backend\.venv\Lib\site-packages\fastapi\routing.py", line 175, in app
+    await wrap_app_handling_exceptions(app, request)(scope, receive, send)
+  File "C:\Users\Cedrick Andrianne\Drive-Ease\backend\.venv\Lib\site-packages\starlette\_exception_handler.py", line 53, in wrapped_app
+    raise exc
+  File "C:\Users\Cedrick Andrianne\Drive-Ease\backend\.venv\Lib\site-packages\starlette\_exception_handler.py", line 42, in wrapped_app
+    await app(scope, receive, sender)
+  File "C:\Users\Cedrick Andrianne\Drive-Ease\backend\.venv\Lib\site-packages\fastapi\routing.py", line 161, in app
+    response = await f(request)
+               ^^^^^^^^^^^^^^^^
+  File "C:\Users\Cedrick Andrianne\Drive-Ease\backend\.venv\Lib\site-packages\fastapi\routing.py", line 762, in app
+    raw_response = await run_endpoint_function(
+                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    ...<3 lines>...
+    )
+    ^
+  File "C:\Users\Cedrick Andrianne\Drive-Ease\backend\.venv\Lib\site-packages\fastapi\routing.py", line 381, in run_endpoint_function
+    return await dependant.call(**values)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\Cedrick Andrianne\Drive-Ease\backend\app\routes\reservation_routes.py", line 43, in create_reservation
+    return await reservation_service.create_reservation(db, payload, current_user.id)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\Cedrick Andrianne\Drive-Ease\backend\app\service\reservation_service.py", line 286, in create_reservation
+    target_customer_id = (await self._walk_in_customer(db, data)).id
+                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\Cedrick Andrianne\Drive-Ease\backend\app\service\reservation_service.py", line 120, in _walk_in_customer
+    guest = User(
+        full_name=" ".join(name.split()),
+    ...<5 lines>...
+        is_active=True,
+    )
+  File "<sqlalchemy generated __init__ for class app.models.user.User>", line 4, in __init__
+    return new_state._initialize_instance(self, **kwargs)
+           ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^
+  File "C:\Users\Cedrick Andrianne\Drive-Ease\backend\.venv\Lib\site-packages\sqlalchemy\orm\state.py", line 597, in _initialize_instance
+    with util.safe_reraise():
+         ~~~~~~~~~~~~~~~~~^^
+  File "C:\Users\Cedrick Andrianne\Drive-Ease\backend\.venv\Lib\site-packages\sqlalchemy\util\langhelpers.py", line 166, in __exit__
+    raise exc_value.with_traceback(exc_tb)
+  File "C:\Users\Cedrick Andrianne\Drive-Ease\backend\.venv\Lib\site-packages\sqlalchemy\orm\state.py", line 595, in _initialize_instance
+    manager.original_init(*mixed[1:], **kwargs)
+    ~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\Cedrick Andrianne\Drive-Ease\backend\.venv\Lib\site-packages\sqlalchemy\orm\decl_base.py", line 2361, in _declarative_constructor
+    raise TypeError(
+        "%r is an invalid keyword argument for %s" % (k, cls_.__name__)
+    )
+TypeError: 'license_number' is an invalid keyword argument for User
+2026-12-17 06:00:38 | ERROR    | driveease.api | Unhandled error on POST /reservations
+Traceback (most recent call last):
+  File "C:\Users\Cedrick Andrianne\Drive-Ease\backend\app\main.py", line 69, in log_requests
+    response = await call_next(request)
+               ^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\Cedrick Andrianne\Drive-Ease\backend\.venv\Lib\site-packages\starlette\middleware\base.py", line 179, in call_next
+    raise app_exc from app_exc.__cause__ or app_exc.__context__
+  File "C:\Users\Cedrick Andrianne\Drive-Ease\backend\.venv\Lib\site-packages\starlette\middleware\base.py", line 149, in coro
+    await self.app(scope, receive_or_disconnect, send_no_error)
+  File "C:\Users\Cedrick Andrianne\Drive-Ease\backend\.venv\Lib\site-packages\starlette\middleware\cors.py", line 91, in __call__
+    await self.simple_response(scope, receive, send, request_headers=headers)
+  File "C:\Users\Cedrick Andrianne\Drive-Ease\backend\.venv\Lib\site-packages\starlette\middleware\cors.py", line 149, in simple_response
+    await self.app(scope, receive, send)
+  File "C:\Users\Cedrick Andrianne\Drive-Ease\backend\.venv\Lib\site-packages\starlette\middleware\exceptions.py", line 63, in __call__
+    await wrap_app_handling_exceptions(self.app, conn)(scope, receive, send)
+  File "C:\Users\Cedrick Andrianne\Drive-Ease\backend\.venv\Lib\site-packages\starlette\_exception_handler.py", line 53, in wrapped_app
+    raise exc
+  File "C:\Users\Cedrick Andrianne\Drive-Ease\backend\.venv\Lib\site-packages\starlette\_exception_handler.py", line 42, in wrapped_app
+    await app(scope, receive, sender)
+  File "C:\Users\Cedrick Andrianne\Drive-Ease\backend\.venv\Lib\site-packages\fastapi\middleware\asyncexitstack.py", line 18, in __call__
+    await self.app(scope, receive, send)
+  File "C:\Users\Cedrick Andrianne\Drive-Ease\backend\.venv\Lib\site-packages\starlette\routing.py", line 683, in __call__
+    await self.middleware_stack(scope, receive, send)
+  File "C:\Users\Cedrick Andrianne\Drive-Ease\backend\.venv\Lib\site-packages\fastapi\routing.py", line 2929, in app
+    await route.handle(scope, receive, send)
+  File "C:\Users\Cedrick Andrianne\Drive-Ease\backend\.venv\Lib\site-packages\fastapi\routing.py", line 1916, in handle
+    await self.original_router.handle(scope, receive, send)
+  File "C:\Users\Cedrick Andrianne\Drive-Ease\backend\.venv\Lib\site-packages\fastapi\routing.py", line 3015, in handle
+    await included_router._handle_selected(scope, receive, send)
+  File "C:\Users\Cedrick Andrianne\Drive-Ease\backend\.venv\Lib\site-packages\fastapi\routing.py", line 1945, in _handle_selected
+    await original_route.handle(scope, receive, send)
+  File "C:\Users\Cedrick Andrianne\Drive-Ease\backend\.venv\Lib\site-packages\fastapi\routing.py", line 1373, in handle
+    await effective_context.app(scope, receive, send)
+  File "C:\Users\Cedrick Andrianne\Drive-Ease\backend\.venv\Lib\site-packages\fastapi\routing.py", line 175, in app
+    await wrap_app_handling_exceptions(app, request)(scope, receive, send)
+  File "C:\Users\Cedrick Andrianne\Drive-Ease\backend\.venv\Lib\site-packages\starlette\_exception_handler.py", line 53, in wrapped_app
+    raise exc
+  File "C:\Users\Cedrick Andrianne\Drive-Ease\backend\.venv\Lib\site-packages\starlette\_exception_handler.py", line 42, in wrapped_app
+    await app(scope, receive, sender)
+  File "C:\Users\Cedrick Andrianne\Drive-Ease\backend\.venv\Lib\site-packages\fastapi\routing.py", line 161, in app
+    response = await f(request)
+               ^^^^^^^^^^^^^^^^
+  File "C:\Users\Cedrick Andrianne\Drive-Ease\backend\.venv\Lib\site-packages\fastapi\routing.py", line 762, in app
+    raw_response = await run_endpoint_function(
+                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    ...<3 lines>...
+    )
+    ^
+  File "C:\Users\Cedrick Andrianne\Drive-Ease\backend\.venv\Lib\site-packages\fastapi\routing.py", line 381, in run_endpoint_function
+    return await dependant.call(**values)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\Cedrick Andrianne\Drive-Ease\backend\app\routes\reservation_routes.py", line 43, in create_reservation
+    return await reservation_service.create_reservation(db, payload, current_user.id)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\Cedrick Andrianne\Drive-Ease\backend\app\service\reservation_service.py", line 286, in create_reservation
+    target_customer_id = (await self._walk_in_customer(db, data)).id
+                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\Cedrick Andrianne\Drive-Ease\backend\app\service\reservation_service.py", line 120, in _walk_in_customer
+    guest = User(
+        full_name=" ".join(name.split()),
+    ...<5 lines>...
+        is_active=True,
+    )
+  File "<sqlalchemy generated __init__ for class app.models.user.User>", line 4, in __init__
+    return new_state._initialize_instance(self, **kwargs)
+           ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^
+  File "C:\Users\Cedrick Andrianne\Drive-Ease\backend\.venv\Lib\site-packages\sqlalchemy\orm\state.py", line 597, in _initialize_instance
+    with util.safe_reraise():
+         ~~~~~~~~~~~~~~~~~^^
+  File "C:\Users\Cedrick Andrianne\Drive-Ease\backend\.venv\Lib\site-packages\sqlalchemy\util\langhelpers.py", line 166, in __exit__
+    raise exc_value.with_traceback(exc_tb)
+  File "C:\Users\Cedrick Andrianne\Drive-Ease\backend\.venv\Lib\site-packages\sqlalchemy\orm\state.py", line 595, in _initialize_instance
+    manager.original_init(*mixed[1:], **kwargs)
+    ~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\Cedrick Andrianne\Drive-Ease\backend\.venv\Lib\site-packages\sqlalchemy\orm\decl_base.py", line 2361, in _declarative_constructor
+    raise TypeError(
+        "%r is an invalid keyword argument for %s" % (k, cls_.__name__)
+    )
+TypeError: 'license_number' is an invalid keyword argument for User
+2026-12-17 06:03:40 | ERROR    | driveease.api | Unhandled error on POST /reservations
+Traceback (most recent call last):
+  File "C:\Users\Cedrick Andrianne\Drive-Ease\backend\app\main.py", line 69, in log_requests
+    response = await call_next(request)
+               ^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\Cedrick Andrianne\Drive-Ease\backend\.venv\Lib\site-packages\starlette\middleware\base.py", line 179, in call_next
+    raise app_exc from app_exc.__cause__ or app_exc.__context__
+  File "C:\Users\Cedrick Andrianne\Drive-Ease\backend\.venv\Lib\site-packages\starlette\middleware\base.py", line 149, in coro
+    await self.app(scope, receive_or_disconnect, send_no_error)
+  File "C:\Users\Cedrick Andrianne\Drive-Ease\backend\.venv\Lib\site-packages\starlette\middleware\cors.py", line 91, in __call__
+    await self.simple_response(scope, receive, send, request_headers=headers)
+  File "C:\Users\Cedrick Andrianne\Drive-Ease\backend\.venv\Lib\site-packages\starlette\middleware\cors.py", line 149, in simple_response
+    await self.app(scope, receive, send)
+  File "C:\Users\Cedrick Andrianne\Drive-Ease\backend\.venv\Lib\site-packages\starlette\middleware\exceptions.py", line 63, in __call__
+    await wrap_app_handling_exceptions(self.app, conn)(scope, receive, send)
+  File "C:\Users\Cedrick Andrianne\Drive-Ease\backend\.venv\Lib\site-packages\starlette\_exception_handler.py", line 53, in wrapped_app
+    raise exc
+  File "C:\Users\Cedrick Andrianne\Drive-Ease\backend\.venv\Lib\site-packages\starlette\_exception_handler.py", line 42, in wrapped_app
+    await app(scope, receive, sender)
+  File "C:\Users\Cedrick Andrianne\Drive-Ease\backend\.venv\Lib\site-packages\fastapi\middleware\asyncexitstack.py", line 18, in __call__
+    await self.app(scope, receive, send)
+  File "C:\Users\Cedrick Andrianne\Drive-Ease\backend\.venv\Lib\site-packages\starlette\routing.py", line 683, in __call__
+    await self.middleware_stack(scope, receive, send)
+  File "C:\Users\Cedrick Andrianne\Drive-Ease\backend\.venv\Lib\site-packages\fastapi\routing.py", line 2929, in app
+    await route.handle(scope, receive, send)
+  File "C:\Users\Cedrick Andrianne\Drive-Ease\backend\.venv\Lib\site-packages\fastapi\routing.py", line 1916, in handle
+    await self.original_router.handle(scope, receive, send)
+  File "C:\Users\Cedrick Andrianne\Drive-Ease\backend\.venv\Lib\site-packages\fastapi\routing.py", line 3015, in handle
+    await included_router._handle_selected(scope, receive, send)
+  File "C:\Users\Cedrick Andrianne\Drive-Ease\backend\.venv\Lib\site-packages\fastapi\routing.py", line 1945, in _handle_selected
+    await original_route.handle(scope, receive, send)
+  File "C:\Users\Cedrick Andrianne\Drive-Ease\backend\.venv\Lib\site-packages\fastapi\routing.py", line 1373, in handle
+    await effective_context.app(scope, receive, send)
+  File "C:\Users\Cedrick Andrianne\Drive-Ease\backend\.venv\Lib\site-packages\fastapi\routing.py", line 175, in app
+    await wrap_app_handling_exceptions(app, request)(scope, receive, send)
+  File "C:\Users\Cedrick Andrianne\Drive-Ease\backend\.venv\Lib\site-packages\starlette\_exception_handler.py", line 53, in wrapped_app
+    raise exc
+  File "C:\Users\Cedrick Andrianne\Drive-Ease\backend\.venv\Lib\site-packages\starlette\_exception_handler.py", line 42, in wrapped_app
+    await app(scope, receive, sender)
+  File "C:\Users\Cedrick Andrianne\Drive-Ease\backend\.venv\Lib\site-packages\fastapi\routing.py", line 161, in app
+    response = await f(request)
+               ^^^^^^^^^^^^^^^^
+  File "C:\Users\Cedrick Andrianne\Drive-Ease\backend\.venv\Lib\site-packages\fastapi\routing.py", line 762, in app
+    raw_response = await run_endpoint_function(
+                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    ...<3 lines>...
+    )
+    ^
+  File "C:\Users\Cedrick Andrianne\Drive-Ease\backend\.venv\Lib\site-packages\fastapi\routing.py", line 381, in run_endpoint_function
+    return await dependant.call(**values)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\Cedrick Andrianne\Drive-Ease\backend\app\routes\reservation_routes.py", line 43, in create_reservation
+    return await reservation_service.create_reservation(db, payload, current_user.id)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\Cedrick Andrianne\Drive-Ease\backend\app\service\reservation_service.py", line 286, in create_reservation
+    target_customer_id = (await self._walk_in_customer(db, data)).id
+                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\Cedrick Andrianne\Drive-Ease\backend\app\service\reservation_service.py", line 120, in _walk_in_customer
+    guest = User(
+        full_name=" ".join(name.split()),
+    ...<5 lines>...
+        is_active=True,
+    )
+  File "<sqlalchemy generated __init__ for class app.models.user.User>", line 4, in __init__
+    return new_state._initialize_instance(self, **kwargs)
+           ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^
+  File "C:\Users\Cedrick Andrianne\Drive-Ease\backend\.venv\Lib\site-packages\sqlalchemy\orm\state.py", line 597, in _initialize_instance
+    with util.safe_reraise():
+         ~~~~~~~~~~~~~~~~~^^
+  File "C:\Users\Cedrick Andrianne\Drive-Ease\backend\.venv\Lib\site-packages\sqlalchemy\util\langhelpers.py", line 166, in __exit__
+    raise exc_value.with_traceback(exc_tb)
+  File "C:\Users\Cedrick Andrianne\Drive-Ease\backend\.venv\Lib\site-packages\sqlalchemy\orm\state.py", line 595, in _initialize_instance
+    manager.original_init(*mixed[1:], **kwargs)
+    ~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\Cedrick Andrianne\Drive-Ease\backend\.venv\Lib\site-packages\sqlalchemy\orm\decl_base.py", line 2361, in _declarative_constructor
+    raise TypeError(
+        "%r is an invalid keyword argument for %s" % (k, cls_.__name__)
+    )
+TypeError: 'license_number' is an invalid keyword argument for User
+2026-12-17 06:05:34 | INFO     | driveease.api | DriveEase API stopped
+2026-12-17 06:05:39 | INFO     | driveease | Logging ready. File: C:\Users\Cedrick Andrianne\Drive-Ease\backend\logs\driveease.log (level INFO)
+2026-12-17 06:05:40 | INFO     | driveease.api | DriveEase API started. Service area: Tagum City, Davao del Norte
+2026-12-17 06:06:22 | INFO     | driveease.api | DriveEase API stopped
+2026-12-17 06:06:29 | INFO     | driveease | Logging ready. File: C:\Users\Cedrick Andrianne\Drive-Ease\backend\logs\driveease.log (level INFO)
+2026-12-17 06:06:29 | INFO     | driveease.api | DriveEase API started. Service area: Tagum City, Davao del Norte
+2026-12-17 06:07:26 | INFO     | driveease.auth | Login success id=1 role=admin
+2026-12-17 06:07:26 | INFO     | driveease.api | POST /auth/login -> 200 (114.6 ms) client=127.0.0.1
+2026-12-17 06:07:26 | INFO     | driveease.api | GET /reservations -> 200 (24.2 ms) client=127.0.0.1
+2026-12-17 06:07:26 | INFO     | driveease.api | GET /cars -> 200 (43.3 ms) client=127.0.0.1
+2026-12-17 06:07:26 | INFO     | driveease.api | GET /payments/summary -> 200 (35.9 ms) client=127.0.0.1
+2026-12-17 06:07:26 | INFO     | driveease.api | GET /uploads/profile-pictures/user_1_8dd79ca27fd21835.png -> 200 (108.2 ms) client=127.0.0.1
+2026-12-17 06:07:29 | INFO     | driveease.api | GET /users -> 200 (7.8 ms) client=127.0.0.1
+2026-12-17 06:07:29 | INFO     | driveease.api | GET /cars -> 200 (53.6 ms) client=127.0.0.1
+2026-12-17 06:08:00 | INFO     | driveease.reservations | Reservation created id=15 ref=DRV-7033217C car=1 customer=10 total=19040 days=2
+2026-12-17 06:08:00 | INFO     | driveease.api | POST /reservations -> 201 (174.4 ms) client=127.0.0.1
+2026-12-17 06:08:00 | INFO     | driveease.api | GET /reservations -> 200 (19.5 ms) client=127.0.0.1
+2026-12-17 06:08:01 | INFO     | driveease.api | GET /reservations -> 200 (19.2 ms) client=127.0.0.1
+2026-12-17 06:08:01 | INFO     | driveease.api | GET /cars -> 200 (65.0 ms) client=127.0.0.1
+2026-12-17 06:08:01 | INFO     | driveease.api | GET /payments/summary -> 200 (28.7 ms) client=127.0.0.1
+2026-12-17 06:08:01 | INFO     | driveease.api | GET /reservations/15/receipt -> 200 (14.0 ms) client=127.0.0.1
+2026-12-17 06:08:09 | INFO     | driveease.api | GET /reservations -> 200 (13.1 ms) client=127.0.0.1
+2026-12-17 06:08:11 | INFO     | driveease.api | GET /payments -> 200 (30.3 ms) client=127.0.0.1
+2026-12-17 06:08:11 | INFO     | driveease.api | GET /payments/summary -> 200 (27.8 ms) client=127.0.0.1
+2026-12-17 06:08:11 | INFO     | driveease.api | GET /reservations -> 200 (17.4 ms) client=127.0.0.1
+2026-12-17 06:08:12 | INFO     | driveease.api | GET /cars -> 200 (65.0 ms) client=127.0.0.1
+2026-12-17 06:08:13 | INFO     | driveease.api | GET /maintenance -> 200 (15.2 ms) client=127.0.0.1
+2026-12-17 06:08:13 | INFO     | driveease.api | GET /reservations -> 200 (14.1 ms) client=127.0.0.1
+2026-12-17 06:08:14 | INFO     | driveease.api | GET /cars -> 200 (65.1 ms) client=127.0.0.1
+2026-12-17 06:08:14 | INFO     | driveease.api | GET /payments/summary -> 200 (27.5 ms) client=127.0.0.1
+2026-12-17 06:08:22 | INFO     | driveease.api | GET /reservations -> 200 (8.0 ms) client=127.0.0.1
+2026-12-17 06:08:23 | INFO     | driveease.api | GET /cars -> 200 (68.2 ms) client=127.0.0.1
+2026-12-17 06:08:23 | INFO     | driveease.api | GET /maintenance -> 200 (11.8 ms) client=127.0.0.1
+2026-12-17 06:08:26 | INFO     | driveease.api | GET /cars -> 200 (60.4 ms) client=127.0.0.1
+2026-12-17 06:08:26 | INFO     | driveease.api | GET /storage/Ford Everest/Ford Everest.jpg -> 200 (22.3 ms) client=127.0.0.1
+2026-12-17 06:08:26 | INFO     | driveease.api | GET /storage/BMW 5 Series/BMW 5 Series.jpg -> 200 (25.9 ms) client=127.0.0.1
+2026-12-17 06:08:26 | INFO     | driveease.api | GET /storage/BYD Atto 3/BYD Atto 3.jpg -> 200 (29.6 ms) client=127.0.0.1
+2026-12-17 06:08:26 | INFO     | driveease.api | GET /storage/Honda Accord/Honda Accord.jpg -> 200 (32.9 ms) client=127.0.0.1
+2026-12-17 06:08:26 | INFO     | driveease.api | GET /storage/Ford Mustang/Ford Mustang.jpg -> 200 (37.4 ms) client=127.0.0.1
+2026-12-17 06:08:26 | INFO     | driveease.api | GET /storage/Ford Ranger/Ford Ranger.jpg -> 200 (37.0 ms) client=127.0.0.1
+2026-12-17 06:08:27 | INFO     | driveease.api | GET /payments -> 200 (23.1 ms) client=127.0.0.1
+2026-12-17 06:08:27 | INFO     | driveease.api | GET /payments/summary -> 200 (32.2 ms) client=127.0.0.1
+2026-12-17 06:08:27 | INFO     | driveease.api | GET /reservations -> 200 (16.8 ms) client=127.0.0.1
+2026-12-17 06:08:30 | INFO     | driveease.api | GET /reservations -> 200 (10.9 ms) client=127.0.0.1
+2026-12-17 06:08:31 | INFO     | driveease.api | GET /users -> 200 (6.4 ms) client=127.0.0.1
+2026-12-17 06:08:32 | INFO     | driveease.api | GET /users -> 200 (6.2 ms) client=127.0.0.1
+2026-12-17 06:08:35 | INFO     | driveease.api | GET /reservations -> 200 (15.6 ms) client=127.0.0.1
+2026-12-17 06:08:36 | INFO     | driveease.api | GET /cars -> 200 (74.0 ms) client=127.0.0.1
+2026-12-17 06:08:36 | INFO     | driveease.api | GET /payments/summary -> 200 (31.3 ms) client=127.0.0.1
+2026-12-17 06:08:51 | INFO     | driveease.reservations | Vehicle checked out reservation=15 ref=DRV-7033217C car=STO-0001 staff=1
+2026-12-17 06:08:51 | INFO     | driveease.api | POST /reservations/15/checkout -> 200 (50.2 ms) client=127.0.0.1
+2026-12-17 06:08:51 | INFO     | driveease.api | GET /reservations -> 200 (16.8 ms) client=127.0.0.1
+2026-12-17 06:08:52 | INFO     | driveease.api | GET /cars -> 200 (66.3 ms) client=127.0.0.1
+2026-12-17 06:08:52 | INFO     | driveease.api | GET /reservations -> 200 (16.8 ms) client=127.0.0.1
+2026-12-17 06:08:52 | INFO     | driveease.api | GET /cars -> 200 (87.7 ms) client=127.0.0.1
+2026-12-17 06:08:52 | INFO     | driveease.api | GET /payments/summary -> 200 (36.6 ms) client=127.0.0.1
+2026-12-17 06:08:55 | INFO     | driveease.api | GET /reservations -> 200 (14.2 ms) client=127.0.0.1
+2026-12-17 06:08:58 | INFO     | driveease.api | GET /reservations -> 200 (14.0 ms) client=127.0.0.1
+2026-12-17 06:08:58 | INFO     | driveease.api | GET /cars -> 200 (68.0 ms) client=127.0.0.1
+2026-12-17 06:08:58 | INFO     | driveease.api | GET /payments/summary -> 200 (29.6 ms) client=127.0.0.1
+2026-12-17 06:09:42 | INFO     | driveease.auth | Login success id=3 role=staff
+2026-12-17 06:09:42 | INFO     | driveease.api | POST /auth/login -> 200 (114.9 ms) client=127.0.0.1
+2026-12-17 06:09:42 | INFO     | driveease.api | GET /reservations -> 200 (20.8 ms) client=127.0.0.1
+2026-12-17 06:09:42 | INFO     | driveease.api | GET /cars -> 200 (69.7 ms) client=127.0.0.1
+2026-12-17 06:09:44 | INFO     | driveease.api | GET /reservations -> 200 (14.6 ms) client=127.0.0.1
+2026-12-17 06:09:45 | INFO     | driveease.api | GET /reservations -> 200 (20.7 ms) client=127.0.0.1
+2026-12-17 06:10:04 | INFO     | driveease.api | GET /payments -> 200 (14.7 ms) client=127.0.0.1
+2026-12-17 06:10:06 | INFO     | driveease.reservations | Vehicle returned reservation=15 ref=DRV-7033217C car=STO-0001 late_fee=0 damage_fee=0 paid=19040
+2026-12-17 06:10:06 | INFO     | driveease.api | POST /reservations/15/return -> 200 (55.4 ms) client=127.0.0.1
+2026-12-17 06:10:06 | INFO     | driveease.api | GET /reservations -> 200 (20.0 ms) client=127.0.0.1
+2026-12-17 06:10:06 | INFO     | driveease.api | GET /cars -> 200 (71.1 ms) client=127.0.0.1
+2026-12-17 06:10:06 | INFO     | driveease.api | GET /reservations -> 200 (15.4 ms) client=127.0.0.1
+2026-12-17 06:10:14 | INFO     | driveease.api | GET /users -> 200 (5.6 ms) client=127.0.0.1
+2026-12-17 06:10:14 | INFO     | driveease.api | GET /cars -> 200 (54.2 ms) client=127.0.0.1
+2026-12-17 06:10:42 | INFO     | driveease.reservations | Reservation created id=16 ref=DRV-A042D9F0 car=1 customer=11 total=19040 days=2
+2026-12-17 06:10:42 | INFO     | driveease.api | POST /reservations -> 201 (146.7 ms) client=127.0.0.1
+2026-12-17 06:10:42 | INFO     | driveease.api | GET /reservations -> 200 (28.0 ms) client=127.0.0.1
+2026-12-17 06:10:42 | INFO     | driveease.api | GET /reservations -> 200 (24.5 ms) client=127.0.0.1
+2026-12-17 06:10:42 | INFO     | driveease.api | GET /reservations/16/receipt -> 200 (14.5 ms) client=127.0.0.1
+2026-12-17 06:10:48 | INFO     | driveease.reservations | Vehicle checked out reservation=16 ref=DRV-A042D9F0 car=STO-0001 staff=3
+2026-12-17 06:10:48 | INFO     | driveease.api | POST /reservations/16/checkout -> 200 (40.3 ms) client=127.0.0.1
+2026-12-17 06:10:48 | INFO     | driveease.api | GET /reservations -> 200 (16.1 ms) client=127.0.0.1
+2026-12-17 06:10:48 | INFO     | driveease.api | GET /cars -> 200 (127.7 ms) client=127.0.0.1
+2026-12-17 06:10:49 | INFO     | driveease.api | GET /reservations -> 200 (31.0 ms) client=127.0.0.1
+2026-12-17 06:11:09 | INFO     | driveease.reservations | Reservation updated id=16 ref=DRV-A042D9F0 status=on_rent total=9520
+2026-12-17 06:11:09 | INFO     | driveease.api | PUT /reservations/16 -> 200 (43.6 ms) client=127.0.0.1
+2026-12-17 06:11:09 | INFO     | driveease.api | GET /reservations -> 200 (18.0 ms) client=127.0.0.1
+2026-12-17 06:11:09 | INFO     | driveease.api | GET /reservations -> 200 (17.2 ms) client=127.0.0.1
+2026-12-17 06:11:17 | INFO     | driveease.api | GET /payments -> 200 (16.9 ms) client=127.0.0.1
+2026-12-17 06:11:23 | INFO     | driveease.api | GET /payments -> 200 (16.0 ms) client=127.0.0.1
+2026-12-17 06:11:26 | INFO     | driveease.reservations | Vehicle returned reservation=16 ref=DRV-A042D9F0 car=STO-0001 late_fee=0 damage_fee=0 paid=19040
+2026-12-17 06:11:26 | INFO     | driveease.api | POST /reservations/16/return -> 200 (37.7 ms) client=127.0.0.1
+2026-12-17 06:11:26 | INFO     | driveease.api | GET /reservations -> 200 (14.2 ms) client=127.0.0.1
+2026-12-17 06:11:26 | INFO     | driveease.api | GET /cars -> 200 (57.5 ms) client=127.0.0.1
+2026-12-17 06:11:26 | INFO     | driveease.api | GET /reservations -> 200 (13.6 ms) client=127.0.0.1
+2026-12-17 07:01:06 | INFO     | driveease.api | GET /users -> 200 (22.1 ms) client=127.0.0.1
+2026-12-17 07:01:06 | INFO     | driveease.api | GET /cars -> 200 (199.0 ms) client=127.0.0.1
+2026-12-17 07:04:58 | INFO     | driveease.auth | Customer registered id=12 email=xerxeseandaarol@gmail.com
+2026-12-17 07:04:58 | INFO     | driveease.api | POST /auth/register -> 201 (137.6 ms) client=127.0.0.1
+2026-12-17 07:04:59 | INFO     | driveease.api | GET /dashboard/overview -> 200 (25.4 ms) client=127.0.0.1
+2026-12-17 07:04:59 | INFO     | driveease.api | GET /reservations -> 200 (6.7 ms) client=127.0.0.1
+2026-12-17 07:05:02 | INFO     | driveease.api | GET /cars -> 200 (22.2 ms) client=127.0.0.1
+2026-12-17 07:05:06 | INFO     | driveease.api | GET /dashboard/overview -> 200 (7.3 ms) client=127.0.0.1
+2026-12-17 07:05:06 | INFO     | driveease.api | GET /reservations -> 200 (3.5 ms) client=127.0.0.1
+2026-12-17 07:05:10 | INFO     | driveease.api | GET /cars -> 200 (29.6 ms) client=127.0.0.1
+2026-12-17 07:06:29 | INFO     | driveease.reservations | Reservation created id=17 ref=DRV-8D2FF65F car=4 customer=12 total=40320 days=4
+2026-12-17 07:06:29 | INFO     | driveease.api | POST /reservations -> 201 (22.2 ms) client=127.0.0.1
+2026-12-17 07:06:41 | INFO     | driveease.api | GET /reservations -> 200 (5.4 ms) client=127.0.0.1
+2026-12-17 07:06:44 | INFO     | driveease.api | GET /reservations/17/receipt -> 200 (7.9 ms) client=127.0.0.1
+2026-12-17 07:06:57 | WARNING  | driveease.api | POST /reservations -> 409 (9.2 ms) client=127.0.0.1
+2026-12-17 07:07:05 | INFO     | driveease.api | GET /reservations -> 200 (5.7 ms) client=127.0.0.1
+2026-12-17 07:07:07 | INFO     | driveease.api | GET /reservations/17/receipt -> 200 (9.7 ms) client=127.0.0.1
+2026-12-17 07:08:35 | INFO     | driveease.payments | Online demo payment id=33 reservation=DRV-8D2FF65F method=gcash amount=40320 ref=DEMO-BAE5C390
+2026-12-17 07:08:35 | INFO     | driveease.api | POST /payments/online -> 201 (18.6 ms) client=127.0.0.1
+2026-12-17 07:08:36 | INFO     | driveease.api | GET /reservations -> 200 (6.6 ms) client=127.0.0.1
+2026-12-17 07:08:36 | INFO     | driveease.api | GET /reservations -> 200 (6.9 ms) client=127.0.0.1
+2026-12-17 07:08:36 | INFO     | driveease.api | GET /reservations/17/receipt -> 200 (13.8 ms) client=127.0.0.1
+2026-12-17 07:08:45 | INFO     | driveease.api | GET /cars -> 200 (56.5 ms) client=127.0.0.1
+2026-12-17 07:09:28 | INFO     | driveease.reservations | Reservation created id=18 ref=DRV-B5B99571 car=2 customer=12 total=18816 days=4
+2026-12-17 07:09:28 | INFO     | driveease.api | POST /reservations -> 201 (14.0 ms) client=127.0.0.1
+2026-12-17 07:09:40 | INFO     | driveease.api | GET /reservations -> 200 (5.4 ms) client=127.0.0.1
+2026-12-17 07:09:42 | INFO     | driveease.api | GET /reservations/18/receipt -> 200 (7.4 ms) client=127.0.0.1
+2026-12-17 07:10:23 | INFO     | driveease.auth | Login success id=1 role=admin
+2026-12-17 07:10:23 | INFO     | driveease.api | POST /auth/login -> 200 (78.1 ms) client=127.0.0.1
+2026-12-17 07:10:23 | INFO     | driveease.api | GET /reservations -> 200 (16.7 ms) client=127.0.0.1
+2026-12-17 07:10:23 | INFO     | driveease.api | GET /cars -> 200 (62.5 ms) client=127.0.0.1
+2026-12-17 07:10:23 | INFO     | driveease.api | GET /payments/summary -> 200 (21.4 ms) client=127.0.0.1
+2026-12-17 07:16:33 | INFO     | driveease.api | DriveEase API stopped
+2026-12-17 07:16:41 | INFO     | driveease | Logging ready. File: C:\Users\Cedrick Andrianne\Drive-Ease\backend\logs\driveease.log (level INFO)
+2026-12-17 07:16:42 | INFO     | driveease.api | DriveEase API started. Service area: Tagum City, Davao del Norte
+2026-12-17 07:17:23 | WARNING  | driveease.auth | Failed login attempt for email=admin@driveease.ph
+2026-12-17 07:17:23 | WARNING  | driveease.api | POST /auth/login -> 401 (50.9 ms) client=127.0.0.1
+2026-12-17 07:17:58 | INFO     | driveease.api | DriveEase API stopped
+2026-12-17 07:18:38 | INFO     | driveease | Logging ready. File: C:\Users\Cedrick Andrianne\Drive-Ease\backend\logs\driveease.log (level INFO)
+2026-12-17 07:18:39 | INFO     | driveease.api | DriveEase API started. Service area: Tagum City, Davao del Norte
+2026-12-17 07:18:59 | INFO     | driveease.api | DriveEase API stopped
+2026-12-17 07:22:30 | INFO     | driveease | Logging ready. File: C:\Users\Cedrick Andrianne\Drive-Ease\backend\logs\driveease.log (level INFO)
+2026-12-17 07:22:31 | INFO     | driveease.api | DriveEase API started. Service area: Tagum City, Davao del Norte
+2026-12-17 07:23:43 | INFO     | driveease.auth | Login success id=1 role=admin
+2026-12-17 07:23:43 | INFO     | driveease.api | POST /auth/login -> 200 (136.6 ms) client=127.0.0.1
+2026-12-17 07:23:43 | INFO     | driveease.api | GET /reservations -> 200 (11.6 ms) client=127.0.0.1
+2026-12-17 07:23:43 | INFO     | driveease.api | GET /cars -> 200 (62.2 ms) client=127.0.0.1
+2026-12-17 07:23:43 | INFO     | driveease.api | GET /payments/summary -> 200 (11.2 ms) client=127.0.0.1
+2026-12-17 07:23:48 | INFO     | driveease.api | GET /reservations -> 200 (4.2 ms) client=127.0.0.1
+2026-12-17 07:23:50 | INFO     | driveease.api | GET /cars -> 200 (42.4 ms) client=127.0.0.1
+2026-12-17 07:23:50 | INFO     | driveease.api | GET /maintenance -> 200 (6.5 ms) client=127.0.0.1
+2026-12-17 07:23:51 | INFO     | driveease.api | GET /reservations -> 200 (22.5 ms) client=127.0.0.1
+2026-12-17 07:23:53 | INFO     | driveease.api | GET /payments -> 200 (7.9 ms) client=127.0.0.1
+2026-12-17 07:23:53 | INFO     | driveease.api | GET /payments/summary -> 200 (4.7 ms) client=127.0.0.1
+2026-12-17 07:23:53 | INFO     | driveease.api | GET /reservations -> 200 (3.8 ms) client=127.0.0.1
+2026-12-17 07:23:56 | INFO     | driveease.api | GET /users -> 200 (4.7 ms) client=127.0.0.1
+2026-12-17 07:24:32 | INFO     | driveease.api | GET /reservations -> 200 (3.4 ms) client=127.0.0.1
+2026-12-17 07:24:33 | INFO     | driveease.api | GET /users -> 200 (4.0 ms) client=127.0.0.1
+2026-12-17 07:24:33 | INFO     | driveease.api | GET /cars -> 200 (15.9 ms) client=127.0.0.1
+2026-12-17 07:25:54 | INFO     | driveease.reservations | Reservation created id=1 ref=DRV-4F0EEFCD car=23 customer=3 total=2464 days=1
+2026-12-17 07:25:54 | INFO     | driveease.api | POST /reservations -> 201 (128.8 ms) client=127.0.0.1
+2026-12-17 07:25:54 | INFO     | driveease.api | GET /reservations -> 200 (10.4 ms) client=127.0.0.1
+2026-12-17 07:25:54 | INFO     | driveease.api | GET /reservations -> 200 (7.4 ms) client=127.0.0.1
+2026-12-17 07:25:55 | INFO     | driveease.api | GET /reservations/1/receipt -> 200 (11.6 ms) client=127.0.0.1
+2026-12-17 07:26:48 | INFO     | driveease.reservations | Vehicle checked out reservation=1 ref=DRV-4F0EEFCD car=STO-0023 staff=1
+2026-12-17 07:26:48 | INFO     | driveease.api | POST /reservations/1/checkout -> 200 (30.9 ms) client=127.0.0.1
+2026-12-17 07:26:48 | INFO     | driveease.api | GET /reservations -> 200 (8.5 ms) client=127.0.0.1
+2026-12-17 07:26:48 | INFO     | driveease.api | GET /cars -> 200 (40.2 ms) client=127.0.0.1
+2026-12-17 07:26:48 | INFO     | driveease.api | GET /reservations -> 200 (5.7 ms) client=127.0.0.1
+2026-12-17 07:26:52 | INFO     | driveease.api | GET /cars -> 200 (29.4 ms) client=127.0.0.1
+2026-12-17 07:26:52 | INFO     | driveease.api | GET /maintenance -> 200 (2.9 ms) client=127.0.0.1
+2026-12-17 07:26:58 | INFO     | driveease.api | GET /reservations -> 200 (5.5 ms) client=127.0.0.1
+2026-12-17 07:27:00 | INFO     | driveease.api | GET /reservations/1/receipt -> 200 (11.5 ms) client=127.0.0.1
+2026-12-17 07:27:18 | INFO     | driveease.api | GET /payments -> 200 (13.4 ms) client=127.0.0.1
+2026-12-17 07:28:03 | INFO     | driveease.reservations | Vehicle returned reservation=1 ref=DRV-4F0EEFCD car=STO-0023 late_fee=500 damage_fee=0 paid=2964
+2026-12-17 07:28:03 | INFO     | driveease.api | POST /reservations/1/return -> 200 (38.4 ms) client=127.0.0.1
+2026-12-17 07:28:03 | INFO     | driveease.api | GET /reservations -> 200 (7.5 ms) client=127.0.0.1
+2026-12-17 07:28:03 | INFO     | driveease.api | GET /cars -> 200 (53.1 ms) client=127.0.0.1
+2026-12-17 07:28:03 | INFO     | driveease.api | GET /reservations -> 200 (10.5 ms) client=127.0.0.1
+2026-12-17 07:28:06 | INFO     | driveease.api | GET /reservations/1/receipt -> 200 (22.5 ms) client=127.0.0.1
+2026-12-17 07:28:26 | INFO     | driveease.api | GET /users -> 200 (3.3 ms) client=127.0.0.1
+2026-12-17 07:28:39 | INFO     | driveease.api | GET /users -> 200 (4.5 ms) client=127.0.0.1
+2026-12-17 07:30:21 | INFO     | driveease.auth | Customer registered id=4 email=juan@gmail.com
+2026-12-17 07:30:21 | INFO     | driveease.api | POST /auth/register -> 201 (128.4 ms) client=127.0.0.1
+2026-12-17 07:30:21 | INFO     | driveease.api | GET /dashboard/overview -> 200 (19.8 ms) client=127.0.0.1
+2026-12-17 07:30:21 | INFO     | driveease.api | GET /reservations -> 200 (9.9 ms) client=127.0.0.1
+2026-12-17 07:30:35 | INFO     | driveease.users | User updated id=4
+2026-12-17 07:30:35 | INFO     | driveease.api | PUT /users/4 -> 200 (21.9 ms) client=127.0.0.1
+2026-12-17 07:30:37 | INFO     | driveease.api | GET /cars -> 200 (68.6 ms) client=127.0.0.1
+2026-12-17 07:30:38 | INFO     | driveease.api | GET /storage/Ford Everest/Ford Everest.jpg -> 200 (271.4 ms) client=127.0.0.1
+2026-12-17 07:30:38 | INFO     | driveease.api | GET /storage/BMW 5 Series/BMW 5 Series.jpg -> 200 (275.9 ms) client=127.0.0.1
+2026-12-17 07:30:38 | INFO     | driveease.api | GET /storage/Ford Mustang/Ford Mustang.jpg -> 200 (275.4 ms) client=127.0.0.1
+2026-12-17 07:30:38 | INFO     | driveease.api | GET /storage/BYD Atto 3/BYD Atto 3.jpg -> 200 (277.2 ms) client=127.0.0.1
+2026-12-17 07:30:38 | INFO     | driveease.api | GET /storage/Honda Accord/Honda Accord.jpg -> 200 (276.9 ms) client=127.0.0.1
+2026-12-17 07:30:38 | INFO     | driveease.api | GET /storage/Ford Ranger/Ford Ranger.jpg -> 200 (281.2 ms) client=127.0.0.1
+2026-12-17 07:30:44 | INFO     | driveease.api | GET /storage/Toyota Vios/Toyota Vios.jpg -> 200 (5.8 ms) client=127.0.0.1
+2026-12-17 07:30:44 | INFO     | driveease.api | GET /storage/Mitsubishi Mirage/Mitsubishi Mirage.jpg -> 200 (12.0 ms) client=127.0.0.1
+2026-12-17 07:30:44 | INFO     | driveease.api | GET /storage/Honda Civic/Honda Civic.jpg -> 200 (16.6 ms) client=127.0.0.1
+2026-12-17 07:30:44 | INFO     | driveease.api | GET /storage/Mazda 6/Mazda 6.jpg -> 200 (16.0 ms) client=127.0.0.1
+2026-12-17 07:30:44 | INFO     | driveease.api | GET /storage/Toyota Camry/Toyota Camry.jpg -> 200 (21.7 ms) client=127.0.0.1
+2026-12-17 07:30:45 | INFO     | driveease.api | GET /storage/Toyota Wigo/Toyota Wigo.jpg -> 200 (3.7 ms) client=127.0.0.1
+2026-12-17 07:30:46 | INFO     | driveease.api | GET /storage/Mitsubishi Xpander/Mitsubishi Xpander.jpg -> 200 (6.0 ms) client=127.0.0.1
+2026-12-17 07:30:46 | INFO     | driveease.api | GET /storage/Jeep Wrangler/Jeep Wrangler.jpg -> 200 (9.0 ms) client=127.0.0.1
+2026-12-17 07:30:46 | INFO     | driveease.api | GET /storage/Toyota Fortuner/Toyota Fortuner.jpg -> 200 (10.5 ms) client=127.0.0.1
+2026-12-17 07:30:48 | INFO     | driveease.api | GET /storage/Kia Carnival/Kia Carnival.jpg -> 200 (7.5 ms) client=127.0.0.1
+2026-12-17 07:30:48 | INFO     | driveease.api | GET /storage/Suzuki Every Wagon/Suzuki Every Wagon.jpg -> 200 (8.4 ms) client=127.0.0.1
+2026-12-17 07:30:48 | INFO     | driveease.api | GET /storage/Toyota HiAce/Toyota HiAce.jpg -> 200 (12.9 ms) client=127.0.0.1
+2026-12-17 07:30:49 | INFO     | driveease.api | GET /storage/Toyota Hilux/Toyota Hilux.jpg -> 200 (3.6 ms) client=127.0.0.1
+2026-12-17 07:30:51 | INFO     | driveease.api | GET /storage/Mercedes Benz E-Class/Mercedes Benz E-Class.jpg -> 200 (7.4 ms) client=127.0.0.1
+2026-12-17 07:30:51 | INFO     | driveease.api | GET /storage/Porsche 911/Porsche 911.jpg -> 200 (8.7 ms) client=127.0.0.1
+2026-12-17 07:30:55 | INFO     | driveease.api | GET /storage/Tesla Model 3/Tesla Model 3.jpg -> 200 (4.5 ms) client=127.0.0.1
+2026-12-17 07:30:56 | INFO     | driveease.api | GET /storage/Mazda MX-5/Mazda MX-5.jpg -> 200 (4.1 ms) client=127.0.0.1
+2026-12-17 07:30:57 | INFO     | driveease.api | GET /reservations -> 200 (8.0 ms) client=127.0.0.1
+2026-12-17 07:30:59 | INFO     | driveease.api | GET /cars -> 200 (123.4 ms) client=127.0.0.1
+2026-12-17 07:31:11 | INFO     | driveease.api | GET /cars -> 200 (137.0 ms) client=127.0.0.1
+2026-12-17 07:31:17 | INFO     | driveease.api | GET /reservations -> 200 (14.3 ms) client=127.0.0.1
+2026-12-17 07:31:35 | INFO     | driveease.api | GET /cars -> 200 (205.7 ms) client=127.0.0.1
+2026-12-17 07:31:51 | INFO     | driveease.api | GET /payments -> 200 (4.1 ms) client=127.0.0.1
+2026-12-17 07:31:51 | INFO     | driveease.api | GET /payments/summary -> 200 (9.7 ms) client=127.0.0.1
+2026-12-17 07:31:53 | INFO     | driveease.api | GET /reservations -> 200 (4.1 ms) client=127.0.0.1
+2026-12-17 07:31:55 | INFO     | driveease.api | GET /cars -> 200 (16.6 ms) client=127.0.0.1
+2026-12-17 07:32:41 | INFO     | driveease.reservations | Reservation created id=2 ref=DRV-DABB62A4 car=23 customer=4 total=1792 days=1
+2026-12-17 07:32:41 | INFO     | driveease.api | POST /reservations -> 201 (13.6 ms) client=127.0.0.1
+2026-12-17 07:32:44 | INFO     | driveease.api | GET /payments -> 200 (3.4 ms) client=127.0.0.1
+2026-12-17 07:32:44 | INFO     | driveease.api | GET /payments/summary -> 200 (7.2 ms) client=127.0.0.1
+2026-12-17 07:32:46 | INFO     | driveease.api | GET /payments -> 200 (4.7 ms) client=127.0.0.1
+2026-12-17 07:32:46 | INFO     | driveease.api | GET /payments/summary -> 200 (7.1 ms) client=127.0.0.1
+2026-12-17 07:32:47 | INFO     | driveease.api | GET /payments -> 200 (3.0 ms) client=127.0.0.1
+2026-12-17 07:32:47 | INFO     | driveease.api | GET /payments/summary -> 200 (7.1 ms) client=127.0.0.1
+2026-12-17 07:32:48 | INFO     | driveease.api | GET /payments -> 200 (3.5 ms) client=127.0.0.1
+2026-12-17 07:32:48 | INFO     | driveease.api | GET /payments/summary -> 200 (8.4 ms) client=127.0.0.1
+2026-12-17 07:32:52 | INFO     | driveease.api | GET /payments -> 200 (3.4 ms) client=127.0.0.1
+2026-12-17 07:32:52 | INFO     | driveease.api | GET /payments/summary -> 200 (8.0 ms) client=127.0.0.1
+2026-12-17 07:32:56 | INFO     | driveease.api | GET /reservations -> 200 (5.5 ms) client=127.0.0.1
+2026-12-17 07:33:25 | INFO     | driveease.payments | Online demo payment id=5 reservation=DRV-DABB62A4 method=gcash amount=1792 ref=DEMO-7CBE4B8C
+2026-12-17 07:33:25 | INFO     | driveease.api | POST /payments/online -> 201 (40.8 ms) client=127.0.0.1
+2026-12-17 07:33:25 | INFO     | driveease.api | GET /reservations -> 200 (16.3 ms) client=127.0.0.1
+2026-12-17 07:33:25 | INFO     | driveease.api | GET /reservations -> 200 (15.4 ms) client=127.0.0.1
+2026-12-17 07:33:25 | INFO     | driveease.api | GET /reservations/2/receipt -> 200 (29.7 ms) client=127.0.0.1
+2026-12-17 07:33:29 | INFO     | driveease.api | GET /payments -> 200 (19.4 ms) client=127.0.0.1
+2026-12-17 07:33:29 | INFO     | driveease.api | GET /payments/summary -> 200 (25.4 ms) client=127.0.0.1
+2026-12-17 07:33:32 | INFO     | driveease.api | GET /reservations/2/receipt -> 200 (32.1 ms) client=127.0.0.1
+2026-12-17 07:33:34 | INFO     | driveease.api | GET /reservations -> 200 (10.6 ms) client=127.0.0.1
+2026-12-17 07:33:36 | INFO     | driveease.api | GET /reservations/2/receipt -> 200 (21.5 ms) client=127.0.0.1
+2026-12-17 07:33:39 | INFO     | driveease.api | GET /payments -> 200 (9.9 ms) client=127.0.0.1
+2026-12-17 07:33:39 | INFO     | driveease.api | GET /payments/summary -> 200 (11.3 ms) client=127.0.0.1
+2026-12-17 07:33:54 | INFO     | driveease.api | GET /cars -> 200 (32.0 ms) client=127.0.0.1
+2026-12-17 07:34:36 | INFO     | driveease.reservations | Reservation created id=3 ref=DRV-F2557C70 car=13 customer=4 total=2016 days=1
+2026-12-17 07:34:36 | INFO     | driveease.api | POST /reservations -> 201 (15.0 ms) client=127.0.0.1
+2026-12-17 07:35:21 | INFO     | driveease.payments | Online demo payment id=6 reservation=DRV-F2557C70 method=gcash amount=2016 ref=DEMO-025FFA6A
+2026-12-17 07:35:21 | INFO     | driveease.api | POST /payments/online -> 201 (17.3 ms) client=127.0.0.1
+2026-12-17 07:35:24 | INFO     | driveease.api | GET /payments -> 200 (19.7 ms) client=127.0.0.1
+2026-12-17 07:35:24 | INFO     | driveease.api | GET /payments/summary -> 200 (26.5 ms) client=127.0.0.1
+2026-12-17 07:35:29 | INFO     | driveease.api | GET /cars -> 200 (33.5 ms) client=127.0.0.1
+2026-12-17 07:35:30 | INFO     | driveease.api | GET /cars -> 200 (34.5 ms) client=127.0.0.1
+2026-12-17 07:35:31 | INFO     | driveease.api | GET /reservations -> 200 (6.7 ms) client=127.0.0.1
+2026-12-17 07:35:46 | INFO     | driveease.reservations | Reservation created id=4 ref=DRV-9877639E car=7 customer=4 total=3136 days=1
+2026-12-17 07:35:46 | INFO     | driveease.api | POST /reservations -> 201 (18.1 ms) client=127.0.0.1
+2026-12-17 07:35:49 | INFO     | driveease.api | GET /reservations -> 200 (6.9 ms) client=127.0.0.1
+2026-12-17 07:35:59 | INFO     | driveease.api | GET /payments -> 200 (21.4 ms) client=127.0.0.1
+2026-12-17 07:35:59 | INFO     | driveease.api | GET /payments/summary -> 200 (31.7 ms) client=127.0.0.1
+2026-12-17 07:36:01 | INFO     | driveease.api | GET /cars -> 200 (90.1 ms) client=127.0.0.1
+2026-12-17 07:36:02 | INFO     | driveease.api | GET /reservations -> 200 (14.5 ms) client=127.0.0.1
+2026-12-17 07:36:12 | INFO     | driveease.api | GET /reservations -> 200 (12.8 ms) client=127.0.0.1
+2026-12-17 07:36:17 | INFO     | driveease.api | GET /payments -> 200 (14.5 ms) client=127.0.0.1
+2026-12-17 07:36:17 | INFO     | driveease.api | GET /payments/summary -> 200 (20.3 ms) client=127.0.0.1
+2026-12-17 07:36:19 | INFO     | driveease.api | GET /dashboard/overview -> 200 (11.9 ms) client=127.0.0.1
+2026-12-17 07:36:27 | INFO     | driveease.api | GET /reservations -> 200 (4.6 ms) client=127.0.0.1
+2026-12-17 07:39:03 | INFO     | driveease.auth | Login success id=2 role=staff
+2026-12-17 07:39:03 | INFO     | driveease.api | POST /auth/login -> 200 (87.3 ms) client=127.0.0.1
+2026-12-17 07:39:03 | INFO     | driveease.api | GET /reservations -> 200 (19.7 ms) client=127.0.0.1
+2026-12-17 07:39:03 | INFO     | driveease.api | GET /cars -> 200 (68.3 ms) client=127.0.0.1
+2026-12-17 07:39:05 | INFO     | driveease.api | GET /reservations -> 200 (7.3 ms) client=127.0.0.1
+2026-12-17 07:39:13 | INFO     | driveease.api | GET /reservations -> 200 (7.7 ms) client=127.0.0.1
+2026-12-17 07:39:15 | INFO     | driveease.api | GET /reservations -> 200 (7.5 ms) client=127.0.0.1
+2026-12-17 07:39:16 | INFO     | driveease.api | GET /reservations -> 200 (6.6 ms) client=127.0.0.1
+2026-12-17 07:39:29 | INFO     | driveease.reservations | Vehicle checked out reservation=3 ref=DRV-F2557C70 car=STO-0013 staff=2
+2026-12-17 07:39:29 | INFO     | driveease.api | POST /reservations/3/checkout -> 200 (38.8 ms) client=127.0.0.1
+2026-12-17 07:39:29 | INFO     | driveease.api | GET /reservations -> 200 (12.2 ms) client=127.0.0.1
+2026-12-17 07:39:29 | INFO     | driveease.api | GET /cars -> 200 (229.0 ms) client=127.0.0.1
+2026-12-17 07:39:29 | INFO     | driveease.api | GET /reservations -> 200 (10.9 ms) client=127.0.0.1
+2026-12-17 07:39:32 | INFO     | driveease.reservations | Vehicle checked out reservation=2 ref=DRV-DABB62A4 car=STO-0023 staff=2
+2026-12-17 07:39:32 | INFO     | driveease.api | POST /reservations/2/checkout -> 200 (32.4 ms) client=127.0.0.1
+2026-12-17 07:39:32 | INFO     | driveease.api | GET /reservations -> 200 (8.7 ms) client=127.0.0.1
+2026-12-17 07:39:32 | INFO     | driveease.api | GET /cars -> 200 (75.9 ms) client=127.0.0.1
+2026-12-17 07:39:32 | INFO     | driveease.api | GET /reservations -> 200 (14.3 ms) client=127.0.0.1
+2026-12-17 07:39:35 | INFO     | driveease.reservations | Vehicle checked out reservation=4 ref=DRV-9877639E car=STO-0007 staff=2
+2026-12-17 07:39:35 | INFO     | driveease.api | POST /reservations/4/checkout -> 200 (33.7 ms) client=127.0.0.1
+2026-12-17 07:39:35 | INFO     | driveease.api | GET /reservations -> 200 (14.9 ms) client=127.0.0.1
+2026-12-17 07:39:35 | INFO     | driveease.api | GET /cars -> 200 (70.8 ms) client=127.0.0.1
+2026-12-17 07:39:35 | INFO     | driveease.api | GET /reservations -> 200 (12.6 ms) client=127.0.0.1
+2026-12-17 07:41:23 | INFO     | driveease.auth | Login success id=4 role=customer
+2026-12-17 07:41:23 | INFO     | driveease.api | POST /auth/login -> 200 (61.1 ms) client=127.0.0.1
+2026-12-17 07:41:23 | INFO     | driveease.api | GET /dashboard/overview -> 200 (15.7 ms) client=127.0.0.1
+2026-12-17 07:41:23 | INFO     | driveease.api | GET /reservations -> 200 (9.6 ms) client=127.0.0.1
+2026-12-17 07:41:24 | INFO     | driveease.api | GET /reservations -> 200 (6.2 ms) client=127.0.0.1
+2026-12-17 07:41:29 | INFO     | driveease.api | GET /cars -> 200 (53.3 ms) client=127.0.0.1
+2026-12-17 07:41:53 | INFO     | driveease.reservations | Reservation created id=5 ref=DRV-054791CF car=22 customer=4 total=2464 days=1
+2026-12-17 07:41:53 | INFO     | driveease.api | POST /reservations -> 201 (22.6 ms) client=127.0.0.1
+2026-12-17 07:41:58 | INFO     | driveease.api | GET /reservations -> 200 (6.4 ms) client=127.0.0.1
+2026-12-17 07:42:51 | INFO     | driveease.api | DriveEase API stopped
+2026-12-17 07:42:55 | INFO     | driveease | Logging ready. File: C:\Users\Cedrick Andrianne\Drive-Ease\backend\logs\driveease.log (level INFO)
+2026-12-17 07:42:55 | INFO     | driveease.api | DriveEase API started. Service area: Tagum City, Davao del Norte
+2026-12-17 07:45:06 | INFO     | driveease.auth | Login success id=4 role=customer
+2026-12-17 07:45:06 | INFO     | driveease.api | POST /auth/login -> 200 (86.0 ms) client=127.0.0.1
+2026-12-17 07:45:06 | INFO     | driveease.api | GET /dashboard/overview -> 200 (20.1 ms) client=127.0.0.1
+2026-12-17 07:45:06 | INFO     | driveease.api | GET /reservations -> 200 (7.4 ms) client=127.0.0.1
+2026-12-17 07:45:25 | INFO     | driveease.api | GET /cars -> 200 (32.0 ms) client=127.0.0.1
+2026-12-17 07:45:29 | INFO     | driveease.api | GET /reservations -> 200 (4.2 ms) client=127.0.0.1
+2026-12-17 07:45:33 | INFO     | driveease.api | GET /reservations/5/receipt -> 200 (8.4 ms) client=127.0.0.1
+2026-12-17 07:50:44 | INFO     | driveease.api | DriveEase API stopped
+2026-12-17 07:50:46 | INFO     | driveease | Logging ready. File: C:\Users\Cedrick Andrianne\Drive-Ease\backend\logs\driveease.log (level INFO)
+2026-12-17 07:50:46 | INFO     | driveease.api | DriveEase API started. Service area: Tagum City, Davao del Norte
+2026-12-17 07:51:19 | WARNING  | driveease.api | GET /favicon.ico -> 404 (45.9 ms) client=127.0.0.1
+2026-12-17 07:52:01 | INFO     | driveease.api | DriveEase API stopped
+2026-12-17 07:52:04 | INFO     | driveease | Logging ready. File: C:\Users\Cedrick Andrianne\Drive-Ease\backend\logs\driveease.log (level INFO)
+2026-12-17 07:52:05 | INFO     | driveease.api | DriveEase API started. Service area: Tagum City, Davao del Norte
+2026-12-17 07:53:15 | INFO     | driveease.auth | Login success id=4 role=customer
+2026-12-17 07:53:15 | INFO     | driveease.api | POST /auth/login -> 200 (153.3 ms) client=127.0.0.1
+2026-12-17 07:53:16 | INFO     | driveease.api | GET /dashboard/overview -> 200 (37.9 ms) client=127.0.0.1
+2026-12-17 07:53:16 | INFO     | driveease.api | GET /reservations -> 200 (12.9 ms) client=127.0.0.1
+2026-12-17 07:53:29 | INFO     | driveease.reservations | Reservation cancelled id=5 ref=DRV-054791CF
+2026-12-17 07:53:29 | INFO     | driveease.api | DELETE /reservations/5 -> 204 (34.3 ms) client=127.0.0.1
+2026-12-17 07:53:29 | INFO     | driveease.api | GET /reservations -> 200 (13.8 ms) client=127.0.0.1
+2026-12-17 07:53:29 | INFO     | driveease.api | GET /dashboard/overview -> 200 (24.8 ms) client=127.0.0.1
+2026-12-17 07:53:33 | INFO     | driveease.api | GET /cars -> 200 (69.5 ms) client=127.0.0.1
+2026-12-17 07:54:25 | INFO     | driveease.api | GET /reservations -> 200 (10.8 ms) client=127.0.0.1

@@ -543,6 +543,7 @@ class UserDashboard(SettingsPanel):
         c = self.c
         today_iso = datetime.date.today().isoformat()
         is_future_confirmed = raw_status == "confirmed" and str(reservation.get("start_date", "")) > today_iso
+        can_cancel = raw_status == "confirmed" and raw_pay_status != "paid"
         can_pay = not compact and raw_status != "cancelled" and balance_due > 0
 
         card_controls: list[ft.Control] = [
@@ -589,6 +590,7 @@ class UserDashboard(SettingsPanel):
                         on_click=lambda _e, item=reservation: self._edit_reservation_dialog(item),
                         style=ft.ButtonStyle(color=c["primary"]),
                     ))
+            if can_cancel:
                 action_buttons.append(ft.TextButton(
                     "Cancel reservation",
                     on_click=lambda _e, rid=int(reservation["id"]): self._confirm_cancel(rid),
@@ -596,6 +598,15 @@ class UserDashboard(SettingsPanel):
                 ))
             if action_buttons:
                 card_controls.append(ft.Row(alignment=ft.MainAxisAlignment.END, spacing=6, controls=action_buttons))
+        elif can_cancel:
+            card_controls.append(ft.Row(
+                alignment=ft.MainAxisAlignment.END,
+                controls=[ft.TextButton(
+                    "Cancel reservation",
+                    on_click=lambda _e, rid=int(reservation["id"]): self._confirm_cancel(rid),
+                    style=ft.ButtonStyle(color=c["danger_text"]),
+                )],
+            ))
 
         return ft.Container(
             padding=12,

@@ -88,6 +88,22 @@ async def ensure_car_columns() -> None:
                 log.info("Dropped retired cars.odometer column")
 
         # --------------------------------------------------
+        # USERS TABLE
+        # --------------------------------------------------
+        if "users" in tables:
+            user_columns = {
+                column["name"]
+                for column in inspector.get_columns("users")
+            }
+
+            if "license_number" not in user_columns:
+                conn.execute(text(
+                    "ALTER TABLE users "
+                    "ADD COLUMN license_number VARCHAR(50) NULL"
+                ))
+                log.info("Added users.license_number column")
+
+        # --------------------------------------------------
         # MAINTENANCE RECORDS TABLE
         # --------------------------------------------------
         if "maintenance_records" in tables:

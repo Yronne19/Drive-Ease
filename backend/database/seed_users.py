@@ -27,13 +27,6 @@ SEED_USERS: tuple[dict[str, str], ...] = (
         "password": "Staff@DriveEase2026",
         "role": "staff",
     },
-    {
-        "full_name": "Customer User",
-        "email": "customer@driveease.ph",
-        "phone": "09173000001",
-        "password": "Customer@2026",
-        "role": "customer",
-    },
 )
 
 

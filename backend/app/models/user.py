@@ -32,6 +32,9 @@ class User(Base):
     # Phone number is optional, so "str | None" allows the column to be empty.
     phone: Mapped[str | None] = mapped_column(String(30), nullable=True)
 
+    # Driver's license number (LTO). Optional for customers without one yet.
+    license_number: Mapped[str | None] = mapped_column(String(50), nullable=True)
+
     password_hash: Mapped[str] = mapped_column(String(255), nullable=False)
 
     role: Mapped[str] = mapped_column(String(20), default="customer", nullable=False)

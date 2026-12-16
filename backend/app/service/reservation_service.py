@@ -651,8 +651,8 @@ class ReservationService:
             return
         if reservation.status in {"on_rent", "completed"}:
             raise HTTPException(409, "This reservation can no longer be cancelled")
-        if reservation.start_date <= datetime.date.today():
-            raise HTTPException(409, "A reservation that has started can no longer be cancelled")
+        if reservation.payment_status == "paid":
+            raise HTTPException(409, "Paid reservations can no longer be cancelled")
         reservation.status = "cancelled"
         car = await self._lock_car(db, reservation.car_id)
         if car is not None:

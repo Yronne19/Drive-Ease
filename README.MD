@@ -261,7 +261,7 @@ flowchart TD
     F --> G
     G --> H[My reservations]
     H --> H1[Edit: until fully paid]
-    H --> H2[Cancel: only before the start date]
+    H --> H2[Cancel: while unpaid and not yet on rent]
     H --> H3[Pay now / view receipt]
     G --> T[Transactions page<br/>payments, deposits, refunds]
 ```
@@ -275,7 +275,7 @@ flowchart TD
 ```mermaid
 stateDiagram-v2
     [*] --> Confirmed: booking made
-    Confirmed --> Cancelled: cancelled before the start date
+    Confirmed --> Cancelled: cancelled while unpaid
     Confirmed --> OnRent: staff hands over the car
     OnRent --> Completed: staff receives the return
     Cancelled --> [*]
