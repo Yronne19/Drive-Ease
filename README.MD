@@ -11,7 +11,7 @@ This repository contains our Car Rental Management System.
 | Python | Programming language |
 | Flet | Desktop frontend |
 | FastAPI | Backend API |
-| MySQL (Laragon) | Database |
+| MySQL | Database |
 | Git | Version control |
 | GitHub | Team collaboration |
 
