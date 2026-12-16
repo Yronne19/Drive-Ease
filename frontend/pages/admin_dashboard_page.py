@@ -14,7 +14,7 @@ from typing import Any
 import flet as ft
 
 from components.browser import CarBrowser
-from components.datetime_fields import DateField, TimeField
+from components.datetime_fields import DateField, TimeField, parse_date
 from components.reservation_form import license_error, phone_error
 from pages.console_page import ConsoleShell
 from services.api_client import ApiError
@@ -170,16 +170,30 @@ class AdminDashboard(ConsoleShell):
         value: str,
         on_change: Any = None,
     ) -> ft.Dropdown:
+        p = self.theme.palette
         return ft.Dropdown(
             label=label,
             value=value,
             options=[ft.dropdown.Option(key, text) for key, text in options],
-            text_size=12, height=52, border=ft.InputBorder.NONE, border_radius=8,
-            filled=True, fill_color=self.c["soft"], on_select=on_change,
+            text_size=14,
+            label_style=ft.TextStyle(color=p.muted, size=13),
+            text_style=ft.TextStyle(color=p.text, size=14),
+            border={
+                ft.ControlState.DEFAULT: ft.OutlineInputBorder(
+                    border_radius=12, side=ft.BorderSide(color=p.border)
+                ),
+                ft.ControlState.FOCUSED: ft.OutlineInputBorder(
+                    border_radius=12, side=ft.BorderSide(color=p.primary)
+                ),
+            },
+            bgcolor=p.card_bg,
+            color=p.text,
+            on_select=on_change,
+            menu_height=240,
         )
 
     def _new_booking_info(self, preselected_car: dict[str, Any] | None = None) -> None:
-        from utils.models import ADD_ONS
+        from utils.models import ADD_ONS, PICKUP_CITY
 
         self.load_users(force=True)
         self.load_cars(force=True)
@@ -228,7 +242,7 @@ class AdminDashboard(ConsoleShell):
 
         customer_drop.on_select = sync_customer_license
 
-        guest_name = self._field("Full name", "")
+        guest_name = self._outlined("Full name", "", prefix_icon=ft.Icons.PERSON_OUTLINE)
         guest_phone, guest_phone_error = self._phone_field("Mobile number")
         guest_license, guest_license_error = self._license_field("Driver's license no. (LTO)")
 
@@ -243,6 +257,11 @@ class AdminDashboard(ConsoleShell):
         existing_block = ft.Column(spacing=10, visible=default_mode == "existing", controls=[
             customer_drop,
             ft.Column(spacing=3, controls=[existing_license, existing_license_error]),
+            ft.Text(
+                "A valid driver's license is required at vehicle handover.",
+                size=10,
+                color=self.c["muted"],
+            ),
         ])
         guest_block = ft.Column(spacing=10, visible=default_mode == "walkin", controls=[
             self._form_row(
@@ -250,6 +269,11 @@ class AdminDashboard(ConsoleShell):
                 ft.Column(spacing=3, controls=[guest_phone, guest_phone_error]),
             ),
             ft.Column(spacing=3, controls=[guest_license, guest_license_error]),
+            ft.Text(
+                "A valid driver's license is required at vehicle handover.",
+                size=10,
+                color=self.c["muted"],
+            ),
             ft.Container(
                 padding=10,
                 bgcolor=self.c["soft"],
@@ -272,64 +296,53 @@ class AdminDashboard(ConsoleShell):
         mode_group.on_change = mode_changed
 
         # ----- vehicle and schedule -----
-        car_drop = self._booking_dropdown(
-            "Vehicle",
-            [
-                (
-                    str(car["id"]),
-                    f"{car.get('brand', '')} {car.get('model', '')} ({car.get('plate_number', '')}) · {self._money(car.get('price_per_day'))}/day",
-                )
-                for car in available_cars
-            ],
-            str(default_car_id),
-        )
         qty_drop = self._booking_dropdown("Quantity", [], "1")
 
-        def sync_qty(event: ft.ControlEvent | None = None) -> None:
-            chosen = getattr(event, "data", None) or car_drop.value
-            chosen_car = next(
-                (car for car in available_cars if str(car.get("id")) == str(chosen)),
+        def sync_qty(car: dict[str, Any] | None = None) -> None:
+            chosen_car = car or next(
+                (c for c in self.cars if str(c.get("id")) == str(vehicle_id())),
                 available_cars[0],
             )
             top = max(1, int(chosen_car.get("available_units") or chosen_car.get("quantity") or 1))
             qty_drop.options = [ft.dropdown.Option(str(n)) for n in range(1, top + 1)]
             qty_drop.value = "1"
-            self.page.update()
 
-        car_drop.on_select = sync_qty
+        vehicle_box, vehicle_id = self._vehicle_picker(self.cars, default_car_id, sync_qty)
         sync_qty()
         today = datetime.date.today()
         start_field = DateField(
             self.c, "Pick-up date", today.isoformat(),
-            date_format="%Y-%m-%d", min_date=today, plain=True,
+            date_format="%b %d, %Y", min_date=today,
         )
         end_field = DateField(
             self.c, "Return date", (today + datetime.timedelta(days=2)).isoformat(),
-            date_format="%Y-%m-%d", min_date=today, plain=True,
+            date_format="%b %d, %Y", min_date=today,
         )
-        start_time = TimeField(self.c, "Pick-up time", "09:00 AM", plain=True)
-        end_time = TimeField(self.c, "Return time", "09:00 AM", plain=True)
+        start_time = TimeField(self.c, "Pick-up time", "09:00 AM")
+        end_time = TimeField(self.c, "Return time", "09:00 AM")
         addon_checks = {
             addon.key: ft.Checkbox(
                 label=f"{addon.label} (+{self._money(addon.daily_price)}/day)", value=False
             )
             for addon in ADD_ONS
         }
-        note_field = self._field("Desk note / special request (optional)", "")
+        note_field = self._outlined("Desk note / special request (optional)", "")
 
         def submit(_e: ft.ControlEvent) -> None:
             mode = "existing" if (customers and mode_group.value != "walkin") else "walkin"
-            start = (start_field.value or "").strip()
-            end = (end_field.value or "").strip()
-            if not start or not end:
-                self.show_message("Enter the pick-up and return dates (YYYY-MM-DD).")
+            start_date = parse_date(start_field.value)
+            end_date = parse_date(end_field.value)
+            if start_date is None or end_date is None:
+                self.show_message("Enter the pick-up and return dates.")
                 return
+            start = start_date.isoformat()
+            end = end_date.isoformat()
             try:
                 chosen_quantity = max(1, int(qty_drop.value or 1))
             except (TypeError, ValueError):
                 chosen_quantity = 1
             payload: dict[str, Any] = {
-                "car_id": int(car_drop.value or available_cars[0]["id"]),
+                "car_id": int(vehicle_id() or available_cars[0]["id"]),
                 "quantity": chosen_quantity,
                 "start_date": start,
                 "end_date": end,
@@ -396,7 +409,21 @@ class AdminDashboard(ConsoleShell):
             sections=[
                 self._form_section("Customer", [mode_group, existing_block, guest_block], ft.Icons.PERSON_OUTLINE),
                 self._form_section("Vehicle & schedule", [
-                    car_drop,
+                    ft.Container(
+                        padding=ft.Padding.symmetric(horizontal=12, vertical=9),
+                        bgcolor=self.c["soft"],
+                        border_radius=8,
+                        content=ft.Row(spacing=8, controls=[
+                            ft.Icon(ft.Icons.LOCATION_ON_OUTLINED, size=16, color=self.c["primary"]),
+                            ft.Text(
+                                f"Pick-up & return point: {PICKUP_CITY}",
+                                size=11,
+                                color=self.c["text"],
+                                expand=True,
+                            ),
+                        ]),
+                    ),
+                    vehicle_box,
                     qty_drop,
                     self._form_row(start_field, end_field),
                     self._form_row(start_time, end_time),

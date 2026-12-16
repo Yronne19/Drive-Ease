@@ -63,6 +63,13 @@ PAYMENT_METHODS: tuple[tuple[str, str], ...] = (
 )
 
 FUEL_LEVELS: tuple[str, ...] = ("Full", "3/4", "1/2", "1/4", "Empty")
+FUEL_CHARGES: dict[str, float] = {
+    "Full": 0,
+    "3/4": 1250,
+    "1/2": 2500,
+    "1/4": 3750,
+    "Empty": 5000,
+}
 
 
 def find_vehicle(name: str | None) -> Vehicle:
