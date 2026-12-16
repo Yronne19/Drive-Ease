@@ -76,8 +76,6 @@ class UserService:
             data.phone = data.phone.strip() or None
         if data.address is not None:
             data.address = data.address.strip() or None
-        if data.license_number is not None:
-            data.license_number = data.license_number.strip() or None
         existing = await user_repository.get_by_email(db, data.email)
         if existing is not None:
             raise HTTPException(
@@ -103,8 +101,6 @@ class UserService:
             data.email = data.email.strip().lower()
         if data.phone is not None:
             data.phone = data.phone.strip() or None
-        if data.license_number is not None:
-            data.license_number = data.license_number.strip() or None
         if "address" in data.model_fields_set:
             data.address = (data.address or "").strip() or None
         if data.username is not None:

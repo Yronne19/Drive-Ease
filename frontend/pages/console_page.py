@@ -910,12 +910,18 @@ class ConsoleShell(SettingsPanel):
 
     def load_payments(self, force: bool = False) -> list[dict[str, Any]]:
         if force or not self.payments:
-            self.payments = self.api.list_payments() or []
+            try:
+                self.payments = self.api.list_payments() or []
+            except ApiError:
+                self.payments = []
         return self.payments
 
     def load_payment_summary(self, force: bool = False) -> dict[str, Any]:
         if force or not self.payment_summary:
-            self.payment_summary = self.api.get_payment_summary() or {}
+            try:
+                self.payment_summary = self.api.get_payment_summary() or {}
+            except ApiError:
+                self.payment_summary = {}
         return self.payment_summary
 
     def load_maintenance(self, force: bool = False) -> list[dict[str, Any]]:
@@ -1020,7 +1026,7 @@ class ConsoleShell(SettingsPanel):
                 on_click=lambda _e, item=reservation: self._return_dialog(item),
                 style=ft.ButtonStyle(color=c["primary"], padding=ft.Padding.symmetric(horizontal=4)),
             ))
-        if status in {"confirmed", "on_rent"}:
+        if status in {"confirmed", "on_rent", "completed"}:
             buttons.insert(0, ft.TextButton(
                 "Edit",
                 height=24,
@@ -1032,7 +1038,7 @@ class ConsoleShell(SettingsPanel):
             buttons.append(ft.TextButton(
                 "Pay",
                 height=24,
-                tooltip="Collect payment online (GCash or card)",
+                tooltip="Record payment (Cash, GCash or Credit Card)",
                 on_click=lambda _e, item=reservation: self._pay_online_dialog(item),
                 style=ft.ButtonStyle(color=c["primary"], padding=ft.Padding.symmetric(horizontal=4)),
             ))
@@ -1761,8 +1767,9 @@ class ConsoleShell(SettingsPanel):
         error_text = ft.Text("", size=10, color=c["danger_text"])
         method = ft.Dropdown(
             label="Payment method",
-            value="gcash",
+            value="cash",
             options=[
+                ft.dropdown.Option("cash", "Cash"),
                 ft.dropdown.Option("gcash", "GCash"),
                 ft.dropdown.Option("card", "Credit Card"),
             ],
@@ -1772,6 +1779,12 @@ class ConsoleShell(SettingsPanel):
             border_radius=8,
             filled=True,
             fill_color=c["soft"],
+        )
+        notice_text = ft.Text(
+            "Cash payment recorded at the desk. No online payment is processed.",
+            size=10,
+            color=c["muted"],
+            no_wrap=False,
         )
         phone_field = self._field("GCash mobile number", "09XX XXX XXXX")
         phone_field.value = ""
@@ -1789,7 +1802,8 @@ class ConsoleShell(SettingsPanel):
             selected = getattr(event, "data", None)
             if selected:
                 method.value = selected
-            if (method.value or "gcash") == "card":
+            selected_method = method.value or "cash"
+            if selected_method == "card":
                 fields.controls = [
                     card_number,
                     card_name,
@@ -1798,8 +1812,19 @@ class ConsoleShell(SettingsPanel):
                         ft.Container(expand=True, content=card_cvc),
                     ]),
                 ]
-            else:
+                notice_text.value = (
+                    "Demo payment only. No real payment gateway is used and no money is charged."
+                )
+            elif selected_method == "gcash":
                 fields.controls = [phone_field]
+                notice_text.value = (
+                    "Demo payment only. No real payment gateway is used and no money is charged."
+                )
+            else:
+                fields.controls = []
+                notice_text.value = (
+                    "Cash payment recorded at the desk. No online payment is processed."
+                )
             error_text.value = ""
             try:
                 if fields.page is not None:
@@ -1808,6 +1833,7 @@ class ConsoleShell(SettingsPanel):
                 pass
 
         method.on_select = refresh_fields
+        refresh_fields()
 
         def show_error(message: str) -> None:
             error_text.value = message
@@ -1818,9 +1844,11 @@ class ConsoleShell(SettingsPanel):
                 pass
 
         def submit(_e: ft.ControlEvent) -> None:
-            method_value = method.value or "gcash"
+            method_value = method.value or "cash"
             payload: dict[str, Any] = {"reservation_id": int(reservation["id"]), "method": method_value}
-            if method_value == "card":
+            if method_value == "cash":
+                pass
+            elif method_value == "card":
                 number = "".join(ch for ch in (card_number.value or "") if ch.isdigit())
                 if not (13 <= len(number) <= 19):
                     show_error("Enter a valid card number (13 to 19 digits).")
@@ -1858,7 +1886,7 @@ class ConsoleShell(SettingsPanel):
             self.load_reservations(force=True)
             self.load_payments(force=True) if hasattr(self, "payments") else None
             self.refresh()
-            self.show_message("Payment successful. Receipt is ready.")
+            self.show_message("Payment recorded. Receipt is ready.")
             updated = next(
                 (item for item in self.reservations if item.get("id") == reservation.get("id")),
                 reservation,
@@ -1875,12 +1903,7 @@ class ConsoleShell(SettingsPanel):
                         padding=10,
                         bgcolor=c["soft"],
                         border_radius=10,
-                        content=ft.Text(
-                            "Demo payment only. No real payment gateway is used and no money is charged.",
-                            size=10,
-                            color=c["muted"],
-                            no_wrap=False,
-                        ),
+                        content=notice_text,
                     ),
                     ft.Text(f"Amount due: {self._money(remaining)}", size=12, weight=ft.FontWeight.BOLD, color=c["primary"]),
                     method,
@@ -2018,7 +2041,7 @@ class ConsoleShell(SettingsPanel):
 
         first_customer = customers[0] if customers else {}
         existing_license, existing_license_error = self._license_field(
-            "Driver's license no. (LTO)", str(first_customer.get("license_number") or "")
+            "Driver's license no. (LTO) — this reservation", ""
         )
         existing_phone, existing_phone_error = self._phone_field(
             "Mobile number", str(first_customer.get("phone") or "")
@@ -2039,7 +2062,7 @@ class ConsoleShell(SettingsPanel):
                 first_customer,
             )
             customer_drop.value = str(chosen.get("id", ""))
-            existing_license.value = self._display_license(str(chosen.get("license_number") or ""))
+            existing_license.value = ""
             existing_phone.value = local_phone(str(chosen.get("phone") or ""))
             existing_license_error.value = ""
             existing_phone_error.value = ""
@@ -2096,32 +2119,168 @@ class ConsoleShell(SettingsPanel):
 
         mode_group.on_change = mode_changed
 
-        car_drop = self._booking_dropdown(
-            "Vehicle",
-            [
-                (
-                    str(car["id"]),
-                    f"{car.get('brand', '')} {car.get('model', '')} ({car.get('plate_number', '')}) · {self._money(car.get('price_per_day'))}/day",
-                )
-                for car in available_cars
-            ],
-            str(default_car_id),
-        )
+        all_cars = list(self.cars)
+        if not all_cars:
+            all_cars = list(available_cars)
+        if preselected_car is not None and not any(
+            int(car.get("id")) == int(preselected_car["id"]) for car in all_cars
+        ):
+            all_cars.insert(0, preselected_car)
+        selected_car = {"id": default_car_id}
         qty_drop = self._booking_dropdown("Quantity", [], "1")
+        vehicle_button = ft.Container(ink=True)
+        vehicle_hint = ft.Text("", size=10, color=self.c["primary"])
+        picker_notice = ft.Text("", size=10, color=ERROR_COLOR, weight=ft.FontWeight.W_600)
 
-        def sync_qty(event: ft.ControlEvent | None = None) -> None:
-            chosen = getattr(event, "data", None) or car_drop.value
-            chosen_car = next(
-                (car for car in available_cars if str(car.get("id")) == str(chosen)),
+        def selected_car_data() -> dict[str, Any]:
+            chosen_id = selected_car["id"]
+            return next(
+                (car for car in all_cars if int(car.get("id")) == chosen_id),
                 available_cars[0],
             )
-            top = max(1, int(chosen_car.get("available_units") or chosen_car.get("quantity") or 1))
+
+        def refresh_vehicle() -> None:
+            car = selected_car_data()
+            status = self._car_status(car)
+            top = max(1, int(car.get("available_units") or car.get("quantity") or 1))
             qty_drop.options = [ft.dropdown.Option(str(n)) for n in range(1, top + 1)]
             qty_drop.value = "1"
+            name = f"{car.get('brand', '')} {car.get('model', '')}".strip()
+            plate = str(car.get("plate_number") or "").strip()
+            vehicle_button.border = ft.Border.all(1, self.c["border"])
+            vehicle_button.bgcolor = self.c["soft"]
+            vehicle_button.border_radius = 8
+            vehicle_button.padding = ft.Padding.symmetric(horizontal=12, vertical=10)
+            vehicle_button.content = ft.Row(
+                spacing=10,
+                vertical_alignment=ft.CrossAxisAlignment.CENTER,
+                controls=[
+                    ft.Icon(ft.Icons.DIRECTIONS_CAR_OUTLINED, size=18, color=self.c["primary"]),
+                    ft.Column(spacing=2, expand=True, controls=[
+                        ft.Text("VEHICLE", size=9, color=self.c["muted"], weight=ft.FontWeight.W_600),
+                        ft.Text(
+                            f"{name}{f' ({plate})' if plate else ''}",
+                            size=12,
+                            color=self.c["text"],
+                            weight=ft.FontWeight.W_600,
+                            no_wrap=True,
+                            overflow=ft.TextOverflow.ELLIPSIS,
+                        ),
+                        ft.Text(
+                            f"{self._money(car.get('price_per_day'))}/day",
+                            size=10,
+                            color=self.c["muted"],
+                        ),
+                    ]),
+                    self._status_pill(status),
+                    ft.Icon(ft.Icons.EXPAND_MORE, size=18, color=self.c["muted"]),
+                ],
+            )
+            if status == "available":
+                vehicle_hint.value = (
+                    f"✓ Available · {top} of {car.get('quantity', top)} unit(s) left"
+                )
+                vehicle_hint.color = self.c["primary"]
+            else:
+                vehicle_hint.value = (
+                    f"This car is currently {status.capitalize()}. Choose an available car."
+                )
+                vehicle_hint.color = ERROR_COLOR
+
+        def pick_vehicle(car: dict[str, Any]) -> None:
+            status = self._car_status(car)
+            name = f"{car.get('brand', '')} {car.get('model', '')}".strip()
+            if status != "available" or int(car.get("available_units") or 0) <= 0:
+                picker_notice.value = (
+                    f"{name} is currently {status.capitalize()} and cannot be booked."
+                )
+                try:
+                    if picker_notice.page is not None:
+                        picker_notice.update()
+                except RuntimeError:
+                    pass
+                return
+            selected_car["id"] = int(car["id"])
+            refresh_vehicle()
+            self.page.pop_dialog()
             self.page.update()
 
-        car_drop.on_select = sync_qty
-        sync_qty()
+        def open_vehicle_picker(_event: ft.ControlEvent | None = None) -> None:
+            picker_notice.value = ""
+            rows: list[ft.Control] = []
+            for car in all_cars:
+                status = self._car_status(car)
+                name = f"{car.get('brand', '')} {car.get('model', '')}".strip()
+                top = max(0, int(car.get("available_units") if car.get("available_units") is not None else car.get("quantity") or 0))
+                total_units = max(1, int(car.get("quantity") or 1))
+                rows.append(
+                    ft.Container(
+                        padding=10,
+                        bgcolor=self.c["soft"],
+                        border=ft.Border.all(1, self.c["border"]),
+                        border_radius=10,
+                        ink=True,
+                        on_click=lambda _e, item=car: pick_vehicle(item),
+                        content=ft.Row(
+                            spacing=8,
+                            vertical_alignment=ft.CrossAxisAlignment.CENTER,
+                            controls=[
+                                ft.Column(
+                                    spacing=1,
+                                    expand=True,
+                                    controls=[
+                                        ft.Text(
+                                            name,
+                                            size=12,
+                                            weight=ft.FontWeight.W_600,
+                                            color=self.c["text"],
+                                        ),
+                                        ft.Text(
+                                            f"{self._money(car.get('price_per_day'))}/day · "
+                                            f"{top}/{total_units} unit(s) available",
+                                            size=10,
+                                            color=self.c["muted"],
+                                        ),
+                                    ],
+                                ),
+                                self._status_pill(status),
+                            ],
+                        ),
+                    )
+                )
+            picker_dialog = self._dialog_shell(
+                title=ft.Text(
+                    "Choose a vehicle",
+                    size=17,
+                    weight=ft.FontWeight.BOLD,
+                    color=self.c["text"],
+                ),
+                content=ft.Container(
+                    width=max(196, min(480, int(self.page.width or 1280) - 144)),
+                    max_height=self._dialog_max_height(),
+                    content=ft.Column(
+                        tight=True,
+                        spacing=8,
+                        scroll=ft.ScrollMode.AUTO,
+                        controls=[
+                            ft.Text(
+                                "Tap a car to select it. Rented and maintenance cars cannot be booked.",
+                                size=10,
+                                color=self.c["muted"],
+                            ),
+                            ft.Column(spacing=6, controls=rows),
+                            picker_notice,
+                        ],
+                    ),
+                ),
+                actions=[
+                    ft.TextButton("Close", on_click=lambda _e: self.page.pop_dialog())
+                ],
+            )
+            self.page.show_dialog(picker_dialog)
+
+        vehicle_button.on_click = open_vehicle_picker
+        refresh_vehicle()
         today = datetime.date.today()
         start_field = DateField(
             self.c, "Pick-up date", today.isoformat(),
@@ -2154,7 +2313,7 @@ class ConsoleShell(SettingsPanel):
             except (TypeError, ValueError):
                 chosen_quantity = 1
             payload: dict[str, Any] = {
-                "car_id": int(car_drop.value or available_cars[0]["id"]),
+                "car_id": int(selected_car["id"]),
                 "quantity": chosen_quantity,
                 "start_date": start,
                 "end_date": end,
@@ -2223,7 +2382,8 @@ class ConsoleShell(SettingsPanel):
             sections=[
                 self._form_section("Customer", [mode_group, existing_block, guest_block], ft.Icons.PERSON_OUTLINE),
                 self._form_section("Vehicle & schedule", [
-                    car_drop,
+                    vehicle_button,
+                    vehicle_hint,
                     qty_drop,
                     self._form_row(start_field, end_field),
                     self._form_row(start_time, end_time),

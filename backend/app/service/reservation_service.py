@@ -151,7 +151,6 @@ class ReservationService:
             full_name=" ".join(name.split()),
             email=f"walkin-{secrets.token_hex(5)}@guest.driveease.ph",
             phone=phone,
-            license_number=license_no,
             password_hash=hash_password(secrets.token_hex(16)),
             role="customer",
             is_active=True,
@@ -311,15 +310,20 @@ class ReservationService:
             reservation = await self._lock_reservation(db, reservation_id)
             if reservation is None:
                 raise HTTPException(404, f"Reservation with id {reservation_id} was not found")
-            if reservation.status in {"cancelled", "completed"}:
+            if reservation.status == "cancelled":
                 raise HTTPException(409, "This reservation can no longer be updated")
 
+            old_car_id = reservation.car_id
             changes = data.model_dump(exclude_unset=True)
             car_id = changes.get("car_id", reservation.car_id)
             start_date = changes.get("start_date", reservation.start_date)
             end_date = changes.get("end_date", reservation.end_date)
 
-            if ("start_date" in changes or "end_date" in changes) and start_date < datetime.date.today():
+            if (
+                "start_date" in changes
+                and start_date < datetime.date.today()
+                and reservation.status not in {"on_rent", "completed"}
+            ):
                 raise HTTPException(422, "start_date cannot be in the past")
             days = self._validate_dates(start_date, end_date)
 
@@ -362,14 +366,14 @@ class ReservationService:
                     car.is_available = True
                     car.status = "available"
 
-            if new_status in {"on_rent", "completed"} or (
-                reservation.status in {"confirmed", "on_rent"}
-                and changes.get("status") == "cancelled"
-            ):
-                await self._refresh_car_status(db, car)
-
             for field, value in changes.items():
                 setattr(reservation, field, value)
+            if car_id != old_car_id:
+                await db.flush()
+                old_car = await self._lock_car(db, old_car_id)
+                if old_car is not None:
+                    await self._refresh_car_status(db, old_car)
+            await self._refresh_car_status(db, car)
             self.sync_payment_status(reservation)
             await db.commit()
             await db.refresh(reservation)

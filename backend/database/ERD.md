@@ -21,7 +21,6 @@ erDiagram
         string email UK
         string phone
         string address
-        string license_number
         string password_hash
         string role "customer|staff|admin"
         bool is_active
@@ -110,6 +109,7 @@ erDiagram
 ```
 
 Notes:
+- Driver license details are stored on each reservation, not on the user account.
 - `pickup_location` / `dropoff_location` / `branches` were removed. The city is
   a constant in the backend (`SERVICE_CITY = "Tagum City, Davao del Norte"`)
   and is returned as `pickup_city` on reservations, receipts and tracking.

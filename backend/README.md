@@ -87,3 +87,12 @@ After registering your own account, promote it to staff only when needed for fle
 ```sql
 UPDATE users SET role = 'staff' WHERE email = 'your@email.com';
 ```
+
+## Single-location schema and reservation license data
+
+DriveEase currently operates from one service location. The active schema does not
+include a `branches` table or branch/pick-up/drop-off location columns. Driver's
+license numbers are stored on each reservation (`reservations.driver_license_no`)
+and are not part of user accounts. On startup, the schema migration removes the
+legacy `users.license_number` column and obsolete branch/location schema from an
+existing database when present.

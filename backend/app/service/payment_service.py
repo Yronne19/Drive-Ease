@@ -242,10 +242,14 @@ class PaymentService:
     async def pay_online(
         self, db: AsyncSession, data: OnlinePaymentCreate, current_user: User
     ) -> Payment:
-        """Static online payment (GCash or Credit Card). No real gateway is called."""
+        """Record a desk cash payment, or a static demo online payment. No real gateway is called."""
         is_staff = current_user.role in {"admin", "staff"}
-        # Validate the demo payment details before touching the database.
-        if data.method == "gcash":
+        # Validate the payment details before touching the database.
+        if data.method == "cash":
+            if not is_staff:
+                raise HTTPException(403, "Cash payments must be recorded at the rental desk")
+            note = "Cash payment recorded at the rental desk"
+        elif data.method == "gcash":
             phone = _digits(data.gcash_phone)
             if not re.fullmatch(r"09\d{9}", phone):
                 raise HTTPException(422, "Enter a valid GCash mobile number (09XXXXXXXXX).")
@@ -271,6 +275,8 @@ class PaymentService:
                 raise HTTPException(404, f"Reservation with id {data.reservation_id} was not found")
             if not is_staff and reservation.customer_id != current_user.id:
                 raise HTTPException(403, "You can only pay for your own reservations")
+            if data.method == "cash" and not is_staff:
+                raise HTTPException(403, "Cash payments must be recorded at the rental desk")
             if reservation.status == "cancelled":
                 raise HTTPException(409, "Cannot pay for a cancelled reservation")
 

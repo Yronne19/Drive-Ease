@@ -18,6 +18,102 @@ from app.utils.categories import compute_categories
 log = get_logger("schema")
 
 
+async def remove_legacy_branch_and_user_license_schema() -> None:
+    """Remove legacy branch/location fields and the duplicated user license.
+
+    Driver license numbers now belong to individual reservations only. DriveEase
+    currently operates from one service location, so branch-related tables and
+    reservation columns are no longer part of the active schema.
+    """
+
+    def _cleanup(conn) -> None:
+        inspector = inspect(conn)
+        tables = set(inspector.get_table_names())
+
+        if "users" in tables:
+            user_columns = {c["name"] for c in inspector.get_columns("users")}
+            if "license_number" in user_columns:
+                # Preserve existing account-level license values on each linked
+                # reservation before removing the duplicated users column.
+                if "reservations" in tables:
+                    reservation_columns = {
+                        c["name"] for c in inspector.get_columns("reservations")
+                    }
+                    if "driver_license_no" in reservation_columns and "customer_id" in reservation_columns:
+                        conn.execute(text(
+                            "UPDATE reservations "
+                            "SET driver_license_no = ("
+                            "  SELECT users.license_number FROM users "
+                            "  WHERE users.id = reservations.customer_id"
+                            ") "
+                            "WHERE driver_license_no IS NULL AND EXISTS ("
+                            "  SELECT 1 FROM users "
+                            "  WHERE users.id = reservations.customer_id "
+                            "    AND users.license_number IS NOT NULL "
+                            "    AND users.license_number <> ''"
+                            ")"
+                        ))
+                conn.execute(text("ALTER TABLE users DROP COLUMN license_number"))
+                log.info("Removed users.license_number after preserving linked reservation values")
+
+        # Remove old foreign-key constraints that point from other tables to branches.
+        if "branches" in tables:
+            for table_name in sorted(tables - {"branches"}):
+                try:
+                    foreign_keys = inspect(conn).get_foreign_keys(table_name)
+                except Exception:
+                    continue
+                for foreign_key in foreign_keys:
+                    if foreign_key.get("referred_table") == "branches":
+                        constraint_name = foreign_key.get("name")
+                        if constraint_name and conn.dialect.name == "mysql":
+                            conn.execute(text(
+                                f"ALTER TABLE `{table_name}` DROP FOREIGN KEY `{constraint_name}`"
+                            ))
+            # Remove legacy columns before dropping the obsolete table.
+            for table_name in sorted(tables - {"branches"}):
+                try:
+                    columns = {c["name"] for c in inspect(conn).get_columns(table_name)}
+                except Exception:
+                    continue
+                for column_name in ("branch_id", "pickup_location", "dropoff_location"):
+                    if column_name in columns:
+                        # Identifiers are selected only from the inspected schema.
+                        if conn.dialect.name == "mysql":
+                            conn.execute(text(
+                                f"ALTER TABLE `{table_name}` DROP COLUMN `{column_name}`"
+                            ))
+                        else:
+                            conn.execute(text(
+                                f'ALTER TABLE "{table_name}" DROP COLUMN "{column_name}"'
+                            ))
+                        log.info("Removed legacy %s.%s column", table_name, column_name)
+            conn.execute(text("DROP TABLE branches"))
+            log.info("Removed obsolete branches table")
+        else:
+            # Clean up stray location/branch columns even if the old table was
+            # already removed in a previous manual database update.
+            for table_name in sorted(tables):
+                try:
+                    columns = {c["name"] for c in inspect(conn).get_columns(table_name)}
+                except Exception:
+                    continue
+                for column_name in ("branch_id", "pickup_location", "dropoff_location"):
+                    if column_name in columns:
+                        if conn.dialect.name == "mysql":
+                            conn.execute(text(
+                                f"ALTER TABLE `{table_name}` DROP COLUMN `{column_name}`"
+                            ))
+                        else:
+                            conn.execute(text(
+                                f'ALTER TABLE "{table_name}" DROP COLUMN "{column_name}"'
+                            ))
+                        log.info("Removed legacy %s.%s column", table_name, column_name)
+
+    async with engine.begin() as conn:
+        await conn.run_sync(_cleanup)
+
+
 async def ensure_user_columns() -> None:
     """Add account management columns and backfill safe defaults."""
 

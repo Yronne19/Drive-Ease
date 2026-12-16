@@ -498,3 +498,435 @@ AttributeError: 'NoneType' object has no attribute 'send'
 2026-12-16 20:39:29 | INFO     | driveease.api | GET /reservations -> 200 (6.1 ms) client=127.0.0.1
 2026-12-16 20:39:30 | INFO     | driveease.api | GET /users -> 200 (3.2 ms) client=127.0.0.1
 2026-12-16 20:39:37 | INFO     | driveease.api | GET /users -> 200 (3.1 ms) client=127.0.0.1
+2026-12-16 20:56:45 | INFO     | driveease | Logging ready. File: C:\Users\PC\Desktop\Template\Drive-Ease\backend\logs\driveease.log (level INFO)
+2026-12-16 20:56:45 | INFO     | driveease.schema | Removed users.license_number after preserving linked reservation values
+2026-12-16 20:56:45 | INFO     | driveease.schema | Removed legacy cars.branch_id column
+2026-12-16 20:56:45 | INFO     | driveease.schema | Removed obsolete branches table
+2026-12-16 20:56:45 | INFO     | driveease.api | DriveEase API started. Service area: Tagum City, Davao del Norte
+2026-12-16 20:57:02 | INFO     | driveease.auth | Login success id=8 role=customer
+2026-12-16 20:57:02 | INFO     | driveease.api | POST /auth/login -> 200 (156.8 ms) client=127.0.0.1
+2026-12-16 20:57:02 | INFO     | driveease.api | GET /dashboard/overview -> 200 (41.4 ms) client=127.0.0.1
+2026-12-16 20:57:02 | INFO     | driveease.api | GET /reservations -> 200 (6.3 ms) client=127.0.0.1
+2026-12-16 20:57:03 | INFO     | driveease.api | GET /uploads/profile-pictures/user_8_3d8893e0c3d45864.jpg -> 200 (40.3 ms) client=127.0.0.1
+2026-12-16 20:57:05 | INFO     | driveease.api | GET /cars -> 200 (24.7 ms) client=127.0.0.1
+2026-12-16 20:57:06 | INFO     | driveease.api | GET /reservations -> 200 (6.9 ms) client=127.0.0.1
+2026-12-16 20:57:07 | INFO     | driveease.api | GET /reservations -> 200 (6.2 ms) client=127.0.0.1
+2026-12-16 20:57:07 | INFO     | driveease.api | GET /payments -> 200 (14.7 ms) client=127.0.0.1
+2026-12-16 20:57:09 | INFO     | driveease.api | GET /cars -> 200 (21.4 ms) client=127.0.0.1
+2026-12-16 20:57:09 | INFO     | driveease.api | GET /storage/Ford Ranger/Ford Ranger.jpg -> 200 (6.6 ms) client=127.0.0.1
+2026-12-16 20:57:09 | INFO     | driveease.api | GET /storage/BYD Atto 3/BYD Atto 3.jpg -> 200 (7.1 ms) client=127.0.0.1
+2026-12-16 20:57:09 | INFO     | driveease.api | GET /storage/Ford Everest/Ford Everest.jpg -> 200 (13.2 ms) client=127.0.0.1
+2026-12-16 20:57:09 | INFO     | driveease.api | GET /storage/BMW 5 Series/BMW 5 Series.jpg -> 200 (13.5 ms) client=127.0.0.1
+2026-12-16 20:57:09 | INFO     | driveease.api | GET /storage/Honda Accord/Honda Accord.jpg -> 200 (14.3 ms) client=127.0.0.1
+2026-12-16 20:57:09 | INFO     | driveease.api | GET /storage/Ford Mustang/Ford Mustang.jpg -> 200 (16.0 ms) client=127.0.0.1
+2026-12-16 20:57:10 | INFO     | driveease.api | GET /reservations -> 200 (7.1 ms) client=127.0.0.1
+2026-12-16 20:57:10 | INFO     | driveease.api | GET /payments -> 200 (9.5 ms) client=127.0.0.1
+2026-12-16 20:57:11 | INFO     | driveease.api | GET /reservations/11/receipt -> 200 (10.9 ms) client=127.0.0.1
+2026-12-16 20:57:14 | INFO     | driveease.api | GET /reservations/3/receipt -> 200 (9.3 ms) client=127.0.0.1
+2026-12-16 20:57:19 | INFO     | driveease.api | GET /reservations -> 200 (4.9 ms) client=127.0.0.1
+2026-12-16 20:57:40 | INFO     | driveease.auth | Login success id=1 role=admin
+2026-12-16 20:57:40 | INFO     | driveease.api | POST /auth/login -> 200 (60.0 ms) client=127.0.0.1
+2026-12-16 20:57:40 | INFO     | driveease.api | GET /reservations -> 200 (5.9 ms) client=127.0.0.1
+2026-12-16 20:57:40 | INFO     | driveease.api | GET /cars -> 200 (15.5 ms) client=127.0.0.1
+2026-12-16 20:57:40 | INFO     | driveease.api | GET /payments/summary -> 200 (9.4 ms) client=127.0.0.1
+2026-12-16 20:57:40 | INFO     | driveease.api | GET /uploads/profile-pictures/user_1_8dd79ca27fd21835.png -> 200 (1.9 ms) client=127.0.0.1
+2026-12-16 20:57:41 | INFO     | driveease.api | GET /reservations/13/receipt -> 200 (9.6 ms) client=127.0.0.1
+2026-12-16 20:57:43 | INFO     | driveease.api | GET /reservations -> 200 (6.6 ms) client=127.0.0.1
+2026-12-16 20:57:45 | INFO     | driveease.api | GET /cars -> 200 (20.5 ms) client=127.0.0.1
+2026-12-16 20:57:45 | INFO     | driveease.api | GET /maintenance -> 200 (7.3 ms) client=127.0.0.1
+2026-12-16 20:57:46 | INFO     | driveease.api | GET /storage/BMW 5 Series/BMW 5 Series Front.jpg -> 200 (3.6 ms) client=127.0.0.1
+2026-12-16 20:57:46 | INFO     | driveease.api | GET /storage/BMW 5 Series/BMW 5 Series Side.jpg -> 200 (4.2 ms) client=127.0.0.1
+2026-12-16 20:57:46 | INFO     | driveease.api | GET /storage/BMW 5 Series/BMW 5 Series Trunk.jpg -> 200 (5.0 ms) client=127.0.0.1
+2026-12-16 20:57:46 | INFO     | driveease.api | GET /storage/BMW 5 Series/BMW 5 Series Interior.jpg -> 200 (4.9 ms) client=127.0.0.1
+2026-12-16 20:57:57 | INFO     | driveease.api | GET /cars -> 200 (15.9 ms) client=127.0.0.1
+2026-12-16 20:57:58 | INFO     | driveease.api | GET /payments -> 200 (10.5 ms) client=127.0.0.1
+2026-12-16 20:57:58 | INFO     | driveease.api | GET /payments/summary -> 200 (10.8 ms) client=127.0.0.1
+2026-12-16 20:57:58 | INFO     | driveease.api | GET /reservations -> 200 (5.6 ms) client=127.0.0.1
+2026-12-16 20:57:59 | INFO     | driveease.api | GET /reservations -> 200 (6.3 ms) client=127.0.0.1
+2026-12-16 20:58:03 | INFO     | driveease.api | GET /payments -> 200 (9.8 ms) client=127.0.0.1
+2026-12-16 20:58:03 | INFO     | driveease.api | GET /payments/summary -> 200 (11.6 ms) client=127.0.0.1
+2026-12-16 20:58:03 | INFO     | driveease.api | GET /reservations -> 200 (6.6 ms) client=127.0.0.1
+2026-12-16 20:58:08 | INFO     | driveease.api | GET /reservations -> 200 (6.2 ms) client=127.0.0.1
+2026-12-16 20:58:09 | INFO     | driveease.api | GET /users -> 200 (3.3 ms) client=127.0.0.1
+2026-12-16 20:58:37 | INFO     | driveease.api | GET /reservations -> 200 (6.2 ms) client=127.0.0.1
+2026-12-16 20:58:38 | INFO     | driveease.api | GET /reservations -> 200 (6.3 ms) client=127.0.0.1
+2026-12-16 20:58:38 | INFO     | driveease.api | GET /cars -> 200 (22.8 ms) client=127.0.0.1
+2026-12-16 20:58:38 | INFO     | driveease.api | GET /payments/summary -> 200 (11.3 ms) client=127.0.0.1
+2026-12-16 20:59:51 | INFO     | driveease.auth | Login success id=3 role=staff
+2026-12-16 20:59:51 | INFO     | driveease.api | POST /auth/login -> 200 (59.7 ms) client=127.0.0.1
+2026-12-16 20:59:51 | INFO     | driveease.api | GET /reservations -> 200 (5.5 ms) client=127.0.0.1
+2026-12-16 20:59:51 | INFO     | driveease.api | GET /cars -> 200 (17.1 ms) client=127.0.0.1
+2026-12-16 20:59:52 | INFO     | driveease.api | GET /reservations -> 200 (6.2 ms) client=127.0.0.1
+2026-12-16 20:59:53 | INFO     | driveease.api | GET /reservations -> 200 (5.8 ms) client=127.0.0.1
+2026-12-16 20:59:53 | INFO     | driveease.api | GET /cars -> 200 (21.7 ms) client=127.0.0.1
+2026-12-16 20:59:53 | INFO     | driveease.api | GET /maintenance -> 200 (4.3 ms) client=127.0.0.1
+2026-12-16 20:59:53 | INFO     | driveease.api | GET /reservations -> 200 (7.1 ms) client=127.0.0.1
+2026-12-16 20:59:56 | INFO     | driveease.api | GET /cars -> 200 (20.4 ms) client=127.0.0.1
+2026-12-16 20:59:57 | INFO     | driveease.api | GET /payments -> 200 (7.7 ms) client=127.0.0.1
+2026-12-16 20:59:57 | INFO     | driveease.api | GET /payments/summary -> 200 (7.6 ms) client=127.0.0.1
+2026-12-16 20:59:57 | INFO     | driveease.api | GET /reservations -> 200 (4.9 ms) client=127.0.0.1
+2026-12-16 21:00:03 | INFO     | driveease.api | GET /cars -> 200 (15.5 ms) client=127.0.0.1
+2026-12-16 21:00:03 | INFO     | driveease.api | GET /maintenance -> 200 (3.7 ms) client=127.0.0.1
+2026-12-16 21:00:03 | INFO     | driveease.api | GET /reservations -> 200 (5.0 ms) client=127.0.0.1
+2026-12-16 21:00:10 | INFO     | driveease.cars | Car updated id=1
+2026-12-16 21:00:10 | INFO     | driveease.api | PUT /cars/1 -> 200 (11.2 ms) client=127.0.0.1
+2026-12-16 21:00:10 | INFO     | driveease.api | GET /cars -> 200 (23.4 ms) client=127.0.0.1
+2026-12-16 21:00:10 | INFO     | driveease.api | GET /maintenance -> 200 (4.7 ms) client=127.0.0.1
+2026-12-16 21:00:10 | INFO     | driveease.api | GET /reservations -> 200 (7.7 ms) client=127.0.0.1
+2026-12-16 21:00:11 | INFO     | driveease.cars | Car updated id=1
+2026-12-16 21:00:11 | INFO     | driveease.api | PUT /cars/1 -> 200 (9.4 ms) client=127.0.0.1
+2026-12-16 21:00:11 | INFO     | driveease.api | GET /cars -> 200 (21.9 ms) client=127.0.0.1
+2026-12-16 21:00:11 | INFO     | driveease.api | GET /maintenance -> 200 (3.5 ms) client=127.0.0.1
+2026-12-16 21:00:11 | INFO     | driveease.api | GET /reservations -> 200 (5.7 ms) client=127.0.0.1
+2026-12-16 21:00:13 | INFO     | driveease.api | GET /users -> 200 (2.9 ms) client=127.0.0.1
+2026-12-16 21:00:24 | INFO     | driveease.api | GET /cars -> 200 (22.3 ms) client=127.0.0.1
+2026-12-16 21:00:24 | INFO     | driveease.api | GET /maintenance -> 200 (4.2 ms) client=127.0.0.1
+2026-12-16 21:00:24 | INFO     | driveease.api | GET /reservations -> 200 (6.2 ms) client=127.0.0.1
+2026-12-16 21:00:25 | INFO     | driveease.api | GET /cars -> 200 (20.6 ms) client=127.0.0.1
+2026-12-16 21:00:32 | INFO     | driveease.api | GET /payments -> 200 (9.8 ms) client=127.0.0.1
+2026-12-16 21:00:32 | INFO     | driveease.api | GET /payments/summary -> 200 (9.9 ms) client=127.0.0.1
+2026-12-16 21:00:32 | INFO     | driveease.api | GET /reservations -> 200 (6.5 ms) client=127.0.0.1
+2026-12-16 21:01:01 | INFO     | driveease.api | GET /reservations -> 200 (6.5 ms) client=127.0.0.1
+2026-12-16 21:01:03 | INFO     | driveease.api | GET /users -> 200 (2.8 ms) client=127.0.0.1
+2026-12-16 21:01:03 | INFO     | driveease.api | GET /cars -> 200 (20.2 ms) client=127.0.0.1
+2026-12-16 21:01:41 | INFO     | driveease.api | GET /cars -> 200 (20.2 ms) client=127.0.0.1
+2026-12-16 21:01:41 | INFO     | driveease.api | GET /maintenance -> 200 (4.6 ms) client=127.0.0.1
+2026-12-16 21:01:41 | INFO     | driveease.api | GET /reservations -> 200 (6.2 ms) client=127.0.0.1
+2026-12-16 21:01:47 | INFO     | driveease.api | GET /cars -> 200 (21.3 ms) client=127.0.0.1
+2026-12-16 21:01:47 | INFO     | driveease.api | GET /maintenance -> 200 (5.6 ms) client=127.0.0.1
+2026-12-16 21:01:47 | INFO     | driveease.api | GET /reservations -> 200 (6.5 ms) client=127.0.0.1
+2026-12-16 21:01:48 | INFO     | driveease.api | GET /cars -> 200 (20.4 ms) client=127.0.0.1
+2026-12-16 21:01:48 | INFO     | driveease.api | GET /cars -> 200 (15.2 ms) client=127.0.0.1
+2026-12-16 21:01:48 | INFO     | driveease.api | GET /maintenance -> 200 (3.2 ms) client=127.0.0.1
+2026-12-16 21:01:48 | INFO     | driveease.api | GET /reservations -> 200 (4.9 ms) client=127.0.0.1
+2026-12-16 21:01:55 | INFO     | driveease.api | GET /reservations -> 200 (5.4 ms) client=127.0.0.1
+2026-12-16 21:02:07 | INFO     | driveease.api | GET /reservations -> 200 (6.4 ms) client=127.0.0.1
+2026-12-16 21:02:08 | INFO     | driveease.api | GET /reservations -> 200 (5.2 ms) client=127.0.0.1
+2026-12-16 21:02:16 | INFO     | driveease.api | GET /payments -> 200 (9.6 ms) client=127.0.0.1
+2026-12-16 21:02:16 | INFO     | driveease.api | GET /payments/summary -> 200 (11.3 ms) client=127.0.0.1
+2026-12-16 21:02:16 | INFO     | driveease.api | GET /reservations -> 200 (4.8 ms) client=127.0.0.1
+2026-12-16 21:02:17 | INFO     | driveease.api | GET /reservations -> 200 (5.1 ms) client=127.0.0.1
+2026-12-16 21:02:34 | INFO     | driveease.api | GET /reservations -> 200 (6.8 ms) client=127.0.0.1
+2026-12-16 21:02:37 | INFO     | driveease.api | GET /reservations -> 200 (6.3 ms) client=127.0.0.1
+2026-12-16 21:02:42 | INFO     | driveease.api | GET /reservations -> 200 (6.1 ms) client=127.0.0.1
+2026-12-16 21:02:43 | INFO     | driveease.api | GET /users -> 200 (3.9 ms) client=127.0.0.1
+2026-12-16 21:02:43 | INFO     | driveease.api | GET /reservations -> 200 (8.0 ms) client=127.0.0.1
+2026-12-16 21:02:48 | INFO     | driveease.api | GET /payments -> 200 (9.0 ms) client=127.0.0.1
+2026-12-16 21:02:48 | INFO     | driveease.api | GET /payments/summary -> 200 (10.1 ms) client=127.0.0.1
+2026-12-16 21:02:48 | INFO     | driveease.api | GET /reservations -> 200 (6.4 ms) client=127.0.0.1
+2026-12-16 21:02:51 | INFO     | driveease.api | GET /reservations -> 200 (6.1 ms) client=127.0.0.1
+2026-12-16 21:02:53 | INFO     | driveease.api | GET /cars -> 200 (20.1 ms) client=127.0.0.1
+2026-12-16 21:02:53 | INFO     | driveease.api | GET /maintenance -> 200 (4.0 ms) client=127.0.0.1
+2026-12-16 21:02:53 | INFO     | driveease.api | GET /reservations -> 200 (6.9 ms) client=127.0.0.1
+2026-12-16 21:02:57 | INFO     | driveease.api | GET /reservations -> 200 (5.2 ms) client=127.0.0.1
+2026-12-16 21:03:01 | INFO     | driveease.api | GET /reservations -> 200 (5.9 ms) client=127.0.0.1
+2026-12-16 21:03:05 | INFO     | driveease.api | GET /users -> 200 (2.5 ms) client=127.0.0.1
+2026-12-16 21:03:05 | INFO     | driveease.api | GET /reservations -> 200 (6.4 ms) client=127.0.0.1
+2026-12-16 21:03:06 | INFO     | driveease.api | GET /payments -> 200 (9.1 ms) client=127.0.0.1
+2026-12-16 21:03:06 | INFO     | driveease.api | GET /payments/summary -> 200 (10.9 ms) client=127.0.0.1
+2026-12-16 21:03:06 | INFO     | driveease.api | GET /reservations -> 200 (6.0 ms) client=127.0.0.1
+2026-12-16 21:03:06 | INFO     | driveease.api | GET /cars -> 200 (21.6 ms) client=127.0.0.1
+2026-12-16 21:03:07 | INFO     | driveease.api | GET /payments -> 200 (8.9 ms) client=127.0.0.1
+2026-12-16 21:03:07 | INFO     | driveease.api | GET /payments/summary -> 200 (11.1 ms) client=127.0.0.1
+2026-12-16 21:03:07 | INFO     | driveease.api | GET /reservations -> 200 (6.6 ms) client=127.0.0.1
+2026-12-16 21:03:07 | INFO     | driveease.api | GET /reservations -> 200 (4.8 ms) client=127.0.0.1
+2026-12-16 21:03:08 | INFO     | driveease.api | GET /cars -> 200 (22.2 ms) client=127.0.0.1
+2026-12-16 21:03:08 | INFO     | driveease.api | GET /maintenance -> 200 (3.8 ms) client=127.0.0.1
+2026-12-16 21:03:08 | INFO     | driveease.api | GET /reservations -> 200 (6.0 ms) client=127.0.0.1
+2026-12-16 21:03:08 | INFO     | driveease.api | GET /reservations -> 200 (5.4 ms) client=127.0.0.1
+2026-12-16 21:03:10 | INFO     | driveease.api | GET /cars -> 200 (15.5 ms) client=127.0.0.1
+2026-12-16 21:03:10 | INFO     | driveease.api | GET /payments -> 200 (9.5 ms) client=127.0.0.1
+2026-12-16 21:03:10 | INFO     | driveease.api | GET /payments/summary -> 200 (10.2 ms) client=127.0.0.1
+2026-12-16 21:03:10 | INFO     | driveease.api | GET /reservations -> 200 (10.5 ms) client=127.0.0.1
+2026-12-16 21:03:26 | INFO     | driveease.api | GET /cars -> 200 (21.9 ms) client=127.0.0.1
+2026-12-16 21:03:26 | INFO     | driveease.api | GET /maintenance -> 200 (4.2 ms) client=127.0.0.1
+2026-12-16 21:03:26 | INFO     | driveease.api | GET /reservations -> 200 (7.1 ms) client=127.0.0.1
+2026-12-16 21:03:28 | INFO     | driveease.api | GET /payments -> 200 (9.3 ms) client=127.0.0.1
+2026-12-16 21:03:28 | INFO     | driveease.api | GET /payments/summary -> 200 (10.9 ms) client=127.0.0.1
+2026-12-16 21:03:28 | INFO     | driveease.api | GET /reservations -> 200 (6.3 ms) client=127.0.0.1
+2026-12-16 21:03:29 | INFO     | driveease.api | GET /reservations -> 200 (7.6 ms) client=127.0.0.1
+2026-12-16 21:03:32 | INFO     | driveease.api | GET /users -> 200 (3.3 ms) client=127.0.0.1
+2026-12-16 21:04:06 | INFO     | driveease.api | GET /reservations -> 200 (4.9 ms) client=127.0.0.1
+2026-12-16 21:04:06 | INFO     | driveease.api | GET /cars -> 200 (15.2 ms) client=127.0.0.1
+2026-12-16 21:04:06 | INFO     | driveease.api | GET /reservations -> 200 (5.0 ms) client=127.0.0.1
+2026-12-16 21:04:07 | INFO     | driveease.api | GET /reservations -> 200 (6.3 ms) client=127.0.0.1
+2026-12-16 21:04:07 | INFO     | driveease.api | GET /cars -> 200 (21.0 ms) client=127.0.0.1
+2026-12-16 21:04:07 | INFO     | driveease.api | GET /maintenance -> 200 (3.5 ms) client=127.0.0.1
+2026-12-16 21:04:07 | INFO     | driveease.api | GET /reservations -> 200 (6.5 ms) client=127.0.0.1
+2026-12-16 21:04:07 | INFO     | driveease.api | GET /cars -> 200 (19.9 ms) client=127.0.0.1
+2026-12-16 21:04:08 | INFO     | driveease.api | GET /payments -> 200 (6.9 ms) client=127.0.0.1
+2026-12-16 21:04:08 | INFO     | driveease.api | GET /payments/summary -> 200 (7.3 ms) client=127.0.0.1
+2026-12-16 21:04:08 | INFO     | driveease.api | GET /reservations -> 200 (6.2 ms) client=127.0.0.1
+2026-12-16 21:04:08 | INFO     | driveease.api | GET /users -> 200 (2.9 ms) client=127.0.0.1
+2026-12-16 21:04:08 | INFO     | driveease.api | GET /cars -> 200 (19.1 ms) client=127.0.0.1
+2026-12-16 21:04:08 | INFO     | driveease.api | GET /maintenance -> 200 (4.2 ms) client=127.0.0.1
+2026-12-16 21:04:08 | INFO     | driveease.api | GET /reservations -> 200 (6.3 ms) client=127.0.0.1
+2026-12-16 21:04:09 | INFO     | driveease.api | GET /reservations -> 200 (5.5 ms) client=127.0.0.1
+2026-12-16 21:04:24 | INFO     | driveease.auth | Login success id=1 role=admin
+2026-12-16 21:04:24 | INFO     | driveease.api | POST /auth/login -> 200 (64.9 ms) client=127.0.0.1
+2026-12-16 21:04:24 | INFO     | driveease.api | GET /reservations -> 200 (4.7 ms) client=127.0.0.1
+2026-12-16 21:04:24 | INFO     | driveease.api | GET /cars -> 200 (15.8 ms) client=127.0.0.1
+2026-12-16 21:04:24 | INFO     | driveease.api | GET /payments/summary -> 200 (8.7 ms) client=127.0.0.1
+2026-12-16 21:04:26 | INFO     | driveease.api | GET /reservations -> 200 (6.2 ms) client=127.0.0.1
+2026-12-16 21:04:27 | INFO     | driveease.api | GET /cars -> 200 (20.9 ms) client=127.0.0.1
+2026-12-16 21:04:27 | INFO     | driveease.api | GET /maintenance -> 200 (3.9 ms) client=127.0.0.1
+2026-12-16 21:04:28 | INFO     | driveease.api | GET /cars -> 200 (16.5 ms) client=127.0.0.1
+2026-12-16 21:04:28 | INFO     | driveease.api | GET /payments -> 200 (7.8 ms) client=127.0.0.1
+2026-12-16 21:04:28 | INFO     | driveease.api | GET /payments/summary -> 200 (7.9 ms) client=127.0.0.1
+2026-12-16 21:04:28 | INFO     | driveease.api | GET /reservations -> 200 (8.4 ms) client=127.0.0.1
+2026-12-16 21:04:28 | INFO     | driveease.api | GET /reservations -> 200 (6.3 ms) client=127.0.0.1
+2026-12-16 21:04:29 | INFO     | driveease.api | GET /users -> 200 (2.4 ms) client=127.0.0.1
+2026-12-16 21:04:56 | INFO     | driveease.auth | Login success id=3 role=staff
+2026-12-16 21:04:56 | INFO     | driveease.api | POST /auth/login -> 200 (61.3 ms) client=127.0.0.1
+2026-12-16 21:04:56 | INFO     | driveease.api | GET /reservations -> 200 (6.2 ms) client=127.0.0.1
+2026-12-16 21:04:56 | INFO     | driveease.api | GET /cars -> 200 (17.0 ms) client=127.0.0.1
+2026-12-16 21:07:13 | INFO     | driveease.api | DriveEase API stopped
+2026-12-16 21:15:56 | INFO     | driveease | Logging ready. File: C:\Users\PC\Desktop\Template\Drive-Ease\backend\logs\driveease.log (level INFO)
+2026-12-16 21:15:56 | INFO     | driveease.api | DriveEase API started. Service area: Tagum City, Davao del Norte
+2026-12-16 21:16:43 | INFO     | driveease.auth | Login success id=8 role=customer
+2026-12-16 21:16:43 | INFO     | driveease.api | POST /auth/login -> 200 (91.4 ms) client=127.0.0.1
+2026-12-16 21:16:43 | INFO     | driveease.api | GET /dashboard/overview -> 200 (14.9 ms) client=127.0.0.1
+2026-12-16 21:16:43 | INFO     | driveease.api | GET /reservations -> 200 (7.6 ms) client=127.0.0.1
+2026-12-16 21:16:43 | INFO     | driveease.api | GET /uploads/profile-pictures/user_8_3d8893e0c3d45864.jpg -> 200 (23.8 ms) client=127.0.0.1
+2026-12-16 21:17:24 | INFO     | driveease.auth | Login success id=8 role=customer
+2026-12-16 21:17:24 | INFO     | driveease.api | POST /auth/login -> 200 (64.4 ms) client=127.0.0.1
+2026-12-16 21:17:24 | INFO     | driveease.api | GET /dashboard/overview -> 200 (10.1 ms) client=127.0.0.1
+2026-12-16 21:17:24 | INFO     | driveease.api | GET /reservations -> 200 (4.7 ms) client=127.0.0.1
+2026-12-16 21:17:44 | WARNING  | driveease.auth | Failed login attempt for email=usman@gmail.com
+2026-12-16 21:17:44 | WARNING  | driveease.api | POST /auth/login -> 401 (61.0 ms) client=127.0.0.1
+2026-12-16 21:18:01 | WARNING  | driveease.auth | Failed login attempt for email=usman@gmail.com
+2026-12-16 21:18:01 | WARNING  | driveease.api | POST /auth/login -> 401 (61.1 ms) client=127.0.0.1
+2026-12-16 21:18:02 | WARNING  | driveease.auth | Failed login attempt for email=usman@gmail.com
+2026-12-16 21:18:02 | WARNING  | driveease.api | POST /auth/login -> 401 (58.1 ms) client=127.0.0.1
+2026-12-16 21:18:55 | INFO     | driveease.users | User created id=14 email=ebagat@gmail.com role=customer
+2026-12-16 21:18:55 | INFO     | driveease.auth | Customer registered id=14 email=ebagat@gmail.com
+2026-12-16 21:18:55 | INFO     | driveease.api | POST /auth/register -> 201 (70.8 ms) client=127.0.0.1
+2026-12-16 21:18:55 | INFO     | driveease.api | GET /dashboard/overview -> 200 (6.5 ms) client=127.0.0.1
+2026-12-16 21:18:55 | INFO     | driveease.api | GET /reservations -> 200 (3.1 ms) client=127.0.0.1
+2026-12-16 21:19:48 | INFO     | driveease.api | GET /dashboard/overview -> 200 (5.4 ms) client=127.0.0.1
+2026-12-16 21:19:48 | INFO     | driveease.api | GET /reservations -> 200 (2.3 ms) client=127.0.0.1
+2026-12-16 21:20:07 | INFO     | driveease.api | GET /cars -> 200 (17.9 ms) client=127.0.0.1
+2026-12-16 21:20:08 | INFO     | driveease.api | GET /dashboard/overview -> 200 (4.6 ms) client=127.0.0.1
+2026-12-16 21:20:08 | INFO     | driveease.api | GET /reservations -> 200 (2.0 ms) client=127.0.0.1
+2026-12-16 21:20:15 | INFO     | driveease.api | GET /reservations -> 200 (3.3 ms) client=127.0.0.1
+2026-12-16 21:20:17 | INFO     | driveease.api | GET /reservations -> 200 (2.9 ms) client=127.0.0.1
+2026-12-16 21:20:17 | INFO     | driveease.api | GET /payments -> 200 (4.5 ms) client=127.0.0.1
+2026-12-16 21:20:18 | INFO     | driveease.api | GET /cars -> 200 (22.2 ms) client=127.0.0.1
+2026-12-16 21:20:18 | INFO     | driveease.api | GET /storage/BMW 5 Series/BMW 5 Series.jpg -> 200 (11.3 ms) client=127.0.0.1
+2026-12-16 21:20:18 | INFO     | driveease.api | GET /storage/BYD Atto 3/BYD Atto 3.jpg -> 200 (12.2 ms) client=127.0.0.1
+2026-12-16 21:20:18 | INFO     | driveease.api | GET /storage/Ford Everest/Ford Everest.jpg -> 200 (12.4 ms) client=127.0.0.1
+2026-12-16 21:20:18 | INFO     | driveease.api | GET /storage/Ford Ranger/Ford Ranger.jpg -> 200 (12.0 ms) client=127.0.0.1
+2026-12-16 21:20:18 | INFO     | driveease.api | GET /storage/Ford Mustang/Ford Mustang.jpg -> 200 (12.2 ms) client=127.0.0.1
+2026-12-16 21:20:18 | INFO     | driveease.api | GET /storage/Honda Accord/Honda Accord.jpg -> 200 (12.9 ms) client=127.0.0.1
+2026-12-16 21:20:24 | INFO     | driveease.api | GET /reservations -> 200 (3.3 ms) client=127.0.0.1
+2026-12-16 21:20:24 | INFO     | driveease.api | GET /payments -> 200 (2.1 ms) client=127.0.0.1
+2026-12-16 21:20:26 | INFO     | driveease.api | GET /reservations -> 200 (2.9 ms) client=127.0.0.1
+2026-12-16 21:20:26 | INFO     | driveease.api | GET /dashboard/overview -> 200 (5.2 ms) client=127.0.0.1
+2026-12-16 21:20:26 | INFO     | driveease.api | GET /reservations -> 200 (2.6 ms) client=127.0.0.1
+2026-12-16 21:20:30 | INFO     | driveease.api | GET /cars -> 200 (21.2 ms) client=127.0.0.1
+2026-12-16 21:21:53 | INFO     | driveease.auth | Login success id=3 role=staff
+2026-12-16 21:21:53 | INFO     | driveease.api | POST /auth/login -> 200 (61.4 ms) client=127.0.0.1
+2026-12-16 21:21:53 | INFO     | driveease.api | GET /reservations -> 200 (12.0 ms) client=127.0.0.1
+2026-12-16 21:21:55 | INFO     | driveease.api | GET /reservations -> 200 (6.7 ms) client=127.0.0.1
+2026-12-16 21:21:56 | INFO     | driveease.api | GET /reservations -> 200 (6.5 ms) client=127.0.0.1
+2026-12-16 21:21:56 | INFO     | driveease.api | GET /reservations -> 200 (6.2 ms) client=127.0.0.1
+2026-12-16 21:21:57 | INFO     | driveease.api | GET /reservations -> 200 (6.1 ms) client=127.0.0.1
+2026-12-16 21:21:58 | INFO     | driveease.api | GET /reservations -> 200 (5.1 ms) client=127.0.0.1
+2026-12-16 21:21:58 | INFO     | driveease.api | GET /reservations -> 200 (6.1 ms) client=127.0.0.1
+2026-12-16 21:22:00 | INFO     | driveease.api | GET /users -> 200 (4.2 ms) client=127.0.0.1
+2026-12-16 21:22:01 | INFO     | driveease.api | GET /reservations -> 200 (5.7 ms) client=127.0.0.1
+2026-12-16 21:22:01 | INFO     | driveease.api | GET /reservations -> 200 (6.8 ms) client=127.0.0.1
+2026-12-16 21:22:02 | INFO     | driveease.api | GET /reservations -> 200 (6.6 ms) client=127.0.0.1
+2026-12-16 21:22:03 | INFO     | driveease.api | GET /reservations -> 200 (4.9 ms) client=127.0.0.1
+2026-12-16 21:22:03 | INFO     | driveease.api | GET /reservations -> 200 (6.3 ms) client=127.0.0.1
+2026-12-16 21:22:03 | INFO     | driveease.api | GET /cars -> 200 (20.2 ms) client=127.0.0.1
+2026-12-16 21:22:04 | INFO     | driveease.api | GET /users -> 200 (2.5 ms) client=127.0.0.1
+2026-12-16 21:22:06 | INFO     | driveease.api | GET /reservations -> 200 (5.6 ms) client=127.0.0.1
+2026-12-16 21:22:06 | INFO     | driveease.api | GET /reservations -> 200 (6.9 ms) client=127.0.0.1
+2026-12-16 21:22:08 | INFO     | driveease.api | GET /reservations -> 200 (6.2 ms) client=127.0.0.1
+2026-12-16 21:22:10 | INFO     | driveease.api | GET /reservations -> 200 (7.0 ms) client=127.0.0.1
+2026-12-16 21:22:44 | INFO     | driveease.auth | Login success id=3 role=staff
+2026-12-16 21:22:44 | INFO     | driveease.api | POST /auth/login -> 200 (47.9 ms) client=127.0.0.1
+2026-12-16 21:22:44 | INFO     | driveease.api | GET /reservations -> 200 (5.5 ms) client=127.0.0.1
+2026-12-16 21:22:46 | INFO     | driveease.api | GET /reservations -> 200 (4.9 ms) client=127.0.0.1
+2026-12-16 21:22:47 | INFO     | driveease.api | GET /users -> 200 (3.3 ms) client=127.0.0.1
+2026-12-16 21:22:47 | INFO     | driveease.api | GET /cars -> 200 (23.3 ms) client=127.0.0.1
+2026-12-16 21:24:33 | INFO     | driveease.reservations | Reservation created id=15 ref=DRV-53F9F725 car=11 customer=15 total=26880 days=4
+2026-12-16 21:24:33 | INFO     | driveease.api | POST /reservations -> 201 (62.7 ms) client=127.0.0.1
+2026-12-16 21:24:33 | INFO     | driveease.api | GET /reservations -> 200 (5.2 ms) client=127.0.0.1
+2026-12-16 21:24:33 | INFO     | driveease.api | GET /reservations -> 200 (6.7 ms) client=127.0.0.1
+2026-12-16 21:24:33 | INFO     | driveease.api | GET /reservations/15/receipt -> 200 (5.7 ms) client=127.0.0.1
+2026-12-16 21:26:37 | INFO     | driveease.api | GET /reservations/15/receipt -> 200 (5.9 ms) client=127.0.0.1
+2026-12-16 21:27:07 | INFO     | driveease.payments | Online demo payment id=24 reservation=DRV-53F9F725 method=gcash amount=26880 ref=DEMO-1508A5DA
+2026-12-16 21:27:07 | INFO     | driveease.api | POST /payments/online -> 201 (14.4 ms) client=127.0.0.1
+2026-12-16 21:27:07 | INFO     | driveease.api | GET /reservations -> 200 (7.4 ms) client=127.0.0.1
+2026-12-16 21:27:07 | WARNING  | driveease.api | GET /payments -> 403 (2.3 ms) client=127.0.0.1
+2026-12-16 21:27:07 | INFO     | driveease.api | GET /reservations -> 200 (7.2 ms) client=127.0.0.1
+2026-12-16 21:27:07 | INFO     | driveease.api | GET /reservations/15/receipt -> 200 (8.4 ms) client=127.0.0.1
+2026-12-16 21:27:49 | INFO     | driveease.reservations | Reservation updated id=15 ref=DRV-53F9F725 status=confirmed total=33600
+2026-12-16 21:27:49 | INFO     | driveease.api | PUT /reservations/15 -> 200 (15.5 ms) client=127.0.0.1
+2026-12-16 21:27:49 | INFO     | driveease.api | GET /reservations -> 200 (7.3 ms) client=127.0.0.1
+2026-12-16 21:27:49 | INFO     | driveease.api | GET /reservations -> 200 (7.2 ms) client=127.0.0.1
+2026-12-16 21:28:42 | INFO     | driveease.payments | Online demo payment id=25 reservation=DRV-53F9F725 method=gcash amount=6720 ref=DEMO-1C8413F7
+2026-12-16 21:28:42 | INFO     | driveease.api | POST /payments/online -> 201 (9.9 ms) client=127.0.0.1
+2026-12-16 21:28:42 | INFO     | driveease.api | GET /reservations -> 200 (7.3 ms) client=127.0.0.1
+2026-12-16 21:28:42 | WARNING  | driveease.api | GET /payments -> 403 (3.1 ms) client=127.0.0.1
+2026-12-16 21:28:42 | INFO     | driveease.api | GET /reservations -> 200 (6.9 ms) client=127.0.0.1
+2026-12-16 21:28:42 | INFO     | driveease.api | GET /reservations/15/receipt -> 200 (7.0 ms) client=127.0.0.1
+2026-12-16 21:28:46 | INFO     | driveease.api | GET /reservations/15/receipt -> 200 (9.2 ms) client=127.0.0.1
+2026-12-16 21:29:45 | INFO     | driveease.reservations | Vehicle checked out reservation=15 ref=DRV-53F9F725 car=STO-0011 staff=3
+2026-12-16 21:29:45 | INFO     | driveease.api | POST /reservations/15/checkout -> 200 (15.2 ms) client=127.0.0.1
+2026-12-16 21:29:45 | INFO     | driveease.api | GET /reservations -> 200 (6.1 ms) client=127.0.0.1
+2026-12-16 21:29:45 | INFO     | driveease.api | GET /cars -> 200 (17.5 ms) client=127.0.0.1
+2026-12-16 21:29:45 | INFO     | driveease.api | GET /reservations -> 200 (6.4 ms) client=127.0.0.1
+2026-12-16 21:29:48 | INFO     | driveease.api | GET /reservations -> 200 (6.7 ms) client=127.0.0.1
+2026-12-16 21:29:50 | INFO     | driveease.api | GET /reservations -> 200 (6.4 ms) client=127.0.0.1
+2026-12-16 21:30:51 | INFO     | driveease.api | GET /payments -> 200 (7.8 ms) client=127.0.0.1
+2026-12-16 21:30:59 | INFO     | driveease.api | GET /payments -> 200 (7.2 ms) client=127.0.0.1
+2026-12-16 21:33:17 | INFO     | driveease.reservations | Vehicle returned reservation=15 ref=DRV-53F9F725 car=STO-0011 late_minutes=60 late_fee=500 fuel=3/6 fuel_fee=900 other_fee=0 deposit_applied=1400 deposit_refund=3600 additional_paid=0 paid=35000
+2026-12-16 21:33:17 | INFO     | driveease.api | POST /reservations/15/return -> 200 (17.1 ms) client=127.0.0.1
+2026-12-16 21:33:17 | INFO     | driveease.api | GET /reservations -> 200 (5.7 ms) client=127.0.0.1
+2026-12-16 21:33:17 | INFO     | driveease.api | GET /cars -> 200 (15.6 ms) client=127.0.0.1
+2026-12-16 21:33:17 | WARNING  | driveease.api | GET /payments -> 403 (1.9 ms) client=127.0.0.1
+2026-12-16 21:33:17 | WARNING  | driveease.api | GET /payments/summary -> 403 (2.1 ms) client=127.0.0.1
+2026-12-16 21:33:17 | INFO     | driveease.api | GET /reservations -> 200 (5.1 ms) client=127.0.0.1
+2026-12-16 21:33:29 | INFO     | driveease.api | GET /reservations -> 200 (6.8 ms) client=127.0.0.1
+2026-12-16 21:33:31 | INFO     | driveease.api | GET /cars -> 200 (30.6 ms) client=127.0.0.1
+2026-12-16 21:33:32 | INFO     | driveease.api | GET /reservations -> 200 (7.0 ms) client=127.0.0.1
+2026-12-16 21:33:33 | INFO     | driveease.api | GET /reservations/5/receipt -> 200 (9.1 ms) client=127.0.0.1
+2026-12-16 21:33:35 | INFO     | driveease.api | GET /reservations -> 200 (5.0 ms) client=127.0.0.1
+2026-12-16 21:33:42 | INFO     | driveease.api | GET /cars -> 200 (21.2 ms) client=127.0.0.1
+2026-12-16 21:33:43 | INFO     | driveease.api | GET /users -> 200 (3.1 ms) client=127.0.0.1
+2026-12-16 21:33:44 | INFO     | driveease.api | GET /reservations -> 200 (7.1 ms) client=127.0.0.1
+2026-12-16 21:33:46 | INFO     | driveease.api | GET /cars -> 200 (15.2 ms) client=127.0.0.1
+2026-12-16 21:33:49 | INFO     | driveease.api | GET /reservations -> 200 (6.5 ms) client=127.0.0.1
+2026-12-16 21:35:02 | INFO     | driveease.auth | Login success id=3 role=staff
+2026-12-16 21:35:02 | INFO     | driveease.api | POST /auth/login -> 200 (61.1 ms) client=127.0.0.1
+2026-12-16 21:35:02 | INFO     | driveease.api | GET /reservations -> 200 (7.8 ms) client=127.0.0.1
+2026-12-16 21:35:04 | INFO     | driveease.api | GET /reservations -> 200 (7.2 ms) client=127.0.0.1
+2026-12-16 21:35:05 | INFO     | driveease.api | GET /reservations/5/receipt -> 200 (9.3 ms) client=127.0.0.1
+2026-12-16 21:35:07 | INFO     | driveease.api | GET /reservations/15/receipt -> 200 (8.8 ms) client=127.0.0.1
+2026-12-16 21:35:09 | INFO     | driveease.api | GET /users -> 200 (2.6 ms) client=127.0.0.1
+2026-12-16 21:35:09 | INFO     | driveease.api | GET /cars -> 200 (15.9 ms) client=127.0.0.1
+2026-12-16 21:36:04 | WARNING  | driveease.auth | Failed login attempt for email=ebagat@gmail.com
+2026-12-16 21:36:04 | WARNING  | driveease.api | POST /auth/login -> 401 (62.1 ms) client=127.0.0.1
+2026-12-16 21:36:06 | WARNING  | driveease.auth | Failed login attempt for email=ebagat@gmail.com
+2026-12-16 21:36:06 | WARNING  | driveease.api | POST /auth/login -> 401 (70.1 ms) client=127.0.0.1
+2026-12-16 21:36:12 | INFO     | driveease.auth | Login success id=14 role=customer
+2026-12-16 21:36:12 | INFO     | driveease.api | POST /auth/login -> 200 (62.4 ms) client=127.0.0.1
+2026-12-16 21:36:12 | INFO     | driveease.api | GET /dashboard/overview -> 200 (7.0 ms) client=127.0.0.1
+2026-12-16 21:36:12 | INFO     | driveease.api | GET /reservations -> 200 (3.4 ms) client=127.0.0.1
+2026-12-16 21:37:35 | INFO     | driveease.api | GET /cars -> 200 (20.3 ms) client=127.0.0.1
+2026-12-16 21:37:59 | WARNING  | driveease.auth | Failed login attempt for email=staff@driveease.ph
+2026-12-16 21:37:59 | WARNING  | driveease.api | POST /auth/login -> 401 (59.7 ms) client=127.0.0.1
+2026-12-16 21:38:04 | INFO     | driveease.auth | Login success id=3 role=staff
+2026-12-16 21:38:04 | INFO     | driveease.api | POST /auth/login -> 200 (46.7 ms) client=127.0.0.1
+2026-12-16 21:38:04 | INFO     | driveease.api | GET /reservations -> 200 (5.9 ms) client=127.0.0.1
+2026-12-16 21:38:06 | INFO     | driveease.api | GET /reservations -> 200 (5.8 ms) client=127.0.0.1
+2026-12-16 21:38:06 | INFO     | driveease.api | GET /reservations -> 200 (5.2 ms) client=127.0.0.1
+2026-12-16 21:38:08 | INFO     | driveease.api | GET /cars -> 200 (22.4 ms) client=127.0.0.1
+2026-12-16 21:38:08 | INFO     | driveease.api | GET /reservations -> 200 (6.9 ms) client=127.0.0.1
+2026-12-16 21:38:08 | INFO     | driveease.api | GET /reservations -> 200 (7.2 ms) client=127.0.0.1
+2026-12-16 21:38:09 | INFO     | driveease.api | GET /users -> 200 (3.7 ms) client=127.0.0.1
+2026-12-16 21:38:09 | INFO     | driveease.api | GET /cars -> 200 (25.0 ms) client=127.0.0.1
+2026-12-16 21:40:19 | INFO     | driveease.api | GET /reservations -> 200 (7.6 ms) client=127.0.0.1
+2026-12-16 21:40:20 | INFO     | driveease.api | GET /cars -> 200 (16.3 ms) client=127.0.0.1
+2026-12-16 21:40:24 | INFO     | driveease.api | GET /users -> 200 (2.9 ms) client=127.0.0.1
+2026-12-16 21:40:25 | INFO     | driveease.api | GET /cars -> 200 (22.2 ms) client=127.0.0.1
+2026-12-16 21:41:22 | INFO     | driveease.api | GET /storage/BYD Atto 3/BYD Atto 3 Front.jpg -> 200 (2.0 ms) client=127.0.0.1
+2026-12-16 21:41:22 | INFO     | driveease.api | GET /storage/BYD Atto 3/BYD Atto 3 Side.jpg -> 200 (1.2 ms) client=127.0.0.1
+2026-12-16 21:41:23 | INFO     | driveease.api | GET /storage/BYD Atto 3/BYD Atto 3 Trunk.jpg -> 200 (1.4 ms) client=127.0.0.1
+2026-12-16 21:41:24 | INFO     | driveease.api | GET /storage/Ford Everest/Ford Everest Front.jpg -> 200 (1.2 ms) client=127.0.0.1
+2026-12-16 21:41:24 | INFO     | driveease.api | GET /storage/Ford Everest/Ford Everest Side.jpg -> 200 (1.8 ms) client=127.0.0.1
+2026-12-16 21:41:25 | INFO     | driveease.api | GET /storage/Ford Mustang/Ford Mustang Interior.jpg -> 200 (1.7 ms) client=127.0.0.1
+2026-12-16 21:42:16 | INFO     | driveease.api | DriveEase API stopped
+2026-12-16 21:46:32 | INFO     | driveease | Logging ready. File: C:\Users\PC\Desktop\Template\Drive-Ease\backend\logs\driveease.log (level INFO)
+2026-12-16 21:46:32 | INFO     | driveease.api | DriveEase API started. Service area: Tagum City, Davao del Norte
+2026-12-16 21:46:45 | INFO     | driveease.auth | Login success id=3 role=staff
+2026-12-16 21:46:45 | INFO     | driveease.api | POST /auth/login -> 200 (114.1 ms) client=127.0.0.1
+2026-12-16 21:46:45 | INFO     | driveease.api | GET /reservations -> 200 (9.1 ms) client=127.0.0.1
+2026-12-16 21:46:50 | INFO     | driveease.api | GET /reservations -> 200 (8.0 ms) client=127.0.0.1
+2026-12-16 21:47:23 | INFO     | driveease.auth | Login success id=1 role=admin
+2026-12-16 21:47:23 | INFO     | driveease.api | POST /auth/login -> 200 (52.5 ms) client=127.0.0.1
+2026-12-16 21:47:23 | INFO     | driveease.api | GET /reservations -> 200 (6.0 ms) client=127.0.0.1
+2026-12-16 21:47:23 | INFO     | driveease.api | GET /cars -> 200 (21.1 ms) client=127.0.0.1
+2026-12-16 21:47:23 | INFO     | driveease.api | GET /payments/summary -> 200 (13.7 ms) client=127.0.0.1
+2026-12-16 21:47:23 | INFO     | driveease.api | GET /uploads/profile-pictures/user_1_8dd79ca27fd21835.png -> 200 (32.0 ms) client=127.0.0.1
+2026-12-16 21:47:25 | INFO     | driveease.api | GET /payments -> 200 (12.2 ms) client=127.0.0.1
+2026-12-16 21:47:25 | INFO     | driveease.api | GET /payments/summary -> 200 (11.3 ms) client=127.0.0.1
+2026-12-16 21:47:25 | INFO     | driveease.api | GET /reservations -> 200 (7.1 ms) client=127.0.0.1
+2026-12-16 21:47:27 | INFO     | driveease.api | GET /reservations -> 200 (6.9 ms) client=127.0.0.1
+2026-12-16 21:47:29 | INFO     | driveease.api | GET /payments -> 200 (10.1 ms) client=127.0.0.1
+2026-12-16 21:47:29 | INFO     | driveease.api | GET /payments/summary -> 200 (11.4 ms) client=127.0.0.1
+2026-12-16 21:47:29 | INFO     | driveease.api | GET /reservations -> 200 (6.7 ms) client=127.0.0.1
+2026-12-16 21:47:43 | INFO     | driveease.api | GET /payments -> 200 (9.8 ms) client=127.0.0.1
+2026-12-16 21:47:43 | INFO     | driveease.api | GET /payments/summary -> 200 (16.7 ms) client=127.0.0.1
+2026-12-16 21:47:43 | INFO     | driveease.api | GET /reservations -> 200 (6.9 ms) client=127.0.0.1
+2026-12-16 21:47:43 | INFO     | driveease.api | GET /payments -> 200 (10.2 ms) client=127.0.0.1
+2026-12-16 21:47:43 | INFO     | driveease.api | GET /payments/summary -> 200 (10.8 ms) client=127.0.0.1
+2026-12-16 21:47:43 | INFO     | driveease.api | GET /reservations -> 200 (6.7 ms) client=127.0.0.1
+2026-12-16 21:47:43 | INFO     | driveease.api | GET /payments -> 200 (9.5 ms) client=127.0.0.1
+2026-12-16 21:47:43 | INFO     | driveease.api | GET /payments/summary -> 200 (10.9 ms) client=127.0.0.1
+2026-12-16 21:47:43 | INFO     | driveease.api | GET /reservations -> 200 (6.8 ms) client=127.0.0.1
+2026-12-16 21:47:44 | INFO     | driveease.api | GET /payments -> 200 (10.7 ms) client=127.0.0.1
+2026-12-16 21:47:44 | INFO     | driveease.api | GET /payments/summary -> 200 (12.5 ms) client=127.0.0.1
+2026-12-16 21:47:44 | INFO     | driveease.api | GET /reservations -> 200 (7.6 ms) client=127.0.0.1
+2026-12-16 21:47:44 | INFO     | driveease.api | GET /payments -> 200 (8.2 ms) client=127.0.0.1
+2026-12-16 21:47:44 | INFO     | driveease.api | GET /payments/summary -> 200 (8.0 ms) client=127.0.0.1
+2026-12-16 21:47:44 | INFO     | driveease.api | GET /reservations -> 200 (5.4 ms) client=127.0.0.1
+2026-12-16 21:47:45 | INFO     | driveease.api | GET /payments -> 200 (9.3 ms) client=127.0.0.1
+2026-12-16 21:47:45 | INFO     | driveease.api | GET /payments/summary -> 200 (8.2 ms) client=127.0.0.1
+2026-12-16 21:47:45 | INFO     | driveease.api | GET /reservations -> 200 (4.6 ms) client=127.0.0.1
+2026-12-16 21:47:45 | INFO     | driveease.api | GET /payments -> 200 (9.6 ms) client=127.0.0.1
+2026-12-16 21:47:45 | INFO     | driveease.api | GET /payments/summary -> 200 (7.6 ms) client=127.0.0.1
+2026-12-16 21:47:45 | INFO     | driveease.api | GET /reservations -> 200 (4.7 ms) client=127.0.0.1
+2026-12-16 21:47:45 | INFO     | driveease.api | GET /payments -> 200 (9.8 ms) client=127.0.0.1
+2026-12-16 21:47:45 | INFO     | driveease.api | GET /payments/summary -> 200 (11.7 ms) client=127.0.0.1
+2026-12-16 21:47:45 | INFO     | driveease.api | GET /reservations -> 200 (6.4 ms) client=127.0.0.1
+2026-12-16 21:47:46 | INFO     | driveease.api | GET /payments -> 200 (7.4 ms) client=127.0.0.1
+2026-12-16 21:47:46 | INFO     | driveease.api | GET /payments/summary -> 200 (8.2 ms) client=127.0.0.1
+2026-12-16 21:47:46 | INFO     | driveease.api | GET /reservations -> 200 (4.8 ms) client=127.0.0.1
+2026-12-16 21:47:48 | INFO     | driveease.api | GET /reservations -> 200 (7.1 ms) client=127.0.0.1
+2026-12-16 21:47:49 | INFO     | driveease.api | GET /users -> 200 (4.9 ms) client=127.0.0.1
+2026-12-16 21:48:48 | INFO     | driveease.auth | Login success id=3 role=staff
+2026-12-16 21:48:48 | INFO     | driveease.api | POST /auth/login -> 200 (56.0 ms) client=127.0.0.1
+2026-12-16 21:48:48 | INFO     | driveease.api | GET /reservations -> 200 (6.2 ms) client=127.0.0.1
+2026-12-16 21:48:49 | INFO     | driveease.api | GET /reservations -> 200 (7.3 ms) client=127.0.0.1
+2026-12-16 21:48:50 | INFO     | driveease.api | GET /reservations/5/receipt -> 200 (12.2 ms) client=127.0.0.1
+2026-12-16 21:48:52 | INFO     | driveease.api | GET /reservations/15/receipt -> 200 (10.0 ms) client=127.0.0.1
+2026-12-16 21:48:56 | INFO     | driveease.api | GET /reservations/1/receipt -> 200 (9.2 ms) client=127.0.0.1
+2026-12-16 21:48:57 | INFO     | driveease.api | GET /reservations/6/receipt -> 200 (5.5 ms) client=127.0.0.1
+2026-12-16 21:48:59 | INFO     | driveease.api | GET /reservations -> 200 (5.4 ms) client=127.0.0.1
+2026-12-16 21:49:45 | WARNING  | driveease.auth | Failed login attempt for email=usman@gmail.com
+2026-12-16 21:49:45 | WARNING  | driveease.api | POST /auth/login -> 401 (65.3 ms) client=127.0.0.1
+2026-12-16 21:49:49 | INFO     | driveease.auth | Login success id=8 role=customer
+2026-12-16 21:49:49 | INFO     | driveease.api | POST /auth/login -> 200 (60.5 ms) client=127.0.0.1
+2026-12-16 21:49:49 | INFO     | driveease.api | GET /dashboard/overview -> 200 (10.9 ms) client=127.0.0.1
+2026-12-16 21:49:49 | INFO     | driveease.api | GET /reservations -> 200 (5.5 ms) client=127.0.0.1
+2026-12-16 21:49:49 | INFO     | driveease.api | GET /uploads/profile-pictures/user_8_3d8893e0c3d45864.jpg -> 200 (1.5 ms) client=127.0.0.1
+2026-12-16 21:49:52 | INFO     | driveease.api | GET /cars -> 200 (22.0 ms) client=127.0.0.1
+2026-12-16 21:55:22 | INFO     | driveease.api | DriveEase API stopped
+2026-12-16 21:59:35 | INFO     | driveease | Logging ready. File: C:\Users\PC\Desktop\Template\Drive-Ease\backend\logs\driveease.log (level INFO)
+2026-12-16 22:03:34 | INFO     | driveease | Logging ready. File: C:\Users\PC\Desktop\Template\Drive-Ease\backend\logs\driveease.log (level INFO)
+2026-12-16 22:03:34 | INFO     | driveease.api | DriveEase API started. Service area: Tagum City, Davao del Norte
+2026-12-16 22:03:47 | INFO     | driveease.auth | Login success id=8 role=customer
+2026-12-16 22:03:47 | INFO     | driveease.api | POST /auth/login -> 200 (68.3 ms) client=127.0.0.1
+2026-12-16 22:03:47 | INFO     | driveease.api | GET /dashboard/overview -> 200 (16.1 ms) client=127.0.0.1
+2026-12-16 22:03:47 | INFO     | driveease.api | GET /reservations -> 200 (5.9 ms) client=127.0.0.1
+2026-12-16 22:03:47 | INFO     | driveease.api | GET /uploads/profile-pictures/user_8_3d8893e0c3d45864.jpg -> 200 (29.0 ms) client=127.0.0.1
+2026-12-16 22:03:49 | INFO     | driveease.api | GET /cars -> 200 (29.9 ms) client=127.0.0.1
+2026-12-16 22:03:50 | INFO     | driveease.api | GET /reservations -> 200 (5.5 ms) client=127.0.0.1
+2026-12-16 22:04:11 | INFO     | driveease.auth | Login success id=3 role=staff
+2026-12-16 22:04:11 | INFO     | driveease.api | POST /auth/login -> 200 (60.6 ms) client=127.0.0.1
+2026-12-16 22:04:11 | INFO     | driveease.api | GET /reservations -> 200 (8.2 ms) client=127.0.0.1
+2026-12-16 22:04:12 | INFO     | driveease.api | GET /reservations -> 200 (6.3 ms) client=127.0.0.1
+2026-12-16 22:04:18 | INFO     | driveease.api | GET /reservations/1/receipt -> 200 (10.5 ms) client=127.0.0.1
+2026-12-16 22:04:27 | INFO     | driveease.reservations | Reservation updated id=1 ref=DRV-4ED69403 status=completed total=7168
+2026-12-16 22:04:27 | INFO     | driveease.api | PUT /reservations/1 -> 200 (796.2 ms) client=127.0.0.1
+2026-12-16 22:04:27 | INFO     | driveease.api | GET /reservations -> 200 (7.4 ms) client=127.0.0.1
+2026-12-16 22:04:27 | INFO     | driveease.api | GET /reservations -> 200 (5.5 ms) client=127.0.0.1
+2026-12-16 22:04:27 | INFO     | driveease.reservations | Reservation updated id=1 ref=DRV-4ED69403 status=completed total=7168
+2026-12-16 22:04:27 | INFO     | driveease.api | PUT /reservations/1 -> 200 (12.4 ms) client=127.0.0.1
+2026-12-16 22:04:27 | INFO     | driveease.api | GET /reservations -> 200 (6.5 ms) client=127.0.0.1
+2026-12-16 22:04:27 | INFO     | driveease.api | GET /reservations -> 200 (6.3 ms) client=127.0.0.1
+2026-12-16 22:07:15 | INFO     | driveease.api | DriveEase API stopped

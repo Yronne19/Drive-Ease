@@ -420,7 +420,7 @@ class SettingsPanel:
             ft.Container(col={"xs": 12, "sm": 6}, content=self._settings_field("address", "Address (optional)", values["address"])),
         ])
         self._settings_error = ft.Text("", size=10, color=self.c["danger_text"], no_wrap=False)
-        role_branch = ft.ResponsiveRow(spacing=12, controls=[
+        role_service_area = ft.ResponsiveRow(spacing=12, controls=[
             ft.Container(col={"xs": 12, "sm": 6}, content=self._field("Role", role, read_only=True)),
             ft.Container(col={"xs": 12, "sm": 6}, content=self._field("Service area", PICKUP_CITY, read_only=True)),
         ])
@@ -444,7 +444,7 @@ class SettingsPanel:
             contact,
             account,
             self._settings_error,
-            role_branch,
+            role_service_area,
         ]))
 
         security = self._settings_surface(ft.Column(spacing=12, controls=[
@@ -524,7 +524,11 @@ class SettingsPanel:
             ],
         ]))
 
-        tabs = self._tabs(self.SETTINGS_TABS, self.settings_tab, self._settings_tab_click)
+        tab_options = tuple(
+            tab for tab in self.SETTINGS_TABS
+            if not (self._is_staff_role() and tab[0] == "billing")
+        )
+        tabs = self._tabs(tab_options, self.settings_tab, self._settings_tab_click)
         self._show_settings_screen([
             self._settings_header(),
             tabs,
@@ -563,17 +567,21 @@ class SettingsPanel:
             return security #self._columns(security, self._session_card())
         return self._billing_settings()
 
+    def _is_staff_role(self) -> bool:
+        return str(self.current_user.get("role", "customer")).lower() == "staff"
+
     def _workspace_settings(self) -> ft.Control:
         is_staff = str(self.current_user.get("role", "customer")).lower() in {"admin", "staff"}
-        try:
-            fleet = len(self.api.list_cars())
-        except ApiError:
-            fleet = len(getattr(self, "cars", []) or [])
         fields = [
             ft.Container(col={"xs": 12, "sm": 6}, content=self._field("Workspace name", "DriveEase Philippines", read_only=True)),
             ft.Container(col={"xs": 12, "sm": 6}, content=self._field("Service area", PICKUP_CITY, read_only=True)),
-            ft.Container(col={"xs": 12, "sm": 6}, content=self._field("Vehicles in fleet", str(fleet), read_only=True)),
         ]
+        if not self._is_staff_role():
+            try:
+                fleet = len(self.api.list_cars())
+            except ApiError:
+                fleet = len(getattr(self, "cars", []) or [])
+            fields.append(ft.Container(col={"xs": 12, "sm": 6}, content=self._field("Vehicles in fleet", str(fleet), read_only=True)))
         if is_staff:
             try:
                 team = str(len(self.api.list_users()))
@@ -581,10 +589,10 @@ class SettingsPanel:
                 team = "—"
             fields.append(ft.Container(col={"xs": 12, "sm": 6}, content=self._field("Registered accounts", team, read_only=True)))
         return self._settings_surface(ft.Column(spacing=12, controls=[
-            self._card_title("Workspace", subtitle="DriveEase Philippines branch and fleet status."),
+            self._card_title("Workspace", subtitle="DriveEase service area details."),
             ft.ResponsiveRow(spacing=12, controls=fields),
             ft.Text(
-                "Fleet counts and account summaries are fetched live from the backend.",
+                "Workspace details are fetched live from the backend.",
                 size=9,
                 color=self.c["muted"],
             ),

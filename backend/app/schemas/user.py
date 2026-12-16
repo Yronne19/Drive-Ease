@@ -69,7 +69,6 @@ class UserBase(BaseModel):
         default=None, max_length=30, examples=["09171234567"]
     )
     address: str | None = Field(default=None, max_length=255)
-    license_number: str | None = Field(default=None, max_length=50)
 
     @field_validator("email", mode="before")
     @classmethod
@@ -119,7 +118,6 @@ class UserUpdate(BaseModel):
     # Phone, optional.
     phone: str | None = Field(default=None, max_length=30)
     address: str | None = Field(default=None, max_length=255)
-    license_number: str | None = Field(default=None, max_length=50)
     role: str | None = Field(default=None, pattern="^(customer|staff|admin)$")
     is_active: bool | None = None
     status: str | None = Field(default=None, pattern="^(active|inactive|suspended)$")
