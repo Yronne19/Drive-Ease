@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from datetime import date, datetime
 from typing import Callable
 
@@ -11,8 +12,64 @@ from assets.styles import Palette
 from components.base import Component
 from components.datetime_fields import DateField, TimeField
 from components.inputs import StyledCheckbox, StyledDropdown, StyledTextField
-from utils.models import ADD_ONS, PICKUP_CITY, VEHICLES, ReservationDraft
+from components.widgets import status_badge
+from utils.models import ADD_ONS, PICKUP_CITY, VEHICLES, ReservationDraft, Vehicle
 from utils.formatters import money
+
+PHONE_PATTERN = re.compile(r"\+639\d{9}")
+LICENSE_PATTERN = re.compile(r"[A-Za-z]\d{2}-\d{2}-\d{6}")
+ERROR_COLOR = "#B45D4A"
+
+
+def phone_error(value: str) -> str | None:
+    """Return an error message for the mobile number, or None if it is valid."""
+    text = (value or "").strip()
+    if not text:
+        return "Required"
+    if not PHONE_PATTERN.fullmatch(text):
+        return "Invalid number"
+    return None
+
+
+def license_error(value: str) -> str | None:
+    """Return an error message for the license number, or None if it is valid."""
+    text = (value or "").strip()
+    if not text:
+        return "Required"
+    if not LICENSE_PATTERN.fullmatch(text):
+        return "Invalid format"
+    return None
+
+
+PHONE_PREFIX = "+639"
+LICENSE_MAX_DIGITS = 10
+
+
+def local_phone(value: str) -> str:
+    """Return the 9 digits after +639 from a saved phone number."""
+    digits = "".join(ch for ch in str(value or "") if ch.isdigit())
+    if digits.startswith("639"):
+        digits = digits[3:]
+    elif digits.startswith("09") and len(digits) >= 11:
+        digits = digits[2:]
+    elif digits.startswith("9") and len(digits) >= 10:
+        digits = digits[-9:]
+    return digits[:9]
+
+
+def format_license(value: str) -> str:
+    """Mask a license number as Q00-00-000000 while the user types."""
+    raw = "".join(ch for ch in str(value or "").upper() if ch.isalnum())
+    if not raw or not raw[0].isalpha():
+        return ""
+    letter = raw[0]
+    digits = "".join(ch for ch in raw[1:] if ch.isdigit())[:LICENSE_MAX_DIGITS]
+    formatted = letter + digits[:2]
+    if len(digits) > 2:
+        formatted += "-" + digits[2:4]
+    if len(digits) > 4:
+        formatted += "-" + digits[4:]
+    return formatted
 
 
 class ReservationForm(Component):
@@ -25,13 +82,16 @@ class ReservationForm(Component):
         on_change: Callable[[], None],
         vehicles: tuple | None = None,
         profile_email: str = "",
+        page: ft.Page | None = None,
     ) -> None:
         super().__init__(palette)
+        self._page = page
         self.on_change = on_change
         self.draft = draft
         self.vehicles = vehicles or VEHICLES
         if self.vehicles and not any(v.name == draft.vehicle_name for v in self.vehicles):
             self.draft.vehicle_name = self.vehicles[0].name
+        self.draft.quantity = max(1, min(self._max_units(), int(draft.quantity or 1)))
         self.addon_boxes: dict[str, StyledCheckbox] = {}
 
         self.profile_name = StyledTextField(
@@ -46,19 +106,24 @@ class ReservationForm(Component):
         self.driver_phone = StyledTextField(
             palette,
             label="Mobile number",
-            value=draft.driver_phone,
-            prefix_icon=ft.Icons.PHONE_OUTLINED,
+            hint_text="9XXXXXXXX",
+            value=local_phone(draft.driver_phone),
+            prefix=ft.Text(PHONE_PREFIX, size=14, color=palette.text),
+            keyboard_type=ft.KeyboardType.PHONE,
             expand=True,
             on_change=self._handle_change,
         )
+        self.phone_error_text = ft.Text("", size=10, color=ERROR_COLOR)
         self.driver_license_no = StyledTextField(
             palette,
             label="Driver's license no. (LTO)",
+            hint_text="Q00-00-000000",
             value=draft.driver_license_no,
             prefix_icon=ft.Icons.BADGE_OUTLINED,
             expand=True,
             on_change=self._handle_change,
         )
+        self.license_error_text = ft.Text("", size=10, color=ERROR_COLOR)
         self.pickup_date = DateField(
             palette, "Pick-up date", draft.pickup_date,
             on_change=self._handle_change, min_date=date.today(),
@@ -74,13 +139,18 @@ class ReservationForm(Component):
             palette, "Return time", draft.dropoff_time, on_change=self._handle_change,
         )
 
-        self.vehicle = StyledDropdown(
+        self.quantity_drop = StyledDropdown(
             palette,
-            label="Vehicle",
-            value=draft.vehicle_name,
-            options=[ft.dropdown.Option(v.name, v.label) for v in self.vehicles],
-            on_select=self._handle_vehicle_change,
+            label="Units to rent",
+            value=str(self.draft.quantity),
+            options=self._quantity_options(),
+            width=170,
+            on_select=self._handle_quantity_change,
         )
+        self.vehicle_button = ft.Container(on_click=self._open_vehicle_dialog, ink=True)
+        self.vehicle_hint = ft.Text("", size=10, color=palette.primary)
+        self._refresh_vehicle_button()
+
         self.internal_note = StyledTextField(
             palette,
             label="Internal note",
@@ -88,6 +158,176 @@ class ReservationForm(Component):
             expand=True,
             on_change=self._handle_change,
         )
+
+    # ----- vehicle picker -----
+
+    @property
+    def page(self) -> ft.Page | None:
+        """Return the Flet page, falling back to the mounted field's page."""
+        if self._page is not None:
+            return self._page
+        try:
+            return self.driver_license_no.page
+        except RuntimeError:
+            return None
+
+    def _selected_vehicle(self) -> Vehicle:
+        for vehicle in self.vehicles:
+            if vehicle.name == self.draft.vehicle_name:
+                return vehicle
+        return self.vehicles[0]
+
+    def _max_units(self) -> int:
+        vehicle = self._selected_vehicle()
+        if vehicle.status != "available":
+            return 1
+        return max(1, int(vehicle.available_units or 1))
+
+    def _quantity_options(self) -> list[ft.dropdown.Option]:
+        return [ft.dropdown.Option(str(n)) for n in range(1, self._max_units() + 1)]
+
+    def _refresh_vehicle_button(self) -> None:
+        p = self.palette
+        vehicle = self._selected_vehicle()
+        status = vehicle.status or "available"
+        self.vehicle_button.border = {
+            ft.ControlState.DEFAULT: ft.OutlineInputBorder(
+                border_radius=12, side=ft.BorderSide(color=p.border),
+            ),
+            ft.ControlState.FOCUSED: ft.OutlineInputBorder(
+                border_radius=12, side=ft.BorderSide(color=p.primary),
+            ),
+        }
+        self.vehicle_button.bgcolor = p.card_bg
+        self.vehicle_button.padding = ft.Padding.symmetric(horizontal=12, vertical=10)
+        self.vehicle_button.border_radius = 12
+        self.vehicle_button.content = ft.Row(
+            spacing=10,
+            vertical_alignment=ft.CrossAxisAlignment.CENTER,
+            controls=[
+                ft.Icon(ft.Icons.DIRECTIONS_CAR_OUTLINED, size=18, color=p.primary),
+                ft.Column(
+                    spacing=1,
+                    expand=True,
+                    controls=[
+                        ft.Text("VEHICLE", size=9, color=p.muted, weight=ft.FontWeight.W_600),
+                        ft.Text(
+                            f"{vehicle.name} ({money(vehicle.price)}/day)",
+                            size=12,
+                            color=p.text,
+                            weight=ft.FontWeight.W_600,
+                            max_lines=1,
+                            overflow=ft.TextOverflow.ELLIPSIS,
+                        ),
+                    ],
+                ),
+                status_badge(p, status),
+                ft.Icon(ft.Icons.EXPAND_MORE, size=18, color=p.muted),
+            ],
+        )
+        if status == "available":
+            max_units = self._max_units()
+            self.vehicle_hint.value = (
+                f"✓ Available · {max_units} of {vehicle.quantity} unit(s) left"
+            )
+            self.vehicle_hint.color = p.primary
+        else:
+            label = status.capitalize()
+            self.vehicle_hint.value = f"This car is currently {label}. Choose an available car."
+            self.vehicle_hint.color = ERROR_COLOR
+
+    def _open_vehicle_dialog(self, _event: ft.ControlEvent | None = None) -> None:
+        page = self.page
+        if page is None:
+            return
+        p = self.palette
+        notice = ft.Text("", size=11, color=ERROR_COLOR, weight=ft.FontWeight.W_600)
+        dialog = ft.AlertDialog(modal=True, scrollable=True, bgcolor=p.card_bg,
+                                shape=ft.RoundedRectangleBorder(radius=18))
+        rows: list[ft.Control] = []
+
+        def pick(vehicle: Vehicle, _event: ft.ControlEvent | None = None) -> None:
+            if vehicle.status != "available" or int(vehicle.available_units or 0) <= 0:
+                notice.value = (
+                    f"{vehicle.name} is currently {vehicle.status.capitalize()} "
+                    "and cannot be booked."
+                )
+                try:
+                    if notice.page is not None:
+                        notice.update()
+                except RuntimeError:
+                    pass
+                return
+            self.draft.vehicle_name = vehicle.name
+            self.draft.quantity = 1
+            self.quantity_drop.options = self._quantity_options()
+            self.quantity_drop.value = "1"
+            self._refresh_vehicle_button()
+            page.pop_dialog()
+            self._notify_and_update()
+
+        for vehicle in self.vehicles:
+            status = vehicle.status or "available"
+            rows.append(
+                ft.Container(
+                    padding=10,
+                    bgcolor=p.soft,
+                    border=ft.Border.all(1, p.border),
+                    border_radius=10,
+                    ink=True,
+                    on_click=lambda _e, v=vehicle: pick(v),
+                    content=ft.Row(
+                        spacing=8,
+                        vertical_alignment=ft.CrossAxisAlignment.CENTER,
+                        controls=[
+                            ft.Column(
+                                spacing=1,
+                                expand=True,
+                                controls=[
+                                    ft.Text(vehicle.name, size=12,
+                                            weight=ft.FontWeight.W_600, color=p.text),
+                                    ft.Text(
+                                        f"{money(vehicle.price)}/day · "
+                                        f"{vehicle.available_units}/{vehicle.quantity} unit(s) available",
+                                        size=10,
+                                        color=p.muted,
+                                    ),
+                                ],
+                            ),
+                            status_badge(p, status),
+                        ],
+                    ),
+                )
+            )
+        dialog.title = ft.Text("Choose a vehicle", size=17,
+                               weight=ft.FontWeight.BOLD, color=p.text)
+        dialog.content = ft.Container(
+            width=max(196, min(480, int(page.width or 1280) - 144)),
+            content=ft.Column(
+                tight=True,
+                spacing=8,
+                controls=[
+                    ft.Text(
+                        "Tap a car to select it. Rented and maintenance cars cannot be booked.",
+                        size=10,
+                        color=p.muted,
+                    ),
+                    ft.Column(spacing=6, controls=rows),
+                    notice,
+                ],
+            ),
+        )
+        dialog.actions = [ft.TextButton("Close", on_click=lambda _e: page.pop_dialog())]
+        page.show_dialog(dialog)
+
+    def _notify_and_update(self) -> None:
+        self.on_change()
+
+    def _handle_quantity_change(self, event: ft.ControlEvent | None = None) -> None:
+        picked = getattr(event, "data", None)
+        if isinstance(picked, str) and picked:
+            self.quantity_drop.value = picked
+        self.on_change()
 
     def _text_field(self, label: str, value: str, icon: str) -> StyledTextField:
         return StyledTextField(
@@ -141,12 +381,24 @@ class ReservationForm(Component):
     # ----- events -----
 
     def _handle_change(self, _event: ft.ControlEvent | None = None) -> None:
-        self.on_change()
-
-    def _handle_vehicle_change(self, event: ft.ControlEvent | None = None) -> None:
-        picked = getattr(event, "data", None)
-        if isinstance(picked, str) and picked:
-            self.vehicle.value = picked
+        raw_phone = self.driver_phone.value or ""
+        phone_digits = "".join(ch for ch in raw_phone if ch.isdigit())[:9]
+        if raw_phone != phone_digits:
+            self.driver_phone.value = phone_digits
+        raw_license = (self.driver_license_no.value or "").strip().upper()
+        formatted_license = format_license(raw_license)
+        if raw_license != formatted_license:
+            self.driver_license_no.value = formatted_license
+        phone_value = f"{PHONE_PREFIX}{phone_digits}" if phone_digits else ""
+        license_value = formatted_license
+        self.driver_phone.error_text = None
+        self.driver_license_no.error_text = None
+        self.phone_error_text.value = (
+            phone_error(phone_value) if phone_value else ""
+        ) or ""
+        self.license_error_text.value = (
+            license_error(license_value) if license_value else ""
+        ) or ""
         self.on_change()
 
     # ----- data -----
@@ -162,17 +414,18 @@ class ReservationForm(Component):
             return max(1, (dropoff - pickup).days)
         return self.draft.days
 
-    def _selected_vehicle(self):
-        for vehicle in self.vehicles:
-            if vehicle.name == self.vehicle.value:
-                return vehicle
-        return self.vehicles[0]
-
     def read(self) -> ReservationDraft:
+        vehicle = self._selected_vehicle()
+        try:
+            quantity = int(self.quantity_drop.value or 1)
+        except (TypeError, ValueError):
+            quantity = 1
+        quantity = max(1, min(self._max_units(), quantity))
         return ReservationDraft(
-            vehicle_name=self.vehicle.value or VEHICLES[0].name,
-            vehicle_id=self._selected_vehicle().vehicle_id,
-            vehicle_data=self._selected_vehicle(),
+            vehicle_name=vehicle.name or VEHICLES[0].name,
+            vehicle_id=vehicle.vehicle_id,
+            vehicle_data=vehicle,
+            quantity=quantity,
             pickup_date=self.pickup_date.value or "",
             pickup_time=self.pickup_time.value or "",
             dropoff_date=self.dropoff_date.value or "",
@@ -180,7 +433,11 @@ class ReservationForm(Component):
             days=self._rental_days(),
             addons={key for key, box in self.addon_boxes.items() if box.value},
             driver_name=self.profile_name.value or "",
-            driver_phone=(self.driver_phone.value or "").strip(),
+            driver_phone=(
+                f"{PHONE_PREFIX}{digits}"
+                if (digits := "".join(ch for ch in (self.driver_phone.value or "") if ch.isdigit())[:9])
+                else ""
+            ),
             driver_license_no=(self.driver_license_no.value or "").strip().upper(),
             internal_note=self.internal_note.value or "",
         )
@@ -189,10 +446,12 @@ class ReservationForm(Component):
         self.profile_name.error_text = message
 
     def set_phone_error(self, message: str | None) -> None:
-        self.driver_phone.error_text = message
+        self.driver_phone.error_text = None
+        self.phone_error_text.value = message or ""
 
     def set_license_error(self, message: str | None) -> None:
-        self.driver_license_no.error_text = message
+        self.driver_license_no.error_text = None
+        self.license_error_text.value = message or ""
 
     # ----- layout -----
 
@@ -227,8 +486,18 @@ class ReservationForm(Component):
                         ],
                     ),
                     ft.ResponsiveRow(spacing=12, controls=[
-                        ft.Container(col={"xs": 12, "sm": 6}, content=self.driver_phone),
-                        ft.Container(col={"xs": 12, "sm": 6}, content=self.driver_license_no),
+                        ft.Container(
+                            col={"xs": 12, "sm": 6},
+                            content=ft.Column(spacing=4, controls=[
+                                self.driver_phone, self.phone_error_text,
+                            ]),
+                        ),
+                        ft.Container(
+                            col={"xs": 12, "sm": 6},
+                            content=ft.Column(spacing=4, controls=[
+                                self.driver_license_no, self.license_error_text,
+                            ]),
+                        ),
                     ]),
                     ft.Text(
                         "A valid driver's license is required at vehicle handover.",
@@ -264,11 +533,20 @@ class ReservationForm(Component):
                     ]),
                     ft.Divider(height=1, color=p.border),
                     self._label("Vehicle & extras"),
-                    self.vehicle,
-                    ft.Text(
-                        "✓ Available for your selected dates",
-                        size=10,
-                        color=p.primary,
+                    self.vehicle_button,
+                    self.vehicle_hint,
+                    ft.Row(
+                        spacing=12,
+                        vertical_alignment=ft.CrossAxisAlignment.CENTER,
+                        controls=[
+                            self.quantity_drop,
+                            ft.Text(
+                                "Choose how many units of this car you want to rent.",
+                                size=10,
+                                color=p.muted,
+                                expand=True,
+                            ),
+                        ],
                     ),
                     self._addon_cards(self.draft.addons),
                     ft.Row(

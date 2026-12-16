@@ -11,7 +11,8 @@ import app.models  # noqa: F401
 from app.core.config import SERVICE_CITY, settings
 from app.core.logging import get_logger, setup_logging
 from app.database.base import Base
-from app.database.connection import engine
+from app.database.connection import engine, ensure_database
+from app.database.migrations import ensure_car_columns
 from app.routes.auth_routes import router as auth_router
 from app.routes.car_routes import router as car_router
 from app.routes.dashboard_routes import router as dashboard_router
@@ -26,9 +27,11 @@ log = get_logger("api")
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
-    # Create missing tables on startup (safe to run again).
+    # Create the database (MySQL only) and any missing tables (safe to run again).
+    await ensure_database()
     async with engine.begin() as conn:
         await conn.run_sync(Base.metadata.create_all)
+    await ensure_car_columns()
     log.info("DriveEase API started. Service area: %s", SERVICE_CITY)
     try:
         yield

@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import csv
 import datetime
+import math
 from pathlib import Path
 from typing import Any, Callable
 
@@ -17,6 +18,13 @@ import flet as ft
 from assets.styles import AppTheme
 from components.browser import CarBrowser
 from components.datetime_fields import DateField, TimeField
+from components.reservation_form import (
+    ERROR_COLOR,
+    PHONE_PREFIX,
+    format_license,
+    license_error,
+    phone_error,
+)
 from components.state import BrowseFilters
 from pages.settings_panel import SettingsPanel
 from services.api_client import ApiClient, ApiError
@@ -1186,30 +1194,22 @@ class ConsoleShell(SettingsPanel):
 
         c = self.c
         today_iso = datetime.date.today().isoformat()
-        car = reservation.get("car") or {}
-        daily_rate = money_value(car.get("price_per_day") or 0)
         end_str = str(reservation.get("end_date") or today_iso)[:10]
-        try:
-            overdue_days = max(0, (datetime.date.today() - datetime.date.fromisoformat(end_str)).days)
-        except ValueError:
-            overdue_days = 0
-        est_late = overdue_days * daily_rate
-        grand_total = money_value(reservation.get("grand_total") or reservation.get("total_price") or 0) + est_late
+        end_time = str(reservation.get("dropoff_time") or "11:59 PM")
+        scheduled_end = self._end_datetime(end_str, end_time)
+        overdue_hours = self._late_hours(datetime.datetime.now(), scheduled_end)
+        late_rate = 200
+        base_total = money_value(reservation.get("grand_total") or reservation.get("total_price") or 0)
         paid = money_value(reservation.get("amount_paid") or 0)
-        est_balance = max(0, grand_total - paid)
-
         odo_out = int(reservation.get("odometer_out") or 0)
-        date_field = DateField(c, "Actual return date", today_iso, date_format="%Y-%m-%d", plain=True)
-        odo_field = self._field(f"Odometer in (out: {odo_out} km)", str(odo_out))
+
         fuel_drop = ft.Dropdown(
             label="Fuel level in",
             value=str(reservation.get("fuel_out") or "Full"),
             options=[ft.dropdown.Option(level) for level in FUEL_LEVELS],
             text_size=12, height=52, border=ft.InputBorder.NONE, border_radius=8, filled=True, fill_color=c["soft"],
         )
-        damage_field = self._field("Damage fee (PHP)", "0.00")
-        fuel_fee_field = self._field("Fuel surcharge (PHP)", "0.00")
-        settle_field = self._field("Collect settlement (PHP)", str(est_balance))
+        settle_field = self._field("Total settlement (PHP)", "0.00", read_only=True)
         settle_method = ft.Dropdown(
             label="Settlement method",
             value="cash",
@@ -1217,29 +1217,73 @@ class ConsoleShell(SettingsPanel):
             text_size=12, height=52, border=ft.InputBorder.NONE, border_radius=8, filled=True, fill_color=c["soft"],
         )
         refund_dep = ft.Checkbox(label="Refund held security deposit upon return", value=True)
+        late_check = ft.Checkbox(label="Late return", value=overdue_hours > 0)
+        late_rate_field = self._field("Late return fee/s (per hour)", str(late_rate), read_only=True)
+        late_rate_field.visible = bool(late_check.value)
+        fuel_fee_field = self._field("Fuel surcharge (PHP)", "0.00", on_change=lambda _e: recalc())
         note_field = self._field("Return inspection notes", "")
+        date_field = DateField(
+            c, "Actual return date", today_iso,
+            date_format="%Y-%m-%d", plain=True,
+            on_change=lambda: recalc(),
+        )
+        summary = ft.Text("", size=10.5, weight=ft.FontWeight.W_600)
+
+        def current_late_hours() -> int:
+            try:
+                picked = datetime.date.fromisoformat((date_field.value or "").strip() or today_iso)
+            except ValueError:
+                picked = datetime.date.today()
+            now = datetime.datetime.now()
+            if picked == now.date():
+                actual = now
+            else:
+                actual = datetime.datetime.combine(picked, datetime.time(23, 59))
+            return self._late_hours(actual, scheduled_end)
+
+        def recalc() -> None:
+            fuel_fee = parse_money_input(fuel_fee_field.value) or 0
+            hours = current_late_hours() if late_check.value else 0
+            late_fee = hours * late_rate
+            total = max(0, base_total + fuel_fee + late_fee - paid)
+            settle_field.value = f"{total:.2f}"
+            late_rate_field.visible = bool(late_check.value)
+            if late_check.value:
+                summary.value = (
+                    f"Late hours: {hours} (late fee: {self._money(late_fee)}) · "
+                    f"Total settlement: {self._money(total)}"
+                )
+            else:
+                summary.value = f"On-time return · Total settlement: {self._money(total)}"
+            summary.color = c["warning_text"] if hours else c["primary"]
+            try:
+                self.page.update()
+            except RuntimeError:
+                pass
+
+        late_check.on_change = lambda _e: recalc()
+        recalc()
 
         def submit(_e: ft.ControlEvent) -> None:
-            try:
-                odo_in = int(odo_field.value or 0)
-                dmg = parse_money_input(damage_field.value)
-                fuel_fee = parse_money_input(fuel_fee_field.value)
-                settle = parse_money_input(settle_field.value)
-                if dmg is None or fuel_fee is None or settle is None:
-                    raise ValueError
-            except ValueError:
-                self.show_message("Odometer and fee/payment fields must be valid numbers.")
+            fuel_fee = parse_money_input(fuel_fee_field.value)
+            if fuel_fee is None:
+                self.show_message("Fuel surcharge must be a valid number.")
                 return
+            hours = current_late_hours() if late_check.value else 0
+            late_fee = hours * late_rate
+            total = max(0, base_total + fuel_fee + late_fee - paid)
             try:
                 self.api.return_reservation(
                     int(reservation["id"]),
                     {
                         "actual_return_date": (date_field.value or "").strip() or today_iso,
-                        "odometer_in": odo_in,
+                        "odometer_in": odo_out,
                         "fuel_in": fuel_drop.value or "Full",
-                        "damage_fee": dmg,
+                        "damage_fee": 0,
                         "fuel_fee": fuel_fee,
-                        "settlement_amount": settle,
+                        "late_return": bool(late_check.value),
+                        "late_hours": hours,
+                        "settlement_amount": total,
                         "settlement_method": settle_method.value or "cash",
                         "refund_deposit": bool(refund_dep.value),
                         "internal_note": (note_field.value or "").strip() or None,
@@ -1262,17 +1306,12 @@ class ConsoleShell(SettingsPanel):
             content=ft.Container(
                 width=self._dialog_width(540),
                 content=ft.Column(tight=True, spacing=10, controls=[
-                    ft.Text(
-                        f"Overdue days: {overdue_days} (est. late fee: {self._money(est_late)}) · Est. balance due: {self._money(est_balance)}",
-                        size=10.5,
-                        weight=ft.FontWeight.W_600,
-                        color=c["warning_text"] if overdue_days else c["primary"],
-                    ),
+                    summary,
                     ft.ResponsiveRow(spacing=10, controls=[
-                        ft.Container(col={"xs": 12, "sm": 4}, content=date_field),
-                        ft.Container(col={"xs": 12, "sm": 4}, content=odo_field),
-                        ft.Container(col={"xs": 12, "sm": 4}, content=fuel_drop),
-                        ft.Container(col={"xs": 12, "sm": 6}, content=damage_field),
+                        ft.Container(col={"xs": 12, "sm": 6}, content=date_field),
+                        ft.Container(col={"xs": 12, "sm": 6}, content=fuel_drop),
+                        ft.Container(col={"xs": 12}, content=late_check),
+                        ft.Container(col={"xs": 12, "sm": 6}, content=late_rate_field),
                         ft.Container(col={"xs": 12, "sm": 6}, content=fuel_fee_field),
                         ft.Container(col={"xs": 12, "sm": 6}, content=settle_field),
                         ft.Container(col={"xs": 12, "sm": 6}, content=settle_method),
@@ -1549,6 +1588,83 @@ class ConsoleShell(SettingsPanel):
 
     # ---------- create booking (existing customer or walk-in guest) ----------
 
+    @staticmethod
+    def _display_license(value: str) -> str:
+        """Format a saved license number as Q00-00-000000 when possible."""
+        text = (value or "").strip().upper()
+        formatted = format_license(text)
+        return formatted or text
+
+    def _license_field(self, label: str, value: str = "") -> tuple[ft.TextField, ft.Text]:
+        """Return the license field and the red error text under it."""
+        field = self._field(label, self._display_license(value))
+        error = ft.Text("", size=10, color=ERROR_COLOR)
+
+        def handle(_e: ft.ControlEvent | None = None) -> None:
+            raw = (field.value or "").strip().upper()
+            masked = format_license(raw) or raw
+            field.value = masked
+            error.value = license_error(masked) or ""
+            try:
+                field.update()
+                error.update()
+            except RuntimeError:
+                pass
+
+        field.on_change = handle
+        return field, error
+
+    def _phone_field(self, label: str) -> tuple[ft.TextField, ft.Text]:
+        """Return the mobile field (with +639 prefix) and the red error text."""
+        field = self._field(
+            label,
+            "",
+            prefix=ft.Text(PHONE_PREFIX, size=12, color=self.c["text"]),
+            hint_text="9XXXXXXXX",
+            keyboard_type=ft.KeyboardType.PHONE,
+        )
+        field.value = ""
+        error = ft.Text("", size=10, color=ERROR_COLOR)
+
+        def handle(_e: ft.ControlEvent | None = None) -> None:
+            raw = field.value or ""
+            digits = "".join(ch for ch in raw if ch.isdigit())[:9]
+            field.value = digits
+            phone = f"{PHONE_PREFIX}{digits}" if digits else ""
+            error.value = phone_error(phone) or ""
+            try:
+                field.update()
+                error.update()
+            except RuntimeError:
+                pass
+
+        field.on_change = handle
+        return field, error
+
+    @staticmethod
+    def _end_datetime(date_text: str, time_text: str) -> datetime.datetime:
+        """Combine a reservation end date and time into one moment."""
+        try:
+            day = datetime.date.fromisoformat(date_text[:10])
+        except ValueError:
+            day = datetime.date.today()
+        clock: datetime.time | None = None
+        for fmt in ("%I:%M %p", "%H:%M", "%I:%M%p"):
+            try:
+                clock = datetime.datetime.strptime(time_text.strip().upper(), fmt).time()
+                break
+            except ValueError:
+                continue
+        return datetime.datetime.combine(day, clock or datetime.time(23, 59))
+
+    @staticmethod
+    def _late_hours(actual: datetime.datetime, scheduled_end: datetime.datetime) -> int:
+        """Whole hours late, rounded up. Zero when not late."""
+        if actual <= scheduled_end:
+            return 0
+        seconds = (actual - scheduled_end).total_seconds()
+        return max(1, math.ceil(seconds / 3600))
+
     def _booking_dropdown(
         self,
         label: str,
@@ -1588,7 +1704,7 @@ class ConsoleShell(SettingsPanel):
             default_car_id = chosen_id
 
         first_customer = customers[0] if customers else {}
-        existing_license = self._field(
+        existing_license, existing_license_error = self._license_field(
             "Driver's license no. (LTO)", str(first_customer.get("license_number") or "")
         )
         customer_drop = self._booking_dropdown(
@@ -1607,16 +1723,16 @@ class ConsoleShell(SettingsPanel):
                 first_customer,
             )
             customer_drop.value = str(chosen.get("id", ""))
-            existing_license.value = str(chosen.get("license_number") or "")
+            existing_license.value = self._display_license(str(chosen.get("license_number") or ""))
+            existing_license_error.value = ""
             self.page.update()
 
         customer_drop.on_select = sync_customer_license
 
         guest_name = self._field("Full name", "")
         guest_name.value = ""
-        guest_phone = self._field("Mobile number", "")
-        guest_phone.value = ""
-        guest_license = self._field("Driver's license no. (LTO)", "")
+        guest_phone, guest_phone_error = self._phone_field("Mobile number")
+        guest_license, guest_license_error = self._license_field("Driver's license no. (LTO)")
         guest_license.value = ""
 
         default_mode = "existing" if customers else "walkin"
@@ -1629,11 +1745,14 @@ class ConsoleShell(SettingsPanel):
         )
         existing_block = ft.Column(spacing=10, visible=default_mode == "existing", controls=[
             customer_drop,
-            existing_license,
+            ft.Column(spacing=3, controls=[existing_license, existing_license_error]),
         ])
         guest_block = ft.Column(spacing=10, visible=default_mode == "walkin", controls=[
-            self._form_row(guest_name, guest_phone),
-            guest_license,
+            self._form_row(
+                guest_name,
+                ft.Column(spacing=3, controls=[guest_phone, guest_phone_error]),
+            ),
+            ft.Column(spacing=3, controls=[guest_license, guest_license_error]),
             ft.Container(
                 padding=10,
                 bgcolor=self.c["soft"],
@@ -1666,6 +1785,21 @@ class ConsoleShell(SettingsPanel):
             ],
             str(default_car_id),
         )
+        qty_drop = self._booking_dropdown("Quantity", [], "1")
+
+        def sync_qty(event: ft.ControlEvent | None = None) -> None:
+            chosen = getattr(event, "data", None) or car_drop.value
+            chosen_car = next(
+                (car for car in available_cars if str(car.get("id")) == str(chosen)),
+                available_cars[0],
+            )
+            top = max(1, int(chosen_car.get("available_units") or chosen_car.get("quantity") or 1))
+            qty_drop.options = [ft.dropdown.Option(str(n)) for n in range(1, top + 1)]
+            qty_drop.value = "1"
+            self.page.update()
+
+        car_drop.on_select = sync_qty
+        sync_qty()
         today = datetime.date.today()
         start_field = DateField(
             self.c, "Pick-up date", today.isoformat(),
@@ -1693,8 +1827,13 @@ class ConsoleShell(SettingsPanel):
             if not start or not end:
                 self.show_message("Enter the pick-up and return dates (YYYY-MM-DD).")
                 return
+            try:
+                chosen_quantity = max(1, int(qty_drop.value or 1))
+            except (TypeError, ValueError):
+                chosen_quantity = 1
             payload: dict[str, Any] = {
                 "car_id": int(car_drop.value or available_cars[0]["id"]),
+                "quantity": chosen_quantity,
                 "start_date": start,
                 "end_date": end,
                 "pickup_time": (start_time.value or "").strip() or None,
@@ -1708,8 +1847,10 @@ class ConsoleShell(SettingsPanel):
                     first_customer,
                 )
                 license_no = (existing_license.value or "").strip().upper()
-                if len(license_no) < 4:
-                    self.show_message("Enter the driver's license number (min 4 characters).")
+                lic_err = license_error(license_no)
+                existing_license_error.value = lic_err or ""
+                if lic_err:
+                    self.page.update()
                     return
                 payload.update(
                     customer_id=int(chosen["id"]),
@@ -1719,17 +1860,19 @@ class ConsoleShell(SettingsPanel):
                 )
             else:
                 name = (guest_name.value or "").strip()
-                phone = (guest_phone.value or "").strip()
+                digits = "".join(ch for ch in (guest_phone.value or "") if ch.isdigit())[:9]
+                phone = f"{PHONE_PREFIX}{digits}" if digits else ""
                 license_no = (guest_license.value or "").strip().upper()
-                digits = "".join(ch for ch in phone if ch.isdigit())
+                phone_err = phone_error(phone)
+                lic_err = license_error(license_no)
+                guest_phone_error.value = phone_err or ""
+                guest_license_error.value = lic_err or ""
                 if len(name) < 2:
                     self.show_message("Enter the walk-in customer's full name.")
+                    self.page.update()
                     return
-                if len(digits) < 7:
-                    self.show_message("Enter a valid mobile number for the walk-in customer.")
-                    return
-                if len(license_no) < 4:
-                    self.show_message("Enter the driver's license number (min 4 characters).")
+                if phone_err or lic_err:
+                    self.page.update()
                     return
                 payload.update(
                     walk_in=True,
@@ -1757,6 +1900,7 @@ class ConsoleShell(SettingsPanel):
                 self._form_section("Customer", [mode_group, existing_block, guest_block], ft.Icons.PERSON_OUTLINE),
                 self._form_section("Vehicle & schedule", [
                     car_drop,
+                    qty_drop,
                     self._form_row(start_field, end_field),
                     self._form_row(start_time, end_time),
                 ], ft.Icons.DIRECTIONS_CAR_OUTLINED),
@@ -1794,6 +1938,7 @@ class ConsoleShell(SettingsPanel):
                 on_change=self._render_browse,
                 on_reset=self._reset_browse,
                 on_book=self._browse_book,
+                bookable=False,
                 resolve_image_url=self.api.resolve_image_url,
                 format_price=self._money,
             ).build(),
@@ -1806,6 +1951,185 @@ class ConsoleShell(SettingsPanel):
 
     def _browse_book(self, car: dict[str, Any]) -> None:
         self._new_booking_info(car)
+
+    # ---------- transactions ----------
+
+    def transactions(self) -> None:
+        c = self.c
+        self.load_payments(force=True)
+        summary = self.load_payment_summary(force=True)
+        self.load_reservations(force=True)
+
+        collected = money_value(summary.get("total_collected") or 0)
+        pending = money_value(summary.get("pending_balance") or 0)
+        refunds = money_value(summary.get("total_refunded") or 0)
+        deposits = money_value(summary.get("deposits_held") or 0)
+
+        query = self.search_text.strip().lower()
+        selected = self.transaction_filter
+        items = self.payments
+        if selected != "all":
+            items = [item for item in items if item.get("payment_type") == selected]
+        if query:
+            items = [
+                item for item in items
+                if query in str(item.get("transaction_reference") or "").lower()
+                or query in str(item.get("reservation_reference") or "").lower()
+                or query in str(item.get("customer_name") or "").lower()
+                or query in str(item.get("car_name") or "").lower()
+                or query in str(item.get("method") or "").lower()
+            ]
+        rows = [self._transaction_row(item) for item in items]
+
+        self._mount(self._screen("Transactions", [
+            self._heading(
+                "Transactions",
+                "Payment ledger across Cash, GCash, Maya, Bank Transfer, and Card.",
+                "＋ Record payment",
+                lambda _e: self._record_payment_info(),
+            ),
+            self._metric_cards([
+                ("Total collected", self._money(collected), "Rental & fee payments", c["positive_text"]),
+                ("Pending balances", self._money(pending), "Unpaid active/completed rentals", c["warning_text"]),
+                ("Deposits held", self._money(deposits), "Active refundable deposits", None),
+                ("Refunds issued", self._money(refunds), f"Net revenue: {self._money(summary.get('net_revenue') or 0)}", c["danger_text"]),
+            ]),
+            self._surface(ft.Column(spacing=12, controls=[
+                self._tabs(
+                    (
+                        ("all", "All payments"),
+                        ("rental", "Rental"),
+                        ("deposit", "Deposits"),
+                        ("refund", "Refunds"),
+                    ),
+                    selected,
+                    self._set_transaction_filter,
+                ),
+                ft.Row(controls=[self._search_box("Search by reference, customer, car, or method", self._set_search)]),
+                self._table(
+                    ("Reference", "Booking / Customer", "Method", "Type", "Date", "Amount", "Status"),
+                    rows,
+                    (12, 18, 10, 8, 10, 10, 8),
+                    empty_text="No payment transactions recorded yet.",
+                ),
+            ])),
+        ]))
+
+    def _transaction_row(self, payment: dict[str, Any]) -> list[ft.Control]:
+        method_labels = {
+            "cash": "Cash",
+            "gcash": "GCash",
+            "maya": "Maya",
+            "bank_transfer": "Bank transfer",
+            "card": "Card",
+        }
+        method = method_labels.get(str(payment.get("method", "")), str(payment.get("method", "—")).title())
+        return [
+            self._text(payment.get("transaction_reference") or f"PAY-{payment.get('id')}", bold=True, color=self.c["primary"]),
+            ft.Column(spacing=1, controls=[
+                self._text(f"{payment.get('reservation_reference', '—')} · {payment.get('customer_name', 'Guest')}", bold=True),
+                self._text(payment.get("car_name", "—"), size=8.5, muted=True),
+            ]),
+            self._text(method),
+            self._status_pill(str(payment.get("payment_type", "rental"))),
+            self._text(self._date_text(payment.get("paid_at") or payment.get("created_at")), muted=True),
+            self._text(self._money(payment.get("amount")), bold=True),
+            self._status_pill(str(payment.get("status", "paid"))),
+        ]
+
+    def _set_transaction_filter(self, key: str) -> None:
+        self.transaction_filter = key
+        self.refresh()
+
+    def _record_payment_info(self) -> None:
+        from utils.models import PAYMENT_METHODS
+
+        c = self.c
+        self.load_reservations(force=True)
+        eligible = list(self._sorted_reservations())
+        if not eligible:
+            self.show_message("No reservations available to record a payment against.")
+            return
+        res_drop = ft.Dropdown(
+            label="Reservation",
+            value=str(eligible[0]["id"]),
+            options=[
+                ft.dropdown.Option(
+                    str(r["id"]),
+                    f"{r.get('reference', '')} · {self._customer_name(r)} (Bal: {self._money(r.get('balance_due', 0))})",
+                )
+                for r in eligible
+            ],
+            text_size=12, height=52, border=ft.InputBorder.NONE, border_radius=8, filled=True, fill_color=c["soft"],
+        )
+        type_drop = ft.Dropdown(
+            label="Transaction type",
+            value="rental",
+            options=[
+                ft.dropdown.Option("rental", "Rental payment"),
+                ft.dropdown.Option("deposit", "Security deposit"),
+                ft.dropdown.Option("late_fee", "Late fee"),
+                ft.dropdown.Option("damage_fee", "Damage / fuel fee"),
+                ft.dropdown.Option("refund", "Refund"),
+            ],
+            text_size=12, height=52, border=ft.InputBorder.NONE, border_radius=8, filled=True, fill_color=c["soft"],
+        )
+        method_drop = ft.Dropdown(
+            label="Payment method",
+            value="gcash",
+            options=[ft.dropdown.Option(k, lbl) for k, lbl in PAYMENT_METHODS],
+            text_size=12, height=52, border=ft.InputBorder.NONE, border_radius=8, filled=True, fill_color=c["soft"],
+        )
+        amount_field = self._field("Amount (PHP)", str(money_value(eligible[0].get("balance_due") or 0)))
+        ref_field = self._field("Reference no. (optional, e.g. GCash ref)", "")
+        notes_field = self._field("Notes (optional)", "")
+
+        def submit(_e: ft.ControlEvent) -> None:
+            try:
+                amount = parse_money_input(amount_field.value)
+                if amount is None:
+                    raise ValueError
+            except ValueError:
+                self.show_message("Enter a valid numeric amount.")
+                return
+            if amount <= 0:
+                self.show_message("Amount must be greater than zero.")
+                return
+            try:
+                self.api.create_payment({
+                    "reservation_id": int(res_drop.value or eligible[0]["id"]),
+                    "amount": amount,
+                    "method": method_drop.value or "cash",
+                    "payment_type": type_drop.value or "rental",
+                    "transaction_reference": (ref_field.value or "").strip() or None,
+                    "notes": (notes_field.value or "").strip() or None,
+                })
+            except ApiError as exc:
+                self.show_message(str(exc))
+                return
+            self.page.pop_dialog()
+            self.load_payments(force=True)
+            self.load_payment_summary(force=True)
+            self.load_reservations(force=True)
+            self.show_message("Payment transaction recorded.")
+            self.refresh()
+
+        self._form_dialog(
+            icon=ft.Icons.PAYMENTS_OUTLINED,
+            title="Record payment",
+            subtitle="Log a rental payment, deposit, fee or refund.",
+            sections=[
+                self._form_section("Reservation", [res_drop], ft.Icons.RECEIPT_LONG_OUTLINED),
+                self._form_section("Payment details", [
+                    self._form_row(type_drop, method_drop),
+                    self._form_row(amount_field, ref_field),
+                    notes_field,
+                ], ft.Icons.PAYMENTS_OUTLINED),
+            ],
+            submit_label="Record transaction",
+            submit=submit,
+            width=500,
+        )
 
     # ---------- rental history ----------
 

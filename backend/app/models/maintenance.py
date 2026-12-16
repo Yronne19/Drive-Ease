@@ -21,6 +21,8 @@ class MaintenanceRecord(Base):
         Integer, ForeignKey("cars.id"), nullable=False, index=True
     )
     title: Mapped[str] = mapped_column(String(120), nullable=False)
+    # How many units of the car model are in service under this record.
+    quantity: Mapped[int] = mapped_column(Integer, default=1, nullable=False)
     description: Mapped[str | None] = mapped_column(String(500), nullable=True)
     cost: Mapped[int] = mapped_column(MoneyType(12, 2), default=0, nullable=False)
     status: Mapped[str] = mapped_column(String(20), default="open", nullable=False)

@@ -13,6 +13,7 @@ import flet as ft
 
 from pages.console_page import ConsoleShell
 from services.api_client import ApiError
+from utils.formatters import money_value, parse_money_input
 
 
 class StaffDashboard(ConsoleShell):
@@ -25,6 +26,7 @@ class StaffDashboard(ConsoleShell):
         ("checkin", "Check-in & returns", ft.Icons.LOGIN),
         ("fleet", "Fleet availability", ft.Icons.DIRECTIONS_CAR_FILLED),
         ("browse", "Browse cars", ft.Icons.SEARCH),
+        ("transactions", "Transactions", ft.Icons.PAYMENTS),
         ("history", "Rental history", ft.Icons.HISTORY),
         ("team", "Team & access", ft.Icons.GROUP),
         ("settings", "Settings", ft.Icons.SETTINGS_OUTLINED),
@@ -37,6 +39,7 @@ class StaffDashboard(ConsoleShell):
             "checkin": self.checkin,
             "fleet": self.fleet_screen,
             "browse": self.browse_screen,
+            "transactions": self.transactions,
             "history": self.history,
             "team": self.team_screen,
             "settings": self.settings,
@@ -261,13 +264,22 @@ class StaffDashboard(ConsoleShell):
         rows = []
         for car in cars:
             available = bool(car.get("is_available", True))
+            total_qty = int(car.get("quantity") or 1)
+            raw_units = car.get("available_units")
+            if raw_units is None:
+                raw_units = total_qty if available else 0
             rows.append([
                 ft.Column(spacing=1, controls=[
                     self._text(f"{car.get('brand', '')} {car.get('model', '')}".strip(), bold=True),
-                    self._text(f"{car.get('category', '—')} · {car.get('transmission', '—')}", size=8.5, muted=True),
+                    self._text(
+                        f"{', '.join(car.get('categories') or [car.get('category', '—')])} · "
+                        f"{car.get('transmission', '—')} · Qty: {total_qty}",
+                        size=8.5, muted=True,
+                    ),
                 ]),
                 self._text(car.get("plate_number", "—")),
                 self._text(f"{self._money(car.get('price_per_day'))} / day"),
+                self._text(f"{max(0, int(raw_units))}/{total_qty}", bold=True),
                 self._status_pill(self._car_status(car)),
                 ft.Switch(
                     value=available,
@@ -284,13 +296,192 @@ class StaffDashboard(ConsoleShell):
                 self._card_title("Vehicles", subtitle="Every change is saved to the backend."),
                 ft.Row(controls=[self._search_box("Search by brand, model or plate", self._set_search)]),
                 self._table(
-                    ("Vehicle", "Plate", "Price / day", "Status", "Available for booking"),
+                    ("Vehicle", "Plate", "Price / day", "Availability", "Status", "Available for booking"),
                     rows,
-                    (16, 10, 10, 9, 12),
+                    (16, 10, 10, 9, 9, 12),
                     empty_text="No vehicles match this search.",
                 ),
             ])),
         ]))
+
+    # ---------- transactions ----------
+
+    def transactions(self) -> None:
+        c = self.c
+        self.load_payments(force=True)
+        summary = self.load_payment_summary(force=True)
+        self.load_reservations(force=True)
+
+        collected = money_value(summary.get("total_collected") or 0)
+        pending = money_value(summary.get("pending_balance") or 0)
+        refunds = money_value(summary.get("total_refunded") or 0)
+        deposits = money_value(summary.get("deposits_held") or 0)
+
+        query = self.search_text.strip().lower()
+        selected = self.transaction_filter
+        items = self.payments
+        if selected != "all":
+            items = [item for item in items if item.get("payment_type") == selected]
+        if query:
+            items = [
+                item for item in items
+                if query in str(item.get("transaction_reference") or "").lower()
+                or query in str(item.get("reservation_reference") or "").lower()
+                or query in str(item.get("customer_name") or "").lower()
+                or query in str(item.get("car_name") or "").lower()
+                or query in str(item.get("method") or "").lower()
+            ]
+        rows = [self._transaction_row(item) for item in items]
+
+        self._mount(self._screen("Transactions", [
+            self._heading(
+                "Transactions",
+                "Payment ledger across Cash, GCash, Maya, Bank Transfer, and Card.",
+                "＋ Record payment",
+                lambda _e: self._record_payment_info(),
+            ),
+            self._metric_cards([
+                ("Total collected", self._money(collected), "Rental & fee payments", c["positive_text"]),
+                ("Pending balances", self._money(pending), "Unpaid active/completed rentals", c["warning_text"]),
+                ("Deposits held", self._money(deposits), "Active refundable deposits", None),
+                ("Refunds issued", self._money(refunds), f"Net revenue: {self._money(summary.get('net_revenue') or 0)}", c["danger_text"]),
+            ]),
+            self._surface(ft.Column(spacing=12, controls=[
+                self._tabs(
+                    (
+                        ("all", "All payments"),
+                        ("rental", "Rental"),
+                        ("deposit", "Deposits"),
+                        ("refund", "Refunds"),
+                    ),
+                    selected,
+                    self._set_transaction_filter,
+                ),
+                ft.Row(controls=[self._search_box("Search by reference, customer, car, or method", self._set_search)]),
+                self._table(
+                    ("Reference", "Booking / Customer", "Method", "Type", "Date", "Amount", "Status"),
+                    rows,
+                    (12, 18, 10, 8, 10, 10, 8),
+                    empty_text="No payment transactions recorded yet.",
+                ),
+            ])),
+        ]))
+
+    def _transaction_row(self, payment: dict[str, Any]) -> list[ft.Control]:
+        method_labels = {
+            "cash": "Cash",
+            "gcash": "GCash",
+            "maya": "Maya",
+            "bank_transfer": "Bank transfer",
+            "card": "Card",
+        }
+        method = method_labels.get(str(payment.get("method", "")), str(payment.get("method", "—")).title())
+        return [
+            self._text(payment.get("transaction_reference") or f"PAY-{payment.get('id')}", bold=True, color=self.c["primary"]),
+            ft.Column(spacing=1, controls=[
+                self._text(f"{payment.get('reservation_reference', '—')} · {payment.get('customer_name', 'Guest')}", bold=True),
+                self._text(payment.get("car_name", "—"), size=8.5, muted=True),
+            ]),
+            self._text(method),
+            self._status_pill(str(payment.get("payment_type", "rental"))),
+            self._text(self._date_text(payment.get("paid_at") or payment.get("created_at")), muted=True),
+            self._text(self._money(payment.get("amount")), bold=True),
+            self._status_pill(str(payment.get("status", "paid"))),
+        ]
+
+    def _set_transaction_filter(self, key: str) -> None:
+        self.transaction_filter = key
+        self.refresh()
+
+    def _record_payment_info(self) -> None:
+        from utils.models import PAYMENT_METHODS
+
+        c = self.c
+        self.load_reservations(force=True)
+        eligible = list(self._sorted_reservations())
+        if not eligible:
+            self.show_message("No reservations available to record a payment against.")
+            return
+        res_drop = ft.Dropdown(
+            label="Reservation",
+            value=str(eligible[0]["id"]),
+            options=[
+                ft.dropdown.Option(
+                    str(r["id"]),
+                    f"{r.get('reference', '')} · {self._customer_name(r)} (Bal: {self._money(r.get('balance_due', 0))})",
+                )
+                for r in eligible
+            ],
+            text_size=12, height=52, border=ft.InputBorder.NONE, border_radius=8, filled=True, fill_color=c["soft"],
+        )
+        type_drop = ft.Dropdown(
+            label="Transaction type",
+            value="rental",
+            options=[
+                ft.dropdown.Option("rental", "Rental payment"),
+                ft.dropdown.Option("deposit", "Security deposit"),
+                ft.dropdown.Option("late_fee", "Late fee"),
+                ft.dropdown.Option("damage_fee", "Damage / fuel fee"),
+                ft.dropdown.Option("refund", "Refund"),
+            ],
+            text_size=12, height=52, border=ft.InputBorder.NONE, border_radius=8, filled=True, fill_color=c["soft"],
+        )
+        method_drop = ft.Dropdown(
+            label="Payment method",
+            value="gcash",
+            options=[ft.dropdown.Option(k, lbl) for k, lbl in PAYMENT_METHODS],
+            text_size=12, height=52, border=ft.InputBorder.NONE, border_radius=8, filled=True, fill_color=c["soft"],
+        )
+        amount_field = self._field("Amount (PHP)", str(money_value(eligible[0].get("balance_due") or 0)))
+        ref_field = self._field("Reference no. (optional, e.g. GCash ref)", "")
+        notes_field = self._field("Notes (optional)", "")
+
+        def submit(_e: ft.ControlEvent) -> None:
+            try:
+                amount = parse_money_input(amount_field.value)
+                if amount is None:
+                    raise ValueError
+            except ValueError:
+                self.show_message("Enter a valid numeric amount.")
+                return
+            if amount <= 0:
+                self.show_message("Amount must be greater than zero.")
+                return
+            try:
+                self.api.create_payment({
+                    "reservation_id": int(res_drop.value or eligible[0]["id"]),
+                    "amount": amount,
+                    "method": method_drop.value or "cash",
+                    "payment_type": type_drop.value or "rental",
+                    "transaction_reference": (ref_field.value or "").strip() or None,
+                    "notes": (notes_field.value or "").strip() or None,
+                })
+            except ApiError as exc:
+                self.show_message(str(exc))
+                return
+            self.page.pop_dialog()
+            self.load_payments(force=True)
+            self.load_payment_summary(force=True)
+            self.load_reservations(force=True)
+            self.show_message("Payment transaction recorded.")
+            self.refresh()
+
+        self._form_dialog(
+            icon=ft.Icons.PAYMENTS_OUTLINED,
+            title="Record payment",
+            subtitle="Log a rental payment, deposit, fee or refund.",
+            sections=[
+                self._form_section("Reservation", [res_drop], ft.Icons.RECEIPT_LONG_OUTLINED),
+                self._form_section("Payment details", [
+                    self._form_row(type_drop, method_drop),
+                    self._form_row(amount_field, ref_field),
+                    notes_field,
+                ], ft.Icons.PAYMENTS_OUTLINED),
+            ],
+            submit_label="Record transaction",
+            submit=submit,
+            width=500,
+        )
 
     # ---------- team & access (password reset only) ----------
 

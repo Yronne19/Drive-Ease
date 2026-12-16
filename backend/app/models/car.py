@@ -1,7 +1,7 @@
 # datetime is used for the "created_at" column type.
 import datetime
 # The column types we need, plus func for the database-side "now()" default.
-from sqlalchemy import Boolean, DateTime, Float, Integer, String, func
+from sqlalchemy import JSON, Boolean, DateTime, Float, Integer, String, func
 # Mapped / mapped_column give us typed columns (SQLAlchemy 2.0 style).
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -39,6 +39,13 @@ class Car(Base):
     price_per_day: Mapped[int] = mapped_column(MoneyType(10, 2), nullable=False)
 
     category: Mapped[str] = mapped_column(String(30), default="Sedan", nullable=False)
+    # Every category this car belongs to, for example ["Hatchback", "Economy"].
+    categories: Mapped[list[str]] = mapped_column(JSON, default=list, nullable=False)
+    # How many units of this car model are in the fleet.
+    quantity: Mapped[int] = mapped_column(Integer, default=1, nullable=False)
+    # One plate number for each unit of this model. The first matches
+    # plate_number, which stays as the main (primary) plate.
+    plate_numbers: Mapped[list[str]] = mapped_column(JSON, default=list, nullable=False)
     transmission: Mapped[str] = mapped_column(String(30), default="Automatic", nullable=False)
     seats: Mapped[int] = mapped_column(Integer, default=5, nullable=False)
     rating: Mapped[float] = mapped_column(Float, default=0, nullable=False)

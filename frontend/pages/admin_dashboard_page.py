@@ -15,6 +15,7 @@ import flet as ft
 
 from components.browser import CarBrowser
 from components.datetime_fields import DateField, TimeField
+from components.reservation_form import license_error, phone_error
 from pages.console_page import ConsoleShell
 from services.api_client import ApiError
 from utils.formatters import money_value, parse_money_input
@@ -202,7 +203,7 @@ class AdminDashboard(ConsoleShell):
 
         # ----- customer details: existing account or walk-in guest -----
         first_customer = customers[0] if customers else {}
-        existing_license = self._field(
+        existing_license, existing_license_error = self._license_field(
             "Driver's license no. (LTO)", str(first_customer.get("license_number") or "")
         )
         customer_drop = self._booking_dropdown(
@@ -221,14 +222,15 @@ class AdminDashboard(ConsoleShell):
                 first_customer,
             )
             customer_drop.value = str(chosen.get("id", ""))
-            existing_license.value = str(chosen.get("license_number") or "")
+            existing_license.value = self._display_license(str(chosen.get("license_number") or ""))
+            existing_license_error.value = ""
             self.page.update()
 
         customer_drop.on_select = sync_customer_license
 
         guest_name = self._field("Full name", "")
-        guest_phone = self._field("Mobile number", "")
-        guest_license = self._field("Driver's license no. (LTO)", "")
+        guest_phone, guest_phone_error = self._phone_field("Mobile number")
+        guest_license, guest_license_error = self._license_field("Driver's license no. (LTO)")
 
         default_mode = "existing" if customers else "walkin"
         mode_group = ft.RadioGroup(
@@ -240,11 +242,14 @@ class AdminDashboard(ConsoleShell):
         )
         existing_block = ft.Column(spacing=10, visible=default_mode == "existing", controls=[
             customer_drop,
-            existing_license,
+            ft.Column(spacing=3, controls=[existing_license, existing_license_error]),
         ])
         guest_block = ft.Column(spacing=10, visible=default_mode == "walkin", controls=[
-            self._form_row(guest_name, guest_phone),
-            guest_license,
+            self._form_row(
+                guest_name,
+                ft.Column(spacing=3, controls=[guest_phone, guest_phone_error]),
+            ),
+            ft.Column(spacing=3, controls=[guest_license, guest_license_error]),
             ft.Container(
                 padding=10,
                 bgcolor=self.c["soft"],
@@ -278,6 +283,21 @@ class AdminDashboard(ConsoleShell):
             ],
             str(default_car_id),
         )
+        qty_drop = self._booking_dropdown("Quantity", [], "1")
+
+        def sync_qty(event: ft.ControlEvent | None = None) -> None:
+            chosen = getattr(event, "data", None) or car_drop.value
+            chosen_car = next(
+                (car for car in available_cars if str(car.get("id")) == str(chosen)),
+                available_cars[0],
+            )
+            top = max(1, int(chosen_car.get("available_units") or chosen_car.get("quantity") or 1))
+            qty_drop.options = [ft.dropdown.Option(str(n)) for n in range(1, top + 1)]
+            qty_drop.value = "1"
+            self.page.update()
+
+        car_drop.on_select = sync_qty
+        sync_qty()
         today = datetime.date.today()
         start_field = DateField(
             self.c, "Pick-up date", today.isoformat(),
@@ -304,8 +324,13 @@ class AdminDashboard(ConsoleShell):
             if not start or not end:
                 self.show_message("Enter the pick-up and return dates (YYYY-MM-DD).")
                 return
+            try:
+                chosen_quantity = max(1, int(qty_drop.value or 1))
+            except (TypeError, ValueError):
+                chosen_quantity = 1
             payload: dict[str, Any] = {
                 "car_id": int(car_drop.value or available_cars[0]["id"]),
+                "quantity": chosen_quantity,
                 "start_date": start,
                 "end_date": end,
                 "pickup_time": (start_time.value or "").strip() or None,
@@ -319,8 +344,10 @@ class AdminDashboard(ConsoleShell):
                     first_customer,
                 )
                 license_no = (existing_license.value or "").strip().upper()
-                if len(license_no) < 4:
-                    self.show_message("Enter the driver's license number (min 4 characters).")
+                lic_err = license_error(license_no)
+                existing_license_error.value = lic_err or ""
+                if lic_err:
+                    self.page.update()
                     return
                 payload.update(
                     customer_id=int(chosen["id"]),
@@ -330,17 +357,19 @@ class AdminDashboard(ConsoleShell):
                 )
             else:
                 name = (guest_name.value or "").strip()
-                phone = (guest_phone.value or "").strip()
+                digits = "".join(ch for ch in (guest_phone.value or "") if ch.isdigit())[:9]
+                phone = f"+639{digits}" if digits else ""
                 license_no = (guest_license.value or "").strip().upper()
-                digits = "".join(ch for ch in phone if ch.isdigit())
+                phone_err = phone_error(phone)
+                lic_err = license_error(license_no)
+                guest_phone_error.value = phone_err or ""
+                guest_license_error.value = lic_err or ""
                 if len(name) < 2:
                     self.show_message("Enter the walk-in customer's full name.")
+                    self.page.update()
                     return
-                if len(digits) < 7:
-                    self.show_message("Enter a valid mobile number for the walk-in customer.")
-                    return
-                if len(license_no) < 4:
-                    self.show_message("Enter the driver's license number (min 4 characters).")
+                if phone_err or lic_err:
+                    self.page.update()
                     return
                 payload.update(
                     walk_in=True,
@@ -368,6 +397,7 @@ class AdminDashboard(ConsoleShell):
                 self._form_section("Customer", [mode_group, existing_block, guest_block], ft.Icons.PERSON_OUTLINE),
                 self._form_section("Vehicle & schedule", [
                     car_drop,
+                    qty_drop,
                     self._form_row(start_field, end_field),
                     self._form_row(start_time, end_time),
                 ], ft.Icons.DIRECTIONS_CAR_OUTLINED),
@@ -433,6 +463,7 @@ class AdminDashboard(ConsoleShell):
             or query in str(car.get("brand", "")).lower()
             or query in str(car.get("model", "")).lower()
             or query in str(car.get("plate_number", "")).lower()
+            or query in " ".join(str(p) for p in (car.get("plate_numbers") or [])).lower()
         ]
         rows = [self._car_row(car) for car in cars]
         maint_rows = [self._maintenance_row(rec) for rec in self.maintenance_records[:12]]
@@ -453,9 +484,9 @@ class AdminDashboard(ConsoleShell):
                 self._card_title("Vehicles", subtitle="Every change is saved to the backend."),
                 ft.Row(controls=[self._search_box("Search by brand, model or plate", self._set_search)]),
                 self._table(
-                    ("Vehicle", "Plate", "Category", "Price / day", "Availability", "Actions"),
+                    ("Vehicle", "Plate", "Categories", "Price / day", "Qty", "Availability", "Actions"),
                     rows,
-                    (14, 9, 9, 10, 10, 18),
+                    (14, 8, 13, 9, 5, 10, 16),
                     empty_text="No vehicles match this search.",
                 ),
             ])),
@@ -470,25 +501,43 @@ class AdminDashboard(ConsoleShell):
             ])),
         ]))
 
+    def _availability_label(self, car: dict[str, Any]) -> str:
+        total = int(car.get("quantity") or 1)
+        raw = car.get("available_units")
+        if raw is None:
+            raw = total if car.get("is_available", True) else 0
+        return f"{max(0, int(raw))}/{total}"
+
+    @staticmethod
+    def _plates_label(car: dict[str, Any]) -> str:
+        plates = [str(p).strip() for p in (car.get("plate_numbers") or []) if str(p).strip()]
+        if not plates and car.get("plate_number"):
+            plates = [str(car.get("plate_number"))]
+        return ", ".join(plates) or "—"
+
     def _car_row(self, car: dict[str, Any]) -> list[ft.Control]:
         c = self.c
         name = f"{car.get('brand', '')} {car.get('model', '')}".strip()
-        available = bool(car.get("is_available", True))
+        available = self._car_status(car) == "available"
         return [
             ft.Column(spacing=1, controls=[
                 self._text(name, bold=True),
                 self._text(f"{car.get('year', '—')} · {car.get('transmission', '—')} · {car.get('seats', 0)} seats", size=8.5, muted=True),
             ]),
-            self._text(car.get("plate_number", "—")),
-            self._text(car.get("category", "—")),
+            self._text(self._plates_label(car)),
+            self._text(", ".join(car.get("categories") or [car.get("category", "—")])),
             self._text(f"{self._money(car.get('price_per_day'))} / day"),
-            ft.Row(spacing=6, controls=[
-                ft.Switch(
-                    value=available,
-                    active_color=c["primary"],
-                    on_change=lambda e, item=car: self._toggle_car(item, e),
-                ),
-                self._status_pill(self._car_status(car)),
+            self._text(str(car.get("quantity", 1))),
+            ft.Column(spacing=3, controls=[
+                self._text(self._availability_label(car), bold=True),
+                ft.Row(spacing=6, controls=[
+                    ft.Switch(
+                        value=bool(car.get("is_available", True)),
+                        active_color=c["primary"],
+                        on_change=lambda e, item=car: self._toggle_car(item, e),
+                    ),
+                    self._status_pill(self._car_status(car)),
+                ]),
             ]),
             ft.Row(spacing=2, controls=[
                 ft.TextButton(
@@ -516,13 +565,65 @@ class AdminDashboard(ConsoleShell):
         c = self.c
         car = car or {}
         title = "Edit vehicle" if car else "Add vehicle"
+        initial_quantity = max(1, int(car.get("quantity", 1) or 1))
+        existing_plates = [str(plate or "") for plate in (car.get("plate_numbers") or [])]
+        if not existing_plates and car.get("plate_number"):
+            existing_plates = [str(car.get("plate_number"))]
+        plate_state: dict[str, Any] = {"fields": [], "values": existing_plates}
+        plate_box = ft.Column(spacing=6, controls=[])
         fields = {
             "brand": self._field("Brand", str(car.get("brand", ""))),
             "model": self._field("Model", str(car.get("model", ""))),
             "year": self._field("Year", str(car.get("year", datetime.date.today().year))),
-            "plate_number": self._field("Plate number", str(car.get("plate_number", ""))),
             "price_per_day": self._field("Price per day (PHP)", str(car.get("price_per_day", ""))),
             "seats": self._field("Seats", str(car.get("seats", 5))),
+            "quantity": self._field("Quantity (units of this model)", str(initial_quantity)),
+        }
+
+        def rebuild_plate_fields(_event: ft.ControlEvent | None = None) -> None:
+            """Show one plate number field for each unit of this model."""
+            current = [str(field.value or "") for field in plate_state["fields"]]
+            if current:
+                plate_state["values"] = current
+            try:
+                count = int(fields["quantity"].value or 1)
+            except (TypeError, ValueError):
+                count = initial_quantity
+            count = max(1, min(20, count))
+            values = list(plate_state["values"])
+            new_fields: list[ft.TextField] = []
+            for index in range(count):
+                value = values[index] if index < len(values) else ""
+                label = f"Plate number {index + 1}" + (" (main)" if index == 0 else "")
+                new_fields.append(self._field(label, value))
+            plate_state["fields"] = new_fields
+            plate_box.controls = [
+                *new_fields,
+                ft.Text(
+                    "Each unit of this model needs its own plate number. All plates must be unique.",
+                    size=9,
+                    color=c["muted"],
+                ),
+            ]
+            try:
+                if plate_box.page is not None:
+                    plate_box.update()
+            except RuntimeError:
+                pass
+
+        fields["quantity"].on_change = rebuild_plate_fields
+        rebuild_plate_fields()
+        existing_categories = list(
+            car.get("categories") or ([car.get("category")] if car.get("category") else [])
+        )
+        primary_category = str(car.get("category", CAR_CATEGORIES[0]))
+        extra_categories = {
+            item: ft.Checkbox(
+                label=item,
+                value=item in existing_categories and item != primary_category,
+            )
+            for item in CAR_CATEGORIES
+            if item != primary_category
         }
         category = ft.Dropdown(
             label="Category",
@@ -547,80 +648,125 @@ class AdminDashboard(ConsoleShell):
             filled=True,
             fill_color=c["soft"],
         )
-        image_state: dict[str, Any] = {"files": []}
-        existing_url = self.api.resolve_image_url(car.get("image_url")) if car else None
-        photo_preview = ft.Container(
-            height=150,
-            border_radius=10,
-            bgcolor=c["soft"],
-            alignment=ft.Alignment(0, 0),
-            clip_behavior=ft.ClipBehavior.ANTI_ALIAS,
-            content=(
-                ft.Image(src=existing_url, fit=ft.BoxFit.COVER, expand=True)
-                if existing_url
-                else ft.Icon(ft.Icons.ADD_PHOTO_ALTERNATE_OUTLINED, size=42, color=c["muted"])
-            ),
+        photo_slots = (
+            ("main", "Main photo"),
+            ("front", "Front photo"),
+            ("side", "Side photo"),
+            ("trunk", "Trunk photo"),
+            ("interior", "Interior photo"),
         )
-        photo_label = ft.Text(
-            "Current photo" if existing_url else "No photo yet. Add a photo for the browse-cars page.",
-            size=10,
-            color=c["muted"],
-        )
-
-        async def pick_photo(_e: ft.ControlEvent) -> None:
-            files = await self.car_image_picker.pick_files(
-                dialog_title="Choose vehicle photos (front, side, rear, trunk, interior...)",
-                file_type=ft.FilePickerFileType.CUSTOM,
-                allowed_extensions=["png", "jpg", "jpeg", "webp"],
-                allow_multiple=True,
-                with_data=True,
-                compression_quality=85,
+        image_state: dict[str, Any] = {"files": {}}
+        gallery = {
+            str(item.get("label", "")).strip().lower(): item.get("url")
+            for item in (car.get("image_gallery") or [])
+            if isinstance(item, dict)
+        }
+        existing_main = self.api.resolve_image_url(car.get("image_url")) if car else None
+        photo_cards: list[ft.Control] = []
+        for key, label in photo_slots:
+            existing_for_slot = None
+            if key == "main":
+                existing_for_slot = existing_main
+            elif gallery.get(key) or gallery.get(label.lower()):
+                existing_for_slot = self.api.resolve_image_url(
+                    gallery.get(key) or gallery.get(label.lower())
+                )
+            preview = ft.Container(
+                height=86,
+                border_radius=8,
+                bgcolor=c["soft"],
+                alignment=ft.Alignment(0, 0),
+                clip_behavior=ft.ClipBehavior.ANTI_ALIAS,
+                content=(
+                    ft.Image(src=existing_for_slot, fit=ft.BoxFit.COVER, expand=True)
+                    if existing_for_slot
+                    else ft.Icon(ft.Icons.ADD_PHOTO_ALTERNATE_OUTLINED, size=26, color=c["muted"])
+                ),
             )
-            if not files:
-                return
-            selected = []
-            for image in files:
+            choose_label = ft.Text(
+                "Change" if existing_for_slot else "Choose", size=9, color=c["primary"],
+                weight=ft.FontWeight.W_600,
+            )
+
+            async def pick_photo(
+                _e: ft.ControlEvent, slot_key: str = key, slot_label: str = label,
+                slot_preview: ft.Container = preview, slot_button: ft.Text = choose_label,
+            ) -> None:
+                files = await self.car_image_picker.pick_files(
+                    dialog_title=f"Choose {slot_label.lower()}",
+                    file_type=ft.FilePickerFileType.CUSTOM,
+                    allowed_extensions=["png", "jpg", "jpeg", "webp"],
+                    allow_multiple=False,
+                    with_data=True,
+                    compression_quality=85,
+                )
+                if not files:
+                    return
+                image = files[0]
                 if image.size > 5 * 1024 * 1024:
-                    self.show_message(f"{image.name} is larger than 5 MB. Choose smaller images.")
+                    self.show_message(f"{image.name} is larger than 5 MB. Choose a smaller image.")
                     return
                 if not image.bytes:
                     self.show_message(f"The selected image {image.name} could not be read.")
                     return
-                selected.append({"name": image.name, "bytes": image.bytes})
-            image_state["files"] = selected
-            photo_preview.content = ft.Image(
-                src=selected[0]["bytes"], fit=ft.BoxFit.CONTAIN, expand=True
+                image_state["files"][slot_key] = {"name": image.name, "bytes": image.bytes}
+                slot_preview.content = ft.Image(
+                    src=image.bytes, fit=ft.BoxFit.COVER, expand=True
+                )
+                slot_button.value = "Change"
+                self.page.update()
+
+            photo_cards.append(
+                ft.Container(
+                    col={"xs": 12, "sm": 6},
+                    padding=8,
+                    bgcolor=c["card"],
+                    border=ft.Border.all(1, c["border"]),
+                    border_radius=10,
+                    content=ft.Column(spacing=6, controls=[
+                        preview,
+                        ft.Row(spacing=6, vertical_alignment=ft.CrossAxisAlignment.CENTER, controls=[
+                            ft.Text(label, size=10, color=c["text"], expand=True,
+                                    weight=ft.FontWeight.W_600),
+                            ft.TextButton(
+                                content=choose_label,
+                                height=24,
+                                on_click=pick_photo,
+                                style=ft.ButtonStyle(padding=ft.Padding.symmetric(horizontal=4)),
+                            ),
+                        ]),
+                    ]),
+                )
             )
-            photo_label.value = f"{len(selected)} photo(s) selected: " + ", ".join(
-                item["name"] for item in selected[:3]
-            ) + (" …" if len(selected) > 3 else "") + " (uploads when you save)"
-            self.page.update()
+        photos_grid = ft.ResponsiveRow(spacing=8, run_spacing=8, controls=photo_cards)
 
         self._form_dialog(
             icon=ft.Icons.DIRECTIONS_CAR_FILLED if car else ft.Icons.ADD_CIRCLE_OUTLINE,
             title=title,
             subtitle="Photo, details and daily rate for the browse-cars page.",
             sections=[
-                self._form_section("Photo", [
-                    photo_preview,
-                    ft.Row(spacing=10, vertical_alignment=ft.CrossAxisAlignment.CENTER, controls=[
-                        ft.OutlinedButton(
-                            "Choose photo" if not existing_url else "Change photo",
-                            icon=ft.Icons.UPLOAD_FILE,
-                            on_click=pick_photo,
-                        ),
-                        ft.Container(expand=True, content=photo_label),
-                    ]),
+                self._form_section("Photos", [
+                    photos_grid,
+                    ft.Text(
+                        "Add a main, front, side, trunk and interior photo. Photos upload when you save.",
+                        size=9, color=c["muted"],
+                    ),
                 ], ft.Icons.PHOTO_CAMERA_OUTLINED),
                 self._form_section("Vehicle details", [
                     self._form_row(fields["brand"], fields["model"]),
                     self._form_row(fields["year"], fields["seats"]),
-                    self._form_row(fields["plate_number"]),
+                    fields["quantity"],
+                    plate_box,
                 ], ft.Icons.DIRECTIONS_CAR_OUTLINED),
                 self._form_section("Pricing & type", [
                     self._form_row(fields["price_per_day"], category),
+                    ft.Text(
+                        "Extra categories (cars under ₱2,500 and the most comfortable cars get their categories automatically):",
+                        size=9,
+                        color=c["muted"],
+                    ),
+                    ft.Row(spacing=10, run_spacing=4, wrap=True, controls=list(extra_categories.values())),
                     transmission,
-                    ft.Text("The plate number must be unique in the fleet.", size=9, color=c["muted"]),
                     ft.Text(
                         "Tip: name photos with their angle (front, side, rear, trunk, interior, dashboard) for automatic gallery labels.",
                         size=9, color=c["muted"],
@@ -628,7 +774,9 @@ class AdminDashboard(ConsoleShell):
                 ], ft.Icons.PAYMENTS_OUTLINED),
             ],
             submit_label="Save vehicle",
-            submit=lambda _e: self._save_car(car or None, fields, category, transmission, image_state),
+            submit=lambda _e: self._save_car(
+                car or None, fields, category, transmission, image_state, extra_categories, plate_state
+            ),
             width=500,
         )
 
@@ -639,36 +787,53 @@ class AdminDashboard(ConsoleShell):
         category: ft.Dropdown,
         transmission: ft.Dropdown,
         image_state: dict[str, Any] | None = None,
+        extra_categories: dict[str, ft.Checkbox] | None = None,
+        plate_state: dict[str, Any] | None = None,
     ) -> None:
         brand = (fields["brand"].value or "").strip()
         model = (fields["model"].value or "").strip()
-        plate = (fields["plate_number"].value or "").strip().upper()
-        if len(brand) < 2 or not model or len(plate) < 3:
-            self.show_message("Enter a brand, a model and a plate number.")
+        if len(brand) < 2 or not model:
+            self.show_message("Enter a brand and a model.")
             return
         try:
             year = int(fields["year"].value or 0)
             seats = int(fields["seats"].value or 0)
+            quantity = int(fields["quantity"].value or 0)
             price = parse_money_input(fields["price_per_day"].value)
             if price is None:
                 raise ValueError
         except ValueError:
-            self.show_message("Year, seats and price must be numbers.")
+            self.show_message("Year, seats, quantity and price must be numbers.")
             return
-        if year < 1990 or price <= 0 or seats < 1:
-            self.show_message("Check the year, seats and daily price.")
+        if year < 1990 or price <= 0 or seats < 1 or quantity < 1:
+            self.show_message("Check the year, seats, quantity and daily price.")
             return
+        plate_fields = (plate_state or {}).get("fields", [])
+        plates = [str(field.value or "").strip().upper() for field in plate_fields]
+        if len(plates) != quantity or any(len(plate) < 3 for plate in plates):
+            self.show_message(f"Enter one plate number for each of the {quantity} unit(s).")
+            return
+        if len(set(plates)) != len(plates):
+            self.show_message("Each unit needs its own unique plate number.")
+            return
+        plate = plates[0]
         payload = {
             "brand": brand,
             "model": model,
             "year": year,
             "plate_number": plate,
+            "plate_numbers": plates,
             "price_per_day": price,
             "category": category.value or CAR_CATEGORIES[0],
+            "categories": [
+                name for name, box in (extra_categories or {}).items() if box.value
+            ],
+            "quantity": quantity,
             "transmission": transmission.value or TRANSMISSIONS[0],
             "seats": seats,
-            "is_available": bool(car.get("is_available", True)) if car else True,
         }
+        if not car:
+            payload["is_available"] = True
         try:
             if car:
                 saved = self.api.update_car(int(car["id"]), payload)
@@ -677,24 +842,16 @@ class AdminDashboard(ConsoleShell):
         except ApiError as exc:
             self.show_message(str(exc))
             return
-        selected_photos = (image_state or {}).get("files", [])
+        selected_photos = (image_state or {}).get("files", {})
         if selected_photos:
             try:
-                for photo in selected_photos:
-                    filename = str(photo.get("name") or "photo.jpg")
-                    stem = Path(filename).stem.strip().lower()
-                    normalized = stem.replace("-", "_").replace(" ", "_")
-                    angle_aliases = (
-                        "front_left", "front_right", "front", "left_side", "right_side",
-                        "left", "right", "side", "rear", "back", "trunk",
-                        "interior", "dashboard", "engine", "main", "cover",
-                    )
-                    category_name = next(
-                        (angle for angle in angle_aliases if normalized.endswith(angle)),
-                        normalized or "photo",
-                    )
+                for slot_key in ("main", "front", "side", "trunk", "interior"):
+                    photo = selected_photos.get(slot_key) if isinstance(selected_photos, dict) else None
+                    if not photo:
+                        continue
+                    filename = str(photo.get("name") or f"{slot_key}.jpg")
                     self.api.upload_car_gallery_image(
-                        int(saved["id"]), filename, photo["bytes"], category_name
+                        int(saved["id"]), filename, photo["bytes"], slot_key
                     )
             except ApiError as exc:
                 self.page.pop_dialog()
@@ -730,6 +887,7 @@ class AdminDashboard(ConsoleShell):
                 on_change=self._render_browse,
                 on_reset=self._reset_browse,
                 on_book=self._browse_book,
+                bookable=False,
                 resolve_image_url=self.api.resolve_image_url,
                 format_price=self._money,
             ).build(),
@@ -781,7 +939,11 @@ class AdminDashboard(ConsoleShell):
     def _maintenance_row(self, record: dict[str, Any]) -> list[ft.Control]:
         c = self.c
         car = record.get("car") or {}
-        car_label = f"{car.get('brand', '')} {car.get('model', '')} ({car.get('plate_number', '')})".strip()
+        units = max(1, int(record.get("quantity") or 1))
+        car_label = (
+            f"{car.get('brand', '')} {car.get('model', '')} ({car.get('plate_number', '')})"
+            f" · {units} unit(s)"
+        ).strip()
         status = str(record.get("status", "open"))
         actions: list[ft.Control] = []
         if status != "completed":
@@ -804,55 +966,89 @@ class AdminDashboard(ConsoleShell):
 
     def _maintenance_dialog(self, car: dict[str, Any]) -> None:
         c = self.c
+        total_units = max(1, int(car.get("quantity") or 1))
+        car_id = int(car["id"])
+        in_service = sum(
+            max(1, int(rec.get("quantity") or 1))
+            for rec in self.maintenance_records
+            if int(rec.get("car_id") or 0) == car_id
+            and str(rec.get("status", "")).lower() != "completed"
+        )
+        if car.get("available_units") is not None:
+            max_units = max(0, int(car.get("available_units") or 0))
+        else:
+            on_rent = int(car.get("rented_units") or 0)
+            max_units = max(0, total_units - in_service - on_rent)
+        if max_units <= 0:
+            self.show_message("All units of this car are on rent or already in service.")
+            return
         title_field = self._field("Service title (e.g. PMS / Tire change)", "")
+        qty_field = self._field(f"Units to service (1 to {max_units})", "1")
         desc_field = self._field("Notes / scope of work", "")
         cost_field = self._field("Estimated cost (PHP)", "0.00")
+        error_text = ft.Text("", size=10, color=c["danger_text"])
+
+        def fail(message: str) -> None:
+            error_text.value = message
+            self.page.update()
 
         def submit(_e: ft.ControlEvent) -> None:
             title = (title_field.value or "").strip()
             if len(title) < 2:
-                self.show_message("Enter a service title.")
+                fail("Enter a service title.")
+                return
+            try:
+                units = int(qty_field.value or 0)
+            except (TypeError, ValueError):
+                fail("Units to service must be a whole number.")
+                return
+            if units < 1 or units > max_units:
+                fail(f"Enter between 1 and {max_units} unit(s) to service.")
                 return
             try:
                 cost = parse_money_input(cost_field.value)
                 if cost is None:
                     raise ValueError
             except ValueError:
-                self.show_message("Cost must be a valid number.")
+                fail("Cost must be a valid number.")
                 return
             try:
                 self.api.create_maintenance({
-                    "car_id": int(car["id"]),
+                    "car_id": car_id,
                     "title": title,
+                    "quantity": units,
                     "description": (desc_field.value or "").strip() or None,
                     "cost": max(0, cost),
                     "status": "in_progress",
                 })
             except ApiError as exc:
-                self.show_message(str(exc))
+                fail(str(exc))
                 return
             self.page.pop_dialog()
             self.load_cars(force=True)
             self.load_maintenance(force=True)
-            self.show_message("Maintenance record opened; vehicle marked unavailable.")
+            self.show_message(f"{units} unit(s) marked as in service.")
             self.refresh()
 
         self._form_dialog(
             icon=ft.Icons.BUILD_OUTLINED,
             title="Log maintenance",
-            subtitle=f"{car.get('brand', '')} {car.get('model', '')} · {car.get('plate_number', '')}",
+            subtitle=f"{car.get('brand', '')} {car.get('model', '')} · {car.get('plate_number', '')} · {in_service}/{total_units} in service",
             sections=[
                 self._form_section("Service", [
                     title_field,
+                    qty_field,
                     cost_field,
                     desc_field,
+                    error_text,
                 ], ft.Icons.HANDYMAN_OUTLINED),
                 ft.Container(
                     padding=10,
                     bgcolor=self.c["soft"],
                     border_radius=8,
                     content=ft.Text(
-                        "Opening maintenance marks this vehicle as Maintenance and blocks new bookings.",
+                        f"Choose how many of the {total_units} unit(s) to service. "
+                        "Units on rent or in service cannot be booked.",
                         size=9.5,
                         color=self.c["muted"],
                     ),

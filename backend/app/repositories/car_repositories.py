@@ -1,6 +1,6 @@
 import datetime
 
-from sqlalchemy import exists, select
+from sqlalchemy import String, cast, exists, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.car import Car
@@ -24,7 +24,10 @@ class CarRepository:
         if search:
             term = f"%{search.strip()}%"
             statement = statement.where(
-                Car.brand.ilike(term) | Car.model.ilike(term) | Car.category.ilike(term)
+                Car.brand.ilike(term)
+                | Car.model.ilike(term)
+                | Car.category.ilike(term)
+                | cast(Car.categories, String).ilike(term)
             )
         if available_from and available_to:
             from app.models.reservation import Reservation
@@ -44,6 +47,31 @@ class CarRepository:
 
     async def get_by_plate(self, db: AsyncSession, plate_number: str) -> Car | None:
         return await db.scalar(select(Car).where(Car.plate_number == plate_number))
+
+    async def plates_in_use(
+        self,
+        db: AsyncSession,
+        plates: list[str],
+        exclude_id: int | None = None,
+    ) -> list[str]:
+        """Return the plates that already belong to another car."""
+        wanted = {str(plate).strip().upper() for plate in plates if str(plate).strip()}
+        if not wanted:
+            return []
+        statement = select(Car)
+        if exclude_id is not None:
+            statement = statement.where(Car.id != exclude_id)
+        cars = (await db.scalars(statement)).all()
+        found: set[str] = set()
+        for car in cars:
+            known = {str(car.plate_number or "").strip().upper()}
+            known.update(
+                str(plate).strip().upper()
+                for plate in (car.plate_numbers or [])
+                if str(plate).strip()
+            )
+            found.update(wanted & known)
+        return sorted(found)
 
     async def create(self, db: AsyncSession, data: CarCreate) -> Car:
         car = Car(**data.model_dump())

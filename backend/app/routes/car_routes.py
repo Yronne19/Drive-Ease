@@ -16,6 +16,12 @@ from app.models.car import Car
 from app.models.user import User
 from app.schemas.car import CarCreate, CarImageUpload, CarImageView, CarRead, CarUpdate
 from app.service.car_service import car_service
+from app.utils.availability import (
+    active_units_by_car,
+    car_available_units,
+    effective_car_status,
+    maintenance_units_by_car,
+)
 
 router = APIRouter(prefix="/cars", tags=["Cars"])
 log = get_logger("cars")
@@ -54,7 +60,7 @@ def _car_image_gallery(image_url: str | None) -> list[CarImageView]:
     def label_and_order(path: Path) -> tuple[str, int]:
         stem = path.stem.casefold()
         folder_name = folder.name.casefold()
-        if stem == folder_name:
+        if stem == folder_name or stem in {"main", "cover"}:
             return "Main", -1
         normalized_stem = stem.replace(" ", "_").replace("-", "_")
         view = next(
@@ -81,10 +87,22 @@ def _car_image_gallery(image_url: str | None) -> list[CarImageView]:
     return gallery
 
 
-def _car_read(car: Car) -> CarRead:
+def _car_read(car: Car, rented_units: int = 0, maintenance_units: int = 0) -> CarRead:
     response = CarRead.model_validate(car)
+    response.rented_units = int(rented_units)
+    response.available_units = car_available_units(car, rented_units, maintenance_units)
+    response.status = effective_car_status(car, rented_units, maintenance_units)
+    response.is_available = response.status == "available"
     response.image_gallery = _car_image_gallery(car.image_url)
     return response
+
+
+async def _rented_map(db: AsyncSession) -> dict[int, int]:
+    return await active_units_by_car(db)
+
+
+async def _maintenance_map(db: AsyncSession) -> dict[int, int]:
+    return await maintenance_units_by_car(db)
 
 
 @router.post(
@@ -98,7 +116,7 @@ async def create_car(
     db: AsyncSession = Depends(get_db),
     _staff: User = Depends(require_staff),
 ) -> CarRead:
-    return await car_service.create_car(db, payload)
+    return _car_read(await car_service.create_car(db, payload))
 
 
 @router.get("", response_model=list[CarRead], summary="List cars")
@@ -120,12 +138,20 @@ async def list_cars(
     cars = await car_service.list_cars(
         db, skip, limit, available_only, available_from, available_to, search
     )
-    return [_car_read(car) for car in cars]
+    rented = await _rented_map(db)
+    in_service = await _maintenance_map(db)
+    return [
+        _car_read(car, rented.get(car.id, 0), in_service.get(car.id, 0))
+        for car in cars
+    ]
 
 
 @router.get("/{car_id}", response_model=CarRead, summary="Get one car")
 async def get_car(car_id: int, db: AsyncSession = Depends(get_db)) -> CarRead:
-    return _car_read(await car_service.get_car(db, car_id))
+    rented = await _rented_map(db)
+    car = await car_service.get_car(db, car_id)
+    in_service = await _maintenance_map(db)
+    return _car_read(car, rented.get(car.id, 0), in_service.get(car.id, 0))
 
 
 @router.put("/{car_id}", response_model=CarRead, summary="Update a car (staff/admin)")
@@ -135,7 +161,10 @@ async def update_car(
     db: AsyncSession = Depends(get_db),
     _staff: User = Depends(require_staff),
 ) -> CarRead:
-    return _car_read(await car_service.update_car(db, car_id, payload))
+    car = await car_service.update_car(db, car_id, payload)
+    rented = await _rented_map(db)
+    in_service = await _maintenance_map(db)
+    return _car_read(car, rented.get(car.id, 0), in_service.get(car.id, 0))
 
 
 @router.post(
@@ -192,12 +221,14 @@ async def upload_car_gallery_image(
     if not image_url or not urlsplit(image_url).path.startswith("/storage/"):
         relative_folder = car_folder.relative_to(storage_root)
         image_url = "/storage/" + "/".join(quote(part) for part in (*relative_folder.parts, stored_name))
-    elif category in {"front", "main", "cover"}:
+    elif category in {"main", "cover"}:
         relative_folder = car_folder.relative_to(storage_root)
         image_url = "/storage/" + "/".join(quote(part) for part in (*relative_folder.parts, stored_name))
 
     updated = await car_service.update_car(db, car.id, CarUpdate(image_url=image_url))
-    return _car_read(updated)
+    rented = await _rented_map(db)
+    in_service = await _maintenance_map(db)
+    return _car_read(updated, rented.get(updated.id, 0), in_service.get(updated.id, 0))
 
 
 @router.post(
@@ -229,11 +260,14 @@ async def upload_car_image(
     _UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
     stored_name = f"car_{car_id}_{secrets.token_hex(6)}{ext}"
     (_UPLOAD_DIR / stored_name).write_bytes(image_bytes)
-    return _car_read(await car_service.update_car(
+    updated = await car_service.update_car(
         db,
         car.id,
         CarUpdate(image_url=f"/uploads/cars/{stored_name}"),
-    ))
+    )
+    rented = await _rented_map(db)
+    in_service = await _maintenance_map(db)
+    return _car_read(updated, rented.get(updated.id, 0), in_service.get(updated.id, 0))
 
 
 @router.delete(

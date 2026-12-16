@@ -11,6 +11,9 @@ from components.base import Component
 from components.widgets import (
     HEART,
     STAR,
+    car_available_units,
+    car_categories,
+    car_status,
     category_icon,
     category_tag,
     status_badge,
@@ -31,9 +34,11 @@ class CarCard(Component):
         format_price: Callable[[Any], str],
         on_rate: Callable[[dict[str, Any]], None] | None = None,
         rating: float | None = None,
+        bookable: bool = True,
     ) -> None:
         super().__init__(palette)
         self.car = car
+        self.bookable = bookable
         self.favorite = favorite
         self.on_open = on_open
         self.on_favorite = on_favorite
@@ -225,25 +230,32 @@ class CarCard(Component):
 
     def _action_button(self, available: bool) -> ft.Container:
         p = self.palette
+        can_book = available and self.bookable
+        if can_book:
+            label = "View & book"
+        elif self.bookable:
+            label = "View details"
+        else:
+            label = "View car"
         return ft.Container(
             content=ft.Row(
                 [
-                    ft.Icon(
-                        ft.Icons.CHECK if available else ft.Icons.VISIBILITY_OUTLINED,
+                                            ft.Icon(
+                        ft.Icons.CHECK if can_book else ft.Icons.VISIBILITY_OUTLINED,
                         size=15,
-                        color=p.on_primary if available else p.primary,
+                        color=p.on_primary if can_book else p.primary,
                     ),
                     ft.Text(
-                        "View & book" if available else "View details",
+                        label,
                         size=10,
-                        color=p.on_primary if available else p.primary,
+                        color=p.on_primary if can_book else p.primary,
                         weight=ft.FontWeight.W_600,
                     ),
                 ],
                 spacing=4,
                 tight=True,
             ),
-            bgcolor=p.primary if available else p.soft,
+            bgcolor=p.primary if can_book else p.soft,
             border_radius=10,
             padding=ft.Padding.symmetric(horizontal=8, vertical=8),
             ink=True,
@@ -253,7 +265,8 @@ class CarCard(Component):
     def build(self) -> ft.Container:
         p = self.palette
         car = self.car
-        available = bool(car.get("is_available", True))
+        status = car_status(car)
+        available = status == "available" and car_available_units(car) > 0
         name = f"{car.get('brand', '')} {car.get('model', '')}".strip() or "Vehicle"
         favorite_button = ft.IconButton(
             icon=ft.Icons.FAVORITE if self.favorite else ft.Icons.FAVORITE_BORDER,
@@ -281,9 +294,11 @@ class CarCard(Component):
                 tooltip="Rate this car",
                 on_click=lambda _event: self.on_rate(car),
             )
+        quantity = int(car.get("quantity") or 1)
+        available_units = car_available_units(car)
         spec = (
             f"{car.get('year', '—')} · {car.get('transmission', 'Automatic')} · "
-            f"{car.get('seats', 5)} seats"
+            f"{car.get('seats', 5)} seats · {available_units}/{quantity} unit(s) available"
         )
         self._card_control = ft.Container(
             col={"xs": 12, "sm": 6, "md": 4, "lg": 3},
@@ -298,11 +313,17 @@ class CarCard(Component):
                         alignment=ft.MainAxisAlignment.SPACE_BETWEEN,
                         controls=[
                             ft.Row(
-                                spacing=6,
+                                spacing=4,
+                                run_spacing=4,
+                                wrap=True,
                                 tight=True,
+                                expand=True,
                                 controls=[
-                                    category_tag(p, str(car.get("category", "Car"))),
-                                    status_badge(p, available),
+                                    *[
+                                        category_tag(p, label)
+                                        for label in (car_categories(car) or ["Car"])
+                                    ],
+                                    status_badge(p, status),
                                 ],
                             ),
                             favorite_button,

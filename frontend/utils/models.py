@@ -17,6 +17,10 @@ class Vehicle:
     price: int
     rating: str
     vehicle_id: int | None = None
+    status: str = "available"
+    available_units: int = 1
+    quantity: int = 1
+    plate_number: str = ""
 
     @property
     def label(self) -> str:
@@ -76,6 +80,7 @@ class ReservationDraft:
     vehicle_name: str = VEHICLES[0].name
     vehicle_id: int | None = None
     vehicle_data: Vehicle | None = field(default=None, repr=False)
+    quantity: int = 1
     pickup_date: str = field(
         default_factory=lambda: (date.today() + timedelta(days=1)).strftime("%b %d, %Y")
     )

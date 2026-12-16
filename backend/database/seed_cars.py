@@ -13,6 +13,7 @@ from app.database.base import Base
 from app.database.connection import SessionLocal, engine
 from app.models.addon import Addon
 from app.models.car import Car
+from app.utils.categories import compute_categories
 
 # Metadata for every vehicle that ships with photos in backend/storage.
 # Keys match the folder names under backend/storage exactly.
@@ -40,6 +41,33 @@ CAR_METADATA = {
     "Toyota Hilux": ("Toyota", "Hilux", "Pickup", "Manual", 5, 3500, 4.7),
     "Toyota Vios": ("Toyota", "Vios", "Sedan", "Automatic", 5, 2200, 4.9),
     "Toyota Wigo": ("Toyota", "Wigo", "Hatchback", "Manual", 5, 1600, 4.6),
+}
+
+# Units in the fleet for each car folder.
+CAR_QUANTITIES = {
+    "BMW 5 Series": 2,
+    "BYD Atto 3": 3,
+    "Ford Everest": 4,
+    "Ford Mustang": 1,
+    "Ford Ranger": 3,
+    "Honda Accord": 2,
+    "Honda Civic": 3,
+    "Jeep Wrangler": 2,
+    "Kia Carnival": 2,
+    "Mazda 6": 2,
+    "Mazda MX-5": 1,
+    "Mercedes Benz E-Class": 2,
+    "Mitsubishi Mirage": 4,
+    "Mitsubishi Xpander": 3,
+    "Porsche 911": 1,
+    "Suzuki Every Wagon": 3,
+    "Tesla Model 3": 2,
+    "Toyota Camry": 3,
+    "Toyota Fortuner": 3,
+    "Toyota HiAce": 2,
+    "Toyota Hilux": 3,
+    "Toyota Vios": 4,
+    "Toyota Wigo": 4,
 }
 
 SEED_ADDONS = [
@@ -72,6 +100,8 @@ async def seed_cars(db: AsyncSession) -> int:
                 plate_number=plate,
                 price_per_day=price,
                 category=category,
+                categories=compute_categories(category, price, brand, model),
+                quantity=CAR_QUANTITIES.get(folder, 1),
                 transmission=transmission,
                 seats=seats,
                 rating=rating,

@@ -30,9 +30,18 @@ from app.schemas.reservation import (
     ReservationTrack,
     ReservationUpdate,
 )
+from app.utils.availability import (
+    active_maintenance_units,
+    active_units_by_car,
+    booked_units_for_range,
+    car_available_units,
+)
 from app.utils.money import to_int_money
 
 log = get_logger("reservations")
+
+# Flat charge for every hour a vehicle is returned late.
+LATE_FEE_PER_HOUR = 200
 
 reservation_repository = ReservationRepository()
 car_repository = CarRepository()
@@ -81,8 +90,12 @@ class ReservationService:
         car = await self._lock_car(db, car_id) if lock else await car_repository.get_by_id(db, car_id)
         if car is None:
             raise HTTPException(404, f"Car with id {car_id} was not found")
-        if not car.is_available:
-            raise HTTPException(409, "This car is not available for booking")
+        status = str(car.status or "").strip().lower()
+        if status in {"maintenance", "unavailable"} or (
+            not car.is_available and status != "rented"
+        ):
+            label = "under maintenance" if status == "maintenance" else "not available"
+            raise HTTPException(409, f"This car is currently {label} for booking")
         return car
 
     async def _require_customer(self, db: AsyncSession, customer_id: int):
@@ -120,12 +133,14 @@ class ReservationService:
             raise HTTPException(422, "end_date must be on or after start_date")
         return max(1, (end_date - start_date).days)
 
-    def _calculate_total(self, car: Car, days: int, addons: list[str]) -> int:
+    def _calculate_total(
+        self, car: Car, days: int, addons: list[str], quantity: int = 1
+    ) -> int:
         unique_addons = sorted(set(addons))
         unknown = sorted(set(unique_addons) - ADDON_PRICES.keys())
         if unknown:
             raise HTTPException(422, f"Unknown add-on(s): {', '.join(unknown)}")
-        daily_rate = car.price_per_day
+        daily_rate = car.price_per_day * max(1, int(quantity or 1))
         addon_daily = sum(ADDON_PRICES[item] for item in unique_addons)
         subtotal = days * (daily_rate + addon_daily)
         return (subtotal * TAX_NUMERATOR + TAX_DENOMINATOR // 2) // TAX_DENOMINATOR
@@ -137,12 +152,47 @@ class ReservationService:
         start_date: datetime.date,
         end_date: datetime.date,
         ignore_id: int | None = None,
+        requested: int = 1,
+        quantity: int | None = None,
     ) -> None:
-        if await reservation_repository.has_overlap(db, car_id, start_date, end_date, ignore_id):
+        """Check that enough units of the car are free for these dates."""
+        total_units = max(1, int(quantity if quantity is not None else 1))
+        in_service = await active_maintenance_units(db, car_id)
+        total_units = max(0, total_units - in_service)
+        booked = await booked_units_for_range(
+            db, car_id, start_date, end_date, ignore_id
+        )
+        remaining = max(0, total_units - booked)
+        if requested > remaining:
+            if remaining <= 0:
+                raise HTTPException(
+                    status.HTTP_409_CONFLICT,
+                    f"Car {car_id} is already fully booked for {start_date} to {end_date}",
+                )
             raise HTTPException(
                 status.HTTP_409_CONFLICT,
-                f"Car {car_id} is already booked between {start_date} and {end_date}",
+                f"Only {remaining} unit(s) of this car are available for {start_date} to {end_date}",
             )
+
+    async def _refresh_car_status(self, db: AsyncSession, car: Car) -> None:
+        """Set the car status from its open units and maintenance state."""
+        status = str(car.status or "").strip().lower()
+        if status == "unavailable":
+            car.is_available = False
+            return
+        await db.flush()
+        rented = (await active_units_by_car(db)).get(car.id, 0)
+        in_service = await active_maintenance_units(db, car.id)
+        total_units = max(1, int(car.quantity or 1))
+        if in_service >= total_units:
+            car.status = "maintenance"
+            car.is_available = False
+        elif rented + in_service >= total_units:
+            car.status = "rented"
+            car.is_available = False
+        else:
+            car.status = "available"
+            car.is_available = True
 
     @staticmethod
     def sync_payment_status(reservation: Reservation) -> None:
@@ -182,15 +232,20 @@ class ReservationService:
 
         try:
             car = await self._require_car(db, data.car_id, lock=True)
-            await self._check_overlap(db, data.car_id, data.start_date, data.end_date)
+            requested = max(1, int(data.quantity or 1))
+            await self._check_overlap(
+                db, data.car_id, data.start_date, data.end_date,
+                requested=requested, quantity=car.quantity,
+            )
             values = data.model_dump(exclude={"customer_id", "walk_in"})
+            values["quantity"] = requested
             if (values.get("driver_name") or "").strip():
                 values["driver_name"] = " ".join(values["driver_name"].split())
             if values.get("driver_license_no"):
                 values["driver_license_no"] = values["driver_license_no"].strip().upper() or None
             values.update(
                 customer_id=target_customer_id,
-                total_price=self._calculate_total(car, days, data.addons),
+                total_price=self._calculate_total(car, days, data.addons, requested),
                 payment_status="unpaid",
                 amount_paid=0,
                 late_fee=0,
@@ -243,22 +298,27 @@ class ReservationService:
                 raise HTTPException(409, "The selected replacement vehicle is not available")
 
             addons = changes.get("addons", reservation.addons or [])
-            if any(k in changes for k in ("car_id", "start_date", "end_date", "addons")):
-                changes["total_price"] = self._calculate_total(car, days, addons)
+            quantity = int(changes.get("quantity", reservation.quantity) or 1)
+            if quantity < 1:
+                raise HTTPException(422, "quantity must be at least 1")
+            changes["quantity"] = quantity
+            if any(k in changes for k in ("car_id", "start_date", "end_date", "addons", "quantity")):
+                changes["total_price"] = self._calculate_total(car, days, addons, quantity)
             if "addons" in changes and changes["addons"] is not None:
                 changes["addons"] = sorted(set(changes["addons"]))
 
             if changes.get("status") != "cancelled":
-                await self._check_overlap(db, car_id, start_date, end_date, reservation.id)
+                await self._check_overlap(
+                    db, car_id, start_date, end_date, reservation.id,
+                    requested=quantity, quantity=car.quantity,
+                )
 
             new_status = changes.get("status")
             if new_status == "on_rent":
                 if reservation.status != "confirmed":
                     raise HTTPException(409, "Only confirmed reservations can move to on_rent")
-                if not car.is_available:
+                if not car.is_available and str(car.status or "").strip().lower() != "rented":
                     raise HTTPException(409, "Vehicle is currently unavailable")
-                car.is_available = False
-                car.status = "rented"
                 if not reservation.checked_out_at:
                     reservation.checked_out_at = _utc_now_naive()
             elif new_status == "completed":
@@ -266,9 +326,15 @@ class ReservationService:
                     raise HTTPException(409, "Only active rentals can be marked completed")
                 if not reservation.returned_at:
                     reservation.returned_at = _utc_now_naive()
-                if not await maintenance_repository.has_active_for_car(db, car.id):
+                if await active_maintenance_units(db, car.id) <= 0:
                     car.is_available = True
                     car.status = "available"
+
+            if new_status in {"on_rent", "completed"} or (
+                reservation.status in {"confirmed", "on_rent"}
+                and changes.get("status") == "cancelled"
+            ):
+                await self._refresh_car_status(db, car)
 
             for field, value in changes.items():
                 setattr(reservation, field, value)
@@ -304,7 +370,8 @@ class ReservationService:
                 raise HTTPException(404, f"Car with id {reservation.car_id} was not found")
             if not car.is_available:
                 raise HTTPException(409, "This vehicle is currently unavailable or still on rent")
-            if await maintenance_repository.has_active_for_car(db, car.id):
+            in_service = await active_maintenance_units(db, car.id)
+            if in_service >= max(1, int(car.quantity or 1)):
                 raise HTTPException(409, "This vehicle has open maintenance and cannot be released")
 
             now = _utc_now_naive()
@@ -315,8 +382,6 @@ class ReservationService:
             if data.internal_note:
                 reservation.internal_note = data.internal_note.strip()
             reservation.status = "on_rent"
-            car.is_available = False
-            car.status = "rented"
 
             if data.deposit_amount > 0:
                 db.add(
@@ -359,6 +424,7 @@ class ReservationService:
                 reservation.amount_paid = _money(reservation.amount_paid or 0) + pay_amount
 
             self.sync_payment_status(reservation)
+            await self._refresh_car_status(db, car)
             await db.commit()
             await db.refresh(reservation)
             log.info(
@@ -397,7 +463,14 @@ class ReservationService:
 
             actual_return = data.actual_return_date or datetime.date.today()
             overdue_days = max(0, (actual_return - reservation.end_date).days)
-            late_fee = overdue_days * car.price_per_day
+            if data.late_hours is not None:
+                late_fee = (
+                    _money(data.late_hours * LATE_FEE_PER_HOUR)
+                    if data.late_return
+                    else 0
+                )
+            else:
+                late_fee = overdue_days * car.price_per_day
             damage_fee = data.damage_fee + data.fuel_fee
 
             now = _utc_now_naive()
@@ -483,12 +556,8 @@ class ReservationService:
                     )
 
             self.sync_payment_status(reservation)
-            if await maintenance_repository.has_active_for_car(db, car.id):
-                car.is_available = False
-                car.status = "maintenance"
-            else:
-                car.is_available = True
-                car.status = "available"
+            car.is_available = True
+            await self._refresh_car_status(db, car)
 
             await db.commit()
             await db.refresh(reservation)

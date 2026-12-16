@@ -30,8 +30,15 @@ class PricingCalculator:
             0,
         )
 
-    def calculate(self, vehicle: Vehicle, days: int, addon_keys: set[str]) -> PriceBreakdown:
-        base = vehicle.price * days
+    def calculate(
+        self,
+        vehicle: Vehicle,
+        days: int,
+        addon_keys: set[str],
+        quantity: int = 1,
+    ) -> PriceBreakdown:
+        quantity = max(1, int(quantity or 1))
+        base = vehicle.price * days * quantity
         addons = self.addon_daily_price(addon_keys) * days
         subtotal = base + addons
         taxes = (subtotal * 12 + 50) // 100

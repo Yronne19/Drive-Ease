@@ -33,9 +33,11 @@ class CarBrowser(Component):
         format_price: Callable[[Any], str],
         page: ft.Page | None = None,
         on_reset: Callable[[], None] | None = None,
+        bookable: bool = True,
     ) -> None:
         super().__init__(palette)
         self.cars = cars
+        self.bookable = bookable
         self.state = state
         self.on_change = on_change
         self.on_book = on_book
@@ -70,7 +72,7 @@ class CarBrowser(Component):
             self.page,
             self.palette,
             car,
-            self.on_book,
+            self.on_book if self.bookable else None,
             self.resolve_image_url,
             self.format_price,
             on_rate=self._open_rating,
@@ -133,6 +135,7 @@ class CarBrowser(Component):
                 format_price=self.format_price,
                 on_rate=self._open_rating,
                 rating=state.rating(car),
+                bookable=self.bookable,
             )
             self._cards[state.car_id(car)] = card
             cards.append(card.build())

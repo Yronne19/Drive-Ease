@@ -128,12 +128,22 @@ class BrowseFilters:
 
     # ---------- filtering ----------
 
+    @staticmethod
+    def _categories(car: dict[str, Any]) -> list[str]:
+        categories = car.get("categories")
+        if isinstance(categories, list) and categories:
+            return [str(item) for item in categories]
+        category = str(car.get("category", "")).strip()
+        return [category] if category else []
+
     def _matches_query(self, car: dict[str, Any]) -> bool:
         if not self.query:
             return True
         haystack = " ".join(
-            str(car.get(field, ""))
-            for field in ("brand", "model", "category", "transmission")
+            [
+                *(str(car.get(field, "")) for field in ("brand", "model", "transmission")),
+                *self._categories(car),
+            ]
         ).lower()
         return self.query.lower() in haystack
 
@@ -146,9 +156,9 @@ class BrowseFilters:
         return price >= low and (high is None or price <= high)
 
     def _keep(self, car: dict[str, Any]) -> bool:
-        category = str(car.get("category", ""))
+        categories = self._categories(car)
         return all([
-            self.category == "All" or category == self.category,
+            self.category == "All" or self.category in categories,
             not self.favorites_only or self.is_favorite(car),
             self._matches_query(car),
             self.transmission == "Any"

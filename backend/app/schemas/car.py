@@ -23,9 +23,14 @@ class CarBase(BaseModel):
     plate_number: str = Field(
         ..., min_length=3, max_length=20, examples=["ABC-1234"]
     )
+    # One plate number per unit of this model. The first one is plate_number.
+    plate_numbers: list[str] = Field(default_factory=list)
     # gt = greater than. A price of 0 or a negative price is rejected.
     price_per_day: Money = Field(..., gt=0, examples=[2200])
     category: str = Field(default="Sedan", min_length=2, max_length=30)
+    # Extra categories chosen by the admin. Automatic rules add more.
+    categories: list[str] = Field(default_factory=list)
+    quantity: int = Field(default=1, ge=1)
     transmission: str = Field(default="Automatic", min_length=2, max_length=30)
     seats: int = Field(default=5, ge=1, le=20)
     rating: float = Field(default=0, ge=0, le=5)
@@ -56,9 +61,13 @@ class CarUpdate(BaseModel):
     year: int | None = Field(default=None, ge=1990, le=2100)
     # Plate number, optional.
     plate_number: str | None = Field(default=None, min_length=3, max_length=20)
+    # One plate number per unit, optional.
+    plate_numbers: list[str] | None = None
     # Price, optional, still must be greater than 0 when provided.
     price_per_day: Money | None = Field(default=None, gt=0)
     category: str | None = Field(default=None, min_length=2, max_length=30)
+    categories: list[str] | None = None
+    quantity: int | None = Field(default=None, ge=1)
     transmission: str | None = Field(default=None, min_length=2, max_length=30)
     seats: int | None = Field(default=None, ge=1, le=20)
     rating: float | None = Field(default=None, ge=0, le=5)
@@ -81,6 +90,10 @@ class CarImageView(BaseModel):
 class CarRead(CarBase):
     # The database id, needed to call GET/PUT/DELETE /cars/{id}.
     id: int
+    # Units of this car that are currently booked or on rent.
+    rented_units: int = 0
+    # Units the customer can book now (quantity minus rented/blocked units).
+    available_units: int = 0
     image_gallery: list[CarImageView] = Field(default_factory=list)
     # When the row was created. It comes from the database, so it may be None.
     created_at: datetime.datetime | None = None

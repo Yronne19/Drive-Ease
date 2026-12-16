@@ -16,6 +16,7 @@ Money = Annotated[int, BeforeValidator(to_int_money)]
 class MaintenanceCreate(BaseModel):
     car_id: int = Field(..., gt=0)
     title: str = Field(..., min_length=2, max_length=120)
+    quantity: int = Field(default=1, ge=1)
     description: str | None = Field(default=None, max_length=500)
     cost: Money = Field(default=0, ge=0)
     status: str = Field(default="open", pattern="^(open|in_progress|completed)$")
@@ -24,6 +25,7 @@ class MaintenanceCreate(BaseModel):
 
 class MaintenanceUpdate(BaseModel):
     title: str | None = Field(default=None, min_length=2, max_length=120)
+    quantity: int | None = Field(default=None, ge=1)
     description: str | None = Field(default=None, max_length=500)
     cost: Money | None = Field(default=None, ge=0)
     status: str | None = Field(default=None, pattern="^(open|in_progress|completed)$")
@@ -34,6 +36,7 @@ class MaintenanceRead(BaseModel):
     id: int
     car_id: int
     title: str
+    quantity: int = 1
     description: str | None
     cost: int
     status: str

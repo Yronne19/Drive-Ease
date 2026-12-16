@@ -1,7 +1,10 @@
 """Async database connection (SQLAlchemy 2.0 async + aiomysql)."""
 
+import re
 from collections.abc import AsyncGenerator
 
+from sqlalchemy import text
+from sqlalchemy.engine import make_url
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 
 from app.core.config import settings
@@ -34,6 +37,33 @@ SessionLocal = async_sessionmaker(
     expire_on_commit=False,
     autoflush=False,
 )
+
+
+async def ensure_database() -> None:
+    """Create the MySQL/MariaDB database if it does not exist yet.
+
+    Without this, starting the API on a fresh Laragon install fails with
+    "Unknown database 'drive_ease'". Needs a working login (user/password in
+    DATABASE_URL). Does nothing for SQLite.
+    """
+    url = make_url(ASYNC_DATABASE_URL)
+    if not url.drivername.startswith("mysql") or not url.database:
+        return
+    name = url.database
+    if not re.fullmatch(r"[A-Za-z0-9_$]+", name):
+        raise ValueError(f"Unsafe database name in DATABASE_URL: {name!r}")
+    # NOTE: URL.set(database=None) keeps the old name, so use _replace.
+    server_engine = create_async_engine(
+        url._replace(database=None), isolation_level="AUTOCOMMIT"
+    )
+    try:
+        async with server_engine.connect() as conn:
+            await conn.execute(text(
+                f"CREATE DATABASE IF NOT EXISTS `{name}` "
+                "CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci"
+            ))
+    finally:
+        await server_engine.dispose()
 
 
 async def get_db() -> AsyncGenerator[AsyncSession, None]:

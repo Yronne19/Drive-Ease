@@ -13,6 +13,7 @@ Money = Annotated[int, BeforeValidator(to_int_money)]
 
 class ReservationCreate(BaseModel):
     car_id: int = Field(..., gt=0)
+    quantity: int = Field(default=1, ge=1, le=50)
     start_date: datetime.date
     end_date: datetime.date
     pickup_time: str | None = Field(default=None, max_length=20)
@@ -28,6 +29,7 @@ class ReservationCreate(BaseModel):
 
 class ReservationUpdate(BaseModel):
     car_id: int | None = Field(default=None, gt=0)
+    quantity: int | None = Field(default=None, ge=1, le=50)
     start_date: datetime.date | None = None
     end_date: datetime.date | None = None
     pickup_time: str | None = Field(default=None, max_length=20)
@@ -58,6 +60,8 @@ class ReservationReturn(BaseModel):
     fuel_in: str = Field(default="Full", pattern="^(Full|3/4|1/2|1/4|Empty)$")
     damage_fee: Money = Field(default=0, ge=0)
     fuel_fee: Money = Field(default=0, ge=0)
+    late_return: bool = False
+    late_hours: int | None = Field(default=None, ge=0)
     settlement_amount: Money = Field(default=0, ge=0)
     settlement_method: str = Field(default="cash", pattern="^(cash|gcash|maya|bank_transfer|card)$")
     transaction_reference: str | None = Field(default=None, max_length=100)
@@ -69,6 +73,7 @@ class ReservationRead(BaseModel):
     id: int
     reference: str
     car_id: int
+    quantity: int = 1
     customer_id: int
     start_date: datetime.date
     end_date: datetime.date

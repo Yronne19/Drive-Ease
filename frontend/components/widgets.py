@@ -72,6 +72,15 @@ def chip(
     )
 
 
+def car_categories(car: dict[str, Any]) -> list[str]:
+    """Return every category of a car, with a fallback for older records."""
+    categories = car.get("categories")
+    if isinstance(categories, list) and categories:
+        return [str(item) for item in categories if str(item).strip()]
+    category = str(car.get("category", "")).strip()
+    return [category] if category else []
+
+
 def category_tag(palette: Palette, label: str) -> ft.Container:
     return ft.Container(
         content=ft.Text(
@@ -86,18 +95,48 @@ def category_tag(palette: Palette, label: str) -> ft.Container:
     )
 
 
-def status_badge(palette: Palette, available: bool) -> ft.Container:
-    background, foreground = (
-        (palette.soft, palette.primary)
-        if available
-        else ("#FFF1D7", "#9B6A10")
-    )
+def car_status(car: dict[str, Any]) -> str:
+    """Return available, rented, maintenance or unavailable for a car."""
+    status = str(car.get("status") or "").strip().lower()
+    if status in {"available", "rented", "maintenance", "unavailable"}:
+        return status
+    return "available" if bool(car.get("is_available", True)) else "unavailable"
+
+
+def car_available_units(car: dict[str, Any]) -> int:
+    """Units a customer can book now."""
+    raw = car.get("available_units")
+    if raw is not None:
+        try:
+            return max(0, int(raw))
+        except (TypeError, ValueError):
+            pass
+    quantity = int(car.get("quantity") or 1)
+    return quantity if bool(car.get("is_available", True)) else 0
+
+
+def car_quantity_label(car: dict[str, Any]) -> str:
+    """Example: 3/4."""
+    return f"{car_available_units(car)}/{int(car.get('quantity') or 1)}"
+
+
+def status_badge(palette: Palette, status: Any) -> ft.Container:
+    if isinstance(status, bool):
+        status = "available" if status else "unavailable"
+    key = str(status or "").strip().lower()
+    styles = {
+        "available": (palette.soft, palette.primary, "Available"),
+        "rented": ("#E8EEF8", "#416AA4", "Rented"),
+        "maintenance": ("#FFF1D7", "#9B6A10", "Maintenance"),
+        "unavailable": ("#FCE8E4", "#B45D4A", "Unavailable"),
+    }
+    background, foreground, label = styles.get(key, styles["unavailable"])
     return ft.Container(
         content=ft.Row(
             [
                 ft.Container(width=7, height=7, border_radius=4, bgcolor=foreground),
                 ft.Text(
-                    "Available" if available else "Unavailable",
+                    label,
                     size=11,
                     color=foreground,
                     weight=ft.FontWeight.W_600,

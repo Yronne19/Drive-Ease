@@ -34,7 +34,10 @@ class BookingSummaryCard(Component):
         vehicle = draft.vehicle
         self.car_name.value = vehicle.name
         self.car_meta.value = vehicle.meta
-        self.rate_row.value = f"{money(vehicle.price)} × {plural_days(breakdown.days)} · {draft.route}"
+        units = f"{draft.quantity} unit(s) × " if int(draft.quantity or 1) > 1 else ""
+        self.rate_row.value = (
+            f"{units}{money(vehicle.price)} × {plural_days(breakdown.days)} · {draft.route}"
+        )
         self.base_price.value = money(breakdown.base)
         self.addons_price.value = money(breakdown.addons)
         self.tax_price.value = money(breakdown.taxes)
@@ -82,6 +85,7 @@ class BookingSummaryCard(Component):
                 controls=[
                     ft.Text("Booking summary", size=17, weight=ft.FontWeight.BOLD, color=p.text),
                     self._vehicle_block(),
+                    self.rate_row,
                     ft.Column(
                         spacing=3,
                         controls=[

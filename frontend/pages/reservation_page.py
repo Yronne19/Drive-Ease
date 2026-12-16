@@ -9,7 +9,7 @@ import flet as ft
 
 from assets.styles import AppTheme
 from components.page_header import PageHeader
-from components.reservation_form import ReservationForm
+from components.reservation_form import ReservationForm, license_error, phone_error
 from components.sidebar import Sidebar
 from components.summary_card import BookingSummaryCard
 from utils.models import ReservationDraft
@@ -48,7 +48,12 @@ class ReservationPage:
         if not self.draft.driver_name:
             self.draft.driver_name = self.current_user.get("full_name", "")
         if not self.draft.driver_phone:
-            self.draft.driver_phone = self.current_user.get("phone") or ""
+            saved_phone = "".join(
+                ch for ch in str(self.current_user.get("phone") or "") if ch.isdigit()
+            )
+            if saved_phone.startswith("09") and len(saved_phone) == 11:
+                saved_phone = "+63" + saved_phone[1:]
+            self.draft.driver_phone = saved_phone
         self.form: ReservationForm | None = None
         self.summary: BookingSummaryCard | None = None
 
@@ -145,6 +150,7 @@ class ReservationPage:
             on_change=self.recalculate,
             vehicles=vehicles,
             profile_email=self.current_user.get("email", ""),
+            page=self.page,
         )
         self.summary = BookingSummaryCard(palette, on_confirm=self.confirm_reservation)
         details = self.form.build()
@@ -166,12 +172,16 @@ class ReservationPage:
         return tuple(
             Vehicle(
                 name=f"{car.get('brand', '')} {car.get('model', '')}".strip(),
-                category=car.get("category", "Car"),
+                category=", ".join(car.get("categories") or [car.get("category", "Car")]),
                 transmission=car.get("transmission", "Automatic"),
                 seats=f"{car.get('seats', 5)} seats",
                 price=money_value(car.get("price_per_day", 0)),
                 rating=str(car.get("rating", 0)),
                 vehicle_id=int(car["id"]),
+                status=str(car.get("status") or ("available" if car.get("is_available", True) else "unavailable")).lower(),
+                available_units=int(car.get("available_units", car.get("quantity", 1) if car.get("is_available", True) else 0) or 0),
+                quantity=int(car.get("quantity") or 1),
+                plate_number=str(car.get("plate_number") or ""),
             )
             for car in self.cars
         )
@@ -187,7 +197,7 @@ class ReservationPage:
     def recalculate(self, _event: ft.ControlEvent | None = None) -> None:
         """Refresh the summary after a change in the form."""
         draft = self.read_draft()
-        breakdown = self.pricing.calculate(draft.vehicle, draft.days, draft.addons)
+        breakdown = self.pricing.calculate(draft.vehicle, draft.days, draft.addons, draft.quantity)
         if self.summary is not None:
             self.summary.render(draft, breakdown)
         self.page.update()
@@ -208,25 +218,27 @@ class ReservationPage:
         draft = self.read_draft()
         if self.form is not None:
             name_missing = not draft.driver_name.strip()
-            phone_value = "".join(ch for ch in draft.driver_phone if ch.isdigit())
-            phone_missing = len(phone_value) < 7
-            license_value = draft.driver_license_no.strip()
-            license_missing = len(license_value) < 4
+            phone_message = phone_error(draft.driver_phone)
+            license_message = license_error(draft.driver_license_no)
             self.form.set_name_error(
                 "Please enter the driver's full name" if name_missing else None
             )
-            self.form.set_phone_error(
-                "Enter a valid mobile number" if phone_missing else None
-            )
-            self.form.set_license_error(
-                "Enter the driver's license number (min 4 characters)"
-                if license_missing else None
-            )
+            self.form.set_phone_error(phone_message)
+            self.form.set_license_error(license_message)
             self.page.update()
-            if name_missing or phone_missing or license_missing:
+            if name_missing or phone_message or license_message:
+                return
+            vehicle = draft.vehicle
+            if vehicle.status != "available" or int(vehicle.available_units or 0) <= 0:
+                self._show_error(f"This car is currently {vehicle.status}. Choose an available car.")
+                return
+            if draft.quantity > int(vehicle.available_units or 0):
+                self._show_error(
+                    f"Only {vehicle.available_units} unit(s) of this car are available."
+                )
                 return
 
-        breakdown = self.pricing.calculate(draft.vehicle, draft.days, draft.addons)
+        breakdown = self.pricing.calculate(draft.vehicle, draft.days, draft.addons, draft.quantity)
         if self.api is None:
             self._show_receipt(draft, breakdown, None)
             return
@@ -243,6 +255,7 @@ class ReservationPage:
             reservation = self.api.create_reservation(
                 {
                     "car_id": draft.vehicle_id,
+                    "quantity": draft.quantity,
                     "start_date": pickup,
                     "end_date": dropoff,
                     "pickup_time": draft.pickup_time,
@@ -356,11 +369,12 @@ class ReservationPage:
             self._receipt_row(p, "Customer", draft.driver_name or "DriveEase member"),
             self._receipt_row(p, "Contact", draft.driver_phone or "—"),
             self._receipt_row(p, "Vehicle", f"{vehicle_name}{f' · {plate}' if plate else ''}"),
+            self._receipt_row(p, "Units", f"{draft.quantity} unit(s)"),
             self._receipt_row(p, "Pick-up", f"{pickup_city}\n{draft.pickup_date} · {draft.pickup_time}"),
             self._receipt_row(p, "Return", f"{pickup_city}\n{draft.dropoff_date} · {draft.dropoff_time}"),
             self._receipt_row(p, "Add-ons", ", ".join(addon_labels) or "None"),
             ft.Divider(height=1, color=p.border),
-            self._receipt_row(p, f"Base rental ({breakdown.days} × {money(draft.vehicle.price)})", money(breakdown.base)),
+            self._receipt_row(p, f"Base rental ({draft.quantity} unit(s) × {breakdown.days} × {money(draft.vehicle.price)})", money(breakdown.base)),
             self._receipt_row(p, "Add-ons", money(breakdown.addons)),
             self._receipt_row(p, "VAT (12%)", money(breakdown.taxes)),
             self._receipt_row(p, "Total amount", money(total), bold=True),

@@ -10,6 +10,9 @@ from assets.styles import Palette
 from components.widgets import (
     HEART,
     STAR,
+    car_available_units,
+    car_categories,
+    car_status,
     category_icon,
     category_tag,
     status_badge,
@@ -24,7 +27,7 @@ class CarDetailsDialog:
         page: ft.Page,
         palette: Palette,
         car: dict[str, Any],
-        on_book: Callable[[dict[str, Any]], None],
+        on_book: Callable[[dict[str, Any]], None] | None,
         resolve_image_url: Callable[[str | None], str | None],
         format_price: Callable[[Any], str],
         on_rate: Callable[[dict[str, Any]], None] | None = None,
@@ -150,13 +153,15 @@ class CarDetailsDialog:
     def _specs(self) -> ft.Column:
         p = self.palette
         car = self.car
-        available = bool(car.get("is_available", True))
+        status = car_status(car)
         name = f"{car.get('brand', '')} {car.get('model', '')}".strip()
+        categories = car_categories(car) or ["—"]
         rows = [
             ("Brand", str(car.get("brand", "—"))),
             ("Model", str(car.get("model", "—"))),
             ("Year", str(car.get("year", "—"))),
-            ("Category", str(car.get("category", "—"))),
+            ("Categories", ", ".join(categories)),
+            ("Quantity", f"{car_available_units(car)} of {int(car.get('quantity') or 1)} unit(s) available"),
             ("Transmission", str(car.get("transmission", "—"))),
             ("Seats", f"{car.get('seats', '—')} seats"),
             ("Daily rate", f"{self.format_price(car.get('price_per_day', 0))} / day"),
@@ -169,8 +174,11 @@ class CarDetailsDialog:
                     spacing=8,
                     vertical_alignment=ft.CrossAxisAlignment.CENTER,
                     controls=[
-                        category_tag(p, str(car.get("category", "Car"))),
-                        status_badge(p, available),
+                        *[
+                            category_tag(p, label)
+                            for label in (car_categories(car) or ["Car"])
+                        ],
+                        status_badge(p, status),
                         ft.Row(
                             [
                                 ft.Icon(ft.Icons.STAR, color=STAR, size=16),
@@ -206,31 +214,52 @@ class CarDetailsDialog:
     def show(self) -> None:
         p = self.palette
         car = self.car
-        available = bool(car.get("is_available", True))
-        book_button = ft.Container(
-            content=ft.Row(
-                [
-                    ft.Icon(
-                        ft.Icons.CHECK,
-                        size=16,
-                        color=p.on_primary if available else p.muted,
-                    ),
-                    ft.Text(
-                        "Book now" if available else "Not available",
-                        size=12,
-                        color=p.on_primary if available else p.muted,
-                        weight=ft.FontWeight.W_600,
-                    ),
-                ],
-                spacing=6,
-                tight=True,
-            ),
-            bgcolor=p.primary if available else p.soft,
-            border_radius=10,
-            padding=ft.Padding.symmetric(horizontal=18, vertical=10),
-            ink=available,
-            on_click=(lambda _event: self._book()) if available else None,
-        )
+        status = car_status(car)
+        available = status == "available" and car_available_units(car) > 0
+        status_messages = {
+            "rented": "This car is currently rented. All units are in use.",
+            "maintenance": "This car is under maintenance and cannot be booked now.",
+            "unavailable": "This car is not available for booking right now.",
+        }
+        notice: ft.Control | None = None
+        if not available and self.on_book is not None:
+            notice = ft.Container(
+                padding=10,
+                bgcolor=p.soft,
+                border_radius=8,
+                content=ft.Text(
+                    status_messages.get(status, status_messages["unavailable"]),
+                    size=11,
+                    color="#B45D4A",
+                    weight=ft.FontWeight.W_600,
+                ),
+            )
+        book_button: ft.Control | None = None
+        if self.on_book is not None:
+            book_button = ft.Container(
+                content=ft.Row(
+                    [
+                        ft.Icon(
+                            ft.Icons.CHECK,
+                            size=16,
+                            color=p.on_primary if available else p.muted,
+                        ),
+                        ft.Text(
+                            "Book now" if available else status.title(),
+                            size=12,
+                            color=p.on_primary if available else p.muted,
+                            weight=ft.FontWeight.W_600,
+                        ),
+                    ],
+                    spacing=6,
+                    tight=True,
+                ),
+                bgcolor=p.primary if available else p.soft,
+                border_radius=10,
+                padding=ft.Padding.symmetric(horizontal=18, vertical=10),
+                ink=available,
+                on_click=(lambda _event: self._book()) if available else None,
+            )
         dialog = ft.AlertDialog(
             modal=True,
             scrollable=True,
@@ -248,7 +277,11 @@ class CarDetailsDialog:
                     tight=True,
                     spacing=14,
                     scroll=ft.ScrollMode.AUTO,
-                    controls=[self._photo(), self._specs()],
+                    controls=[
+                        self._photo(),
+                        self._specs(),
+                        *( [notice] if notice is not None else [] ),
+                    ],
                 ),
             ),
             actions=[
@@ -265,7 +298,7 @@ class CarDetailsDialog:
                     "Close",
                     on_click=lambda _event: self.page.pop_dialog(),
                 ),
-                book_button,
+                *([book_button] if book_button is not None else []),
             ],
         )
         self.page.show_dialog(dialog)

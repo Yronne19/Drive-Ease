@@ -37,6 +37,9 @@ class Reservation(Base):
     )
 
     # First day of the rental, for example 2026-12-10. A date has no time part.
+    # How many units of the car this booking rents (for cars with many units).
+    quantity: Mapped[int] = mapped_column(Integer, default=1, nullable=False)
+
     start_date: Mapped[datetime.date] = mapped_column(Date, nullable=False)
 
     # Last day of the rental. The service refuses an end before the start.

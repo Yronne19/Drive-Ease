@@ -24,7 +24,6 @@ ON_BRAND_MUTED = "#A9C2B8"
 INK = "#0B2E24"
 
 NAV_LINKS = (
-    ("Fleet", "fleet"),
     ("How it works", "how-it-works"),
     ("FAQ", "faq"),
 )
@@ -550,8 +549,11 @@ class LandingPage:
 
     def _go(self, key: str) -> None:
         """Close the menu, then scroll to a section."""
+        self.page.run_task(self._go_async, key)
+
+    async def _go_async(self, key: str) -> None:
         if self._menu_open:
-            self.page.run_task(self._animate_menu, False)
+            await self._animate_menu(False)
         self._scroll_to(key)
 
     # ----- hero -----
@@ -617,7 +619,7 @@ class LandingPage:
             controls=[
                 HoverButton(
                     "Browse cars \u2197",
-                    on_click=lambda _event: self._scroll_to("fleet"),
+                    on_click=lambda _event: self.on_login(),
                     bgcolor=LIME,
                     hover_bgcolor=LIME_HOVER,
                     text_color=INK,
@@ -997,7 +999,7 @@ class LandingPage:
         )
         button = HoverButton(
             "Find a car \u2197",
-            on_click=lambda _event: self._scroll_to("fleet"),
+            on_click=lambda _event: self.on_login(),
             bgcolor=self.CTA_BUTTON,
             hover_bgcolor=self.CTA_BUTTON_HOVER,
             text_color=self.CTA_BUTTON_TEXT,
