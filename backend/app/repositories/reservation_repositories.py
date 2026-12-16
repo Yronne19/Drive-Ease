@@ -10,7 +10,14 @@ class ReservationRepository:
     async def get_all(
         self, db: AsyncSession, skip: int = 0, limit: int = 100, customer_id: int | None = None
     ) -> list[Reservation]:
-        statement = select(Reservation).order_by(Reservation.start_date).offset(skip).limit(limit)
+        # Newest booking first, so a new reservation is always at the top
+        # (and is never cut off by the page limit).
+        statement = (
+            select(Reservation)
+            .order_by(Reservation.created_at.desc(), Reservation.id.desc())
+            .offset(skip)
+            .limit(limit)
+        )
         if customer_id is not None:
             statement = statement.where(Reservation.customer_id == customer_id)
         return list((await db.scalars(statement)).all())

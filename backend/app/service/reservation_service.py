@@ -6,7 +6,7 @@ import datetime
 import secrets
 
 from fastapi import HTTPException, status
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.logging import get_logger
@@ -41,7 +41,9 @@ from app.utils.money import to_int_money
 log = get_logger("reservations")
 
 # Flat charge for every hour a vehicle is returned late.
-LATE_FEE_PER_HOUR = 200
+LATE_FEE_PER_HOUR = 500
+# Marks a rental payment taken out of the security deposit on return.
+DEPOSIT_DEDUCTION_NOTE = "Deducted from security deposit on vehicle return"
 
 reservation_repository = ReservationRepository()
 car_repository = CarRepository()
@@ -194,6 +196,65 @@ class ReservationService:
             car.status = "available"
             car.is_available = True
 
+    async def _ensure_unit_to_hand_over(
+        self, db: AsyncSession, car: Car, reservation: Reservation
+    ) -> None:
+        """Make sure a unit of the car is on the lot for this handover."""
+        if str(car.status or "").strip().lower() == "unavailable":
+            raise HTTPException(409, "This vehicle is marked unavailable")
+        total_units = max(1, int(car.quantity or 1))
+        in_service = await active_maintenance_units(db, car.id)
+        if in_service >= total_units:
+            raise HTTPException(409, "This vehicle has open maintenance and cannot be released")
+        out_now = await db.scalar(
+            select(func.coalesce(func.sum(Reservation.quantity), 0)).where(
+                Reservation.car_id == car.id,
+                Reservation.status == "on_rent",
+                Reservation.id != reservation.id,
+            )
+        )
+        needed = max(1, int(reservation.quantity or 1))
+        if int(out_now or 0) + in_service + needed > total_units:
+            raise HTTPException(
+                409, "This vehicle is still out on another rental and has not been returned"
+            )
+
+    @staticmethod
+    async def deposit_held(
+        db: AsyncSession, reservation_id: int, deposit_payments: list[Payment] | None = None
+    ) -> int:
+        """Deposit still held: collected, minus refunded, minus kept to cover charges."""
+        if deposit_payments is None:
+            deposit_payments = list(
+                (
+                    await db.scalars(
+                        select(Payment).where(
+                            Payment.reservation_id == reservation_id,
+                            Payment.payment_type == "deposit",
+                            Payment.status == "paid",
+                        )
+                    )
+                ).all()
+            )
+        others = list(
+            (
+                await db.scalars(
+                    select(Payment).where(
+                        Payment.reservation_id == reservation_id,
+                        Payment.payment_type.in_(("refund", "rental")),
+                        Payment.notes.ilike("%deposit%"),
+                    )
+                )
+            ).all()
+        )
+        collected = sum((p.amount for p in deposit_payments), 0)
+        refunded = sum((p.amount for p in others if p.payment_type == "refund"), 0)
+        deducted = sum(
+            (p.amount for p in others if p.payment_type == "rental" and p.notes == DEPOSIT_DEDUCTION_NOTE),
+            0,
+        )
+        return max(0, collected - refunded - deducted)
+
     @staticmethod
     def sync_payment_status(reservation: Reservation) -> None:
         if reservation.payment_status == "refunded":
@@ -279,23 +340,32 @@ class ReservationService:
             reservation = await self._lock_reservation(db, reservation_id)
             if reservation is None:
                 raise HTTPException(404, f"Reservation with id {reservation_id} was not found")
-            if reservation.status in {"cancelled", "completed"}:
-                raise HTTPException(409, "This reservation can no longer be updated")
+            if reservation.status == "cancelled":
+                raise HTTPException(409, "A cancelled reservation can no longer be updated")
 
             changes = data.model_dump(exclude_unset=True)
             car_id = changes.get("car_id", reservation.car_id)
             start_date = changes.get("start_date", reservation.start_date)
             end_date = changes.get("end_date", reservation.end_date)
 
-            if ("start_date" in changes or "end_date" in changes) and start_date < datetime.date.today():
+            if (
+                reservation.status not in {"on_rent", "completed"}
+                and ("start_date" in changes or "end_date" in changes)
+                and start_date < datetime.date.today()
+            ):
                 raise HTTPException(422, "start_date cannot be in the past")
             days = self._validate_dates(start_date, end_date)
 
             car = await self._lock_car(db, car_id)
             if car is None:
                 raise HTTPException(404, f"Car with id {car_id} was not found")
-            if car_id != reservation.car_id and not car.is_available:
-                raise HTTPException(409, "The selected replacement vehicle is not available")
+            old_car_id = reservation.car_id
+            if car_id != old_car_id:
+                car_state = str(car.status or "").strip().lower()
+                if car_state in {"maintenance", "unavailable"} or (
+                    not car.is_available and car_state != "rented"
+                ):
+                    raise HTTPException(409, "The selected replacement vehicle is not available")
 
             addons = changes.get("addons", reservation.addons or [])
             quantity = int(changes.get("quantity", reservation.quantity) or 1)
@@ -307,7 +377,14 @@ class ReservationService:
             if "addons" in changes and changes["addons"] is not None:
                 changes["addons"] = sorted(set(changes["addons"]))
 
-            if changes.get("status") != "cancelled":
+            scheduling_changed = any(
+                key in changes for key in ("car_id", "start_date", "end_date", "quantity")
+            )
+            if (
+                scheduling_changed
+                and reservation.status != "completed"
+                and changes.get("status") != "cancelled"
+            ):
                 await self._check_overlap(
                     db, car_id, start_date, end_date, reservation.id,
                     requested=quantity, quantity=car.quantity,
@@ -317,8 +394,7 @@ class ReservationService:
             if new_status == "on_rent":
                 if reservation.status != "confirmed":
                     raise HTTPException(409, "Only confirmed reservations can move to on_rent")
-                if not car.is_available and str(car.status or "").strip().lower() != "rented":
-                    raise HTTPException(409, "Vehicle is currently unavailable")
+                await self._ensure_unit_to_hand_over(db, car, reservation)
                 if not reservation.checked_out_at:
                     reservation.checked_out_at = _utc_now_naive()
             elif new_status == "completed":
@@ -326,19 +402,16 @@ class ReservationService:
                     raise HTTPException(409, "Only active rentals can be marked completed")
                 if not reservation.returned_at:
                     reservation.returned_at = _utc_now_naive()
-                if await active_maintenance_units(db, car.id) <= 0:
-                    car.is_available = True
-                    car.status = "available"
-
-            if new_status in {"on_rent", "completed"} or (
-                reservation.status in {"confirmed", "on_rent"}
-                and changes.get("status") == "cancelled"
-            ):
-                await self._refresh_car_status(db, car)
 
             for field, value in changes.items():
                 setattr(reservation, field, value)
             self.sync_payment_status(reservation)
+            # Refresh after the changes are applied, so the count sees them.
+            await self._refresh_car_status(db, car)
+            if car_id != old_car_id:
+                old_car = await self._lock_car(db, old_car_id)
+                if old_car is not None:
+                    await self._refresh_car_status(db, old_car)
             await db.commit()
             await db.refresh(reservation)
             log.info(
@@ -368,15 +441,10 @@ class ReservationService:
             car = await self._lock_car(db, reservation.car_id)
             if car is None:
                 raise HTTPException(404, f"Car with id {reservation.car_id} was not found")
-            if not car.is_available:
-                raise HTTPException(409, "This vehicle is currently unavailable or still on rent")
-            in_service = await active_maintenance_units(db, car.id)
-            if in_service >= max(1, int(car.quantity or 1)):
-                raise HTTPException(409, "This vehicle has open maintenance and cannot be released")
+            await self._ensure_unit_to_hand_over(db, car, reservation)
 
             now = _utc_now_naive()
             reservation.driver_license_no = data.driver_license_no.strip().upper()
-            reservation.odometer_out = data.odometer_out
             reservation.fuel_out = data.fuel_out
             reservation.checked_out_at = now
             if data.internal_note:
@@ -451,12 +519,6 @@ class ReservationService:
             if reservation.status != "on_rent":
                 raise HTTPException(409, "Only active on-rent reservations can be returned")
 
-            if reservation.odometer_out is not None and data.odometer_in < reservation.odometer_out:
-                raise HTTPException(
-                    422,
-                    f"odometer_in ({data.odometer_in}) cannot be less than odometer_out ({reservation.odometer_out})",
-                )
-
             car = await self._lock_car(db, reservation.car_id)
             if car is None:
                 raise HTTPException(404, f"Car with id {reservation.car_id} was not found")
@@ -474,7 +536,6 @@ class ReservationService:
             damage_fee = data.damage_fee + data.fuel_fee
 
             now = _utc_now_naive()
-            reservation.odometer_in = data.odometer_in
             reservation.fuel_in = data.fuel_in
             reservation.late_fee = late_fee
             reservation.damage_fee = damage_fee
@@ -484,14 +545,53 @@ class ReservationService:
             reservation.status = "completed"
 
             grand_total = reservation.total_price + late_fee + damage_fee
+            remaining = grand_total - _money(reservation.amount_paid or 0)
+            deposit_payments = list(
+                (
+                    await db.scalars(
+                        select(Payment).where(
+                            Payment.reservation_id == reservation.id,
+                            Payment.payment_type == "deposit",
+                            Payment.status == "paid",
+                        )
+                    )
+                ).all()
+            )
+            deposit_held = _money(
+                await self.deposit_held(db, reservation.id, deposit_payments)
+            )
+
+            deduction = _money(data.deposit_deduction)
+            if deduction > deposit_held:
+                raise HTTPException(
+                    422,
+                    f"Deposit deduction ({deduction}) exceeds the deposit held ({deposit_held})",
+                )
+            if deduction + _money(data.settlement_amount) > max(0, remaining):
+                raise HTTPException(
+                    422,
+                    f"Deposit deduction plus settlement ({deduction + _money(data.settlement_amount)}) "
+                    f"exceeds remaining balance ({max(0, remaining)})",
+                )
+
+            if deduction > 0:
+                db.add(
+                    Payment(
+                        reservation_id=reservation.id,
+                        amount=deduction,
+                        method=deposit_payments[-1].method if deposit_payments else "cash",
+                        payment_type="rental",
+                        status="paid",
+                        transaction_reference=f"DED-{secrets.token_hex(4).upper()}",
+                        notes=DEPOSIT_DEDUCTION_NOTE,
+                        recorded_by_id=staff_id,
+                        paid_at=now,
+                    )
+                )
+                reservation.amount_paid = _money(reservation.amount_paid or 0) + deduction
+
             if data.settlement_amount > 0:
                 pay_amount = _money(data.settlement_amount)
-                remaining = grand_total - _money(reservation.amount_paid or 0)
-                if pay_amount > remaining:
-                    raise HTTPException(
-                        422,
-                        f"Settlement amount ({pay_amount}) exceeds remaining balance ({remaining})",
-                    )
                 ref = (data.transaction_reference or "").strip() or f"PAY-{secrets.token_hex(4).upper()}"
                 db.add(
                     Payment(
@@ -509,37 +609,7 @@ class ReservationService:
                 reservation.amount_paid = _money(reservation.amount_paid or 0) + pay_amount
 
             if data.refund_deposit:
-                deposits_paid = sum(
-                    (
-                        p.amount
-                        for p in (
-                            await db.scalars(
-                                select(Payment).where(
-                                    Payment.reservation_id == reservation.id,
-                                    Payment.payment_type == "deposit",
-                                    Payment.status == "paid",
-                                )
-                            )
-                        ).all()
-                    ),
-                    0,
-                )
-                deposits_refunded = sum(
-                    (
-                        p.amount
-                        for p in (
-                            await db.scalars(
-                                select(Payment).where(
-                                    Payment.reservation_id == reservation.id,
-                                    Payment.payment_type == "refund",
-                                    Payment.notes.ilike("%deposit%"),
-                                )
-                            )
-                        ).all()
-                    ),
-                    0,
-                )
-                refundable_deposit = _money(deposits_paid - deposits_refunded)
+                refundable_deposit = _money(deposit_held - deduction)
                 if refundable_deposit > 0:
                     db.add(
                         Payment(
@@ -584,6 +654,9 @@ class ReservationService:
         if reservation.start_date <= datetime.date.today():
             raise HTTPException(409, "A reservation that has started can no longer be cancelled")
         reservation.status = "cancelled"
+        car = await self._lock_car(db, reservation.car_id)
+        if car is not None:
+            await self._refresh_car_status(db, car)
         await db.commit()
         log.info("Reservation cancelled id=%s ref=%s", reservation.id, reservation.reference)
 

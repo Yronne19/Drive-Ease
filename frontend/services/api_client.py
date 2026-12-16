@@ -139,7 +139,7 @@ class ApiClient:
         return self._request("POST", f"/reservations/{reservation_id}/checkout", payload)
 
     def return_reservation(self, reservation_id: int, payload: dict[str, Any]) -> dict[str, Any]:
-        """Complete a rental return with odometer/fuel inspection, late fees, and settlement."""
+        """Complete a rental return with fuel inspection, late fees, and settlement."""
         return self._request("POST", f"/reservations/{reservation_id}/return", payload)
 
     def cancel_reservation(self, reservation_id: int) -> None:

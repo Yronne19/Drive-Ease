@@ -7,7 +7,7 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 BACKEND_DIR = Path(__file__).resolve().parents[2]
 # Laragon MySQL: default user is root. Put your MariaDB/MySQL password in .env.
 DEFAULT_DATABASE_URL = (
-    "mysql+pymysql://root:@127.0.0.1:3306/drive_ease?charset=utf8mb4"
+    "mysql+pymysql://root:12345@127.0.0.1:3306/drive_ease?charset=utf8mb4"
 )
 
 # DriveEase serves one pickup point only: Tagum City, Davao del Norte.

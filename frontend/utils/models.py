@@ -57,8 +57,6 @@ ADD_ONS: tuple[AddOn, ...] = (
 PAYMENT_METHODS: tuple[tuple[str, str], ...] = (
     ("cash", "Cash"),
     ("gcash", "GCash"),
-    ("maya", "Maya"),
-    ("bank_transfer", "Bank transfer (InstaPay / PESONet)"),
     ("card", "Credit / Debit card"),
 )
 

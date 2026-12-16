@@ -17,7 +17,7 @@ Money = Annotated[int, BeforeValidator(to_int_money)]
 class PaymentCreate(BaseModel):
     reservation_id: int = Field(..., gt=0)
     amount: Money = Field(..., gt=0)
-    method: str = Field(default="cash", pattern="^(cash|gcash|maya|bank_transfer|card)$")
+    method: str = Field(default="cash", pattern="^(cash|gcash|card)$")
     payment_type: str = Field(
         default="rental", pattern="^(rental|deposit|late_fee|damage_fee|refund)$"
     )
@@ -26,10 +26,10 @@ class PaymentCreate(BaseModel):
 
 
 class OnlinePaymentCreate(BaseModel):
-    """Temporary static online payment (GCash or credit/debit card, no gateway)."""
+    """Counter payment (cash) or static online payment (GCash / card, no gateway)."""
 
     reservation_id: int = Field(..., gt=0)
-    method: str = Field(..., pattern="^(gcash|card)$")
+    method: str = Field(..., pattern="^(cash|gcash|card)$")
     gcash_phone: str | None = Field(default=None, max_length=30)
     card_number: str | None = Field(default=None, max_length=30)
     card_name: str | None = Field(default=None, max_length=100)

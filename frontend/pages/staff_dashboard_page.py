@@ -11,6 +11,8 @@ from typing import Any
 
 import flet as ft
 
+from utils.notify import close_dialog
+
 from pages.console_page import ConsoleShell
 from services.api_client import ApiError
 from utils.formatters import money_value, parse_money_input
@@ -24,10 +26,7 @@ class StaffDashboard(ConsoleShell):
         ("overview", "Overview", ft.Icons.GRID_VIEW),
         ("reservations", "Reservations", ft.Icons.CALENDAR_MONTH),
         ("checkin", "Check-in & returns", ft.Icons.LOGIN),
-        ("fleet", "Fleet availability", ft.Icons.DIRECTIONS_CAR_FILLED),
         ("browse", "Browse cars", ft.Icons.SEARCH),
-        ("transactions", "Transactions", ft.Icons.PAYMENTS),
-        ("history", "Rental history", ft.Icons.HISTORY),
         ("team", "Team & access", ft.Icons.GROUP),
         ("settings", "Settings", ft.Icons.SETTINGS_OUTLINED),
     )
@@ -37,10 +36,7 @@ class StaffDashboard(ConsoleShell):
             "overview": self.overview,
             "reservations": self.reservations_screen,
             "checkin": self.checkin,
-            "fleet": self.fleet_screen,
             "browse": self.browse_screen,
-            "transactions": self.transactions,
-            "history": self.history,
             "team": self.team_screen,
             "settings": self.settings,
         }
@@ -103,7 +99,7 @@ class StaffDashboard(ConsoleShell):
                     self._card_title("Desk checklist", subtitle="Before the next customer arrives."),
                     self._check_line("Confirm vehicle is clean and fuelled"),
                     self._check_line("Check the licence and deposit"),
-                    self._check_line("Record the odometer and fuel level"),
+                    self._check_line("Record the fuel level"),
                     self._check_line("Hand over the keys and walk the car"),
                     ft.Divider(height=1, color=c["border"]),
                     ft.Text(
@@ -241,8 +237,19 @@ class StaffDashboard(ConsoleShell):
                 self._reservations_table(pickups, empty_text="No pickups are waiting."),
             ])),
             self._surface(ft.Column(spacing=10, controls=[
-                self._card_title("Returns to process", subtitle="Check the car, then close the rental."),
-                self._reservations_table(returns, empty_text="No returns are waiting."),
+                self._card_title(
+                    "Returns to process",
+                    subtitle="Check the car, then close the rental. Early returns are listed too.",
+                ),
+                # Every car that is out, the most overdue first, so an early
+                # return can be received here as well.
+                self._reservations_table(
+                    sorted(
+                        (item for item in self.reservations if item.get("status") == "on_rent"),
+                        key=lambda item: str(item.get("end_date", "")),
+                    ),
+                    empty_text="No cars are out on rent.",
+                ),
             ])),
         ]))
 
@@ -336,7 +343,7 @@ class StaffDashboard(ConsoleShell):
         self._mount(self._screen("Transactions", [
             self._heading(
                 "Transactions",
-                "Payment ledger across Cash, GCash, Maya, Bank Transfer, and Card.",
+                "Payment ledger across Cash, GCash, and Card.",
                 "＋ Record payment",
                 lambda _e: self._record_payment_info(),
             ),
@@ -384,7 +391,7 @@ class StaffDashboard(ConsoleShell):
             ]),
             self._text(method),
             self._status_pill(str(payment.get("payment_type", "rental"))),
-            self._text(self._date_text(payment.get("paid_at") or payment.get("created_at")), muted=True),
+            self._text(self._date_text(payment.get("created_at") or payment.get("paid_at")), muted=True),
             self._text(self._money(payment.get("amount")), bold=True),
             self._status_pill(str(payment.get("status", "paid"))),
         ]
@@ -403,6 +410,8 @@ class StaffDashboard(ConsoleShell):
             self.show_message("No reservations available to record a payment against.")
             return
         res_drop = ft.Dropdown(
+            expand=True,
+            menu_height=240,
             label="Reservation",
             value=str(eligible[0]["id"]),
             options=[
@@ -415,6 +424,7 @@ class StaffDashboard(ConsoleShell):
             text_size=12, height=52, border=ft.InputBorder.NONE, border_radius=8, filled=True, fill_color=c["soft"],
         )
         type_drop = ft.Dropdown(
+            expand=True,
             label="Transaction type",
             value="rental",
             options=[
@@ -427,6 +437,7 @@ class StaffDashboard(ConsoleShell):
             text_size=12, height=52, border=ft.InputBorder.NONE, border_radius=8, filled=True, fill_color=c["soft"],
         )
         method_drop = ft.Dropdown(
+            expand=True,
             label="Payment method",
             value="gcash",
             options=[ft.dropdown.Option(k, lbl) for k, lbl in PAYMENT_METHODS],
@@ -459,7 +470,7 @@ class StaffDashboard(ConsoleShell):
             except ApiError as exc:
                 self.show_message(str(exc))
                 return
-            self.page.pop_dialog()
+            close_dialog(self.page)
             self.load_payments(force=True)
             self.load_payment_summary(force=True)
             self.load_reservations(force=True)
@@ -565,7 +576,7 @@ class StaffDashboard(ConsoleShell):
             except ApiError as exc:
                 self.show_message(str(exc))
                 return
-            self.page.pop_dialog()
+            close_dialog(self.page)
             self.show_message(f"Password reset for {user.get('full_name', 'customer')}.")
 
         self._form_dialog(

@@ -54,7 +54,6 @@ class Car(Base):
     # Real-world fleet details used by the ERD and future reports.
     color: Mapped[str | None] = mapped_column(String(30), nullable=True)
     fuel_type: Mapped[str] = mapped_column(String(20), default="Gasoline", nullable=False)
-    odometer: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
 
     # Whether the car can be rented right now. New rows default to True.
     is_available: Mapped[bool] = mapped_column(

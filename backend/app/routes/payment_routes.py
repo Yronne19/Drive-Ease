@@ -55,5 +55,8 @@ async def pay_online(
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ) -> PaymentRead:
-    """Temporary static online payment (GCash or card). No gateway is used."""
+    """Counter cash payment (staff/admin) or static online payment (GCash / card).
+
+    No real gateway is used.
+    """
     return await payment_service.pay_online(db, payload, current_user)

@@ -195,7 +195,6 @@ class TransactionalBackendTests(unittest.IsolatedAsyncioTestCase):
             res.id,
             ReservationCheckout(
                 driver_license_no="N01-23-456789",
-                odometer_out=12500,
                 fuel_out="Full",
                 deposit_amount=5000,
                 deposit_method="cash",
@@ -206,18 +205,6 @@ class TransactionalBackendTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(checked_out.status, "on_rent")
         self.assertFalse(self.car.is_available)
 
-        # Validation error during return rolls back cleanly (odometer_in < odometer_out)
-        with self.assertRaises(HTTPException) as ret_err:
-            await reservation_service.return_reservation(
-                self.db,
-                res.id,
-                ReservationReturn(odometer_in=12400, fuel_in="Full"),
-                self.staff_id,
-            )
-        self.assertEqual(ret_err.exception.status_code, 422)
-        await self.db.refresh(res)
-        self.assertEqual(res.status, "on_rent")
-
         # Return 1 day late with 500 fuel fee and settle full remaining balance + refund deposit
         # Late fee = 1 * 2200.00 = 2200.00; Damage/fuel fee = 500.00
         # Grand total = 4928.00 + 2200.00 + 500.00 = 7628.00
@@ -227,11 +214,10 @@ class TransactionalBackendTests(unittest.IsolatedAsyncioTestCase):
             res.id,
             ReservationReturn(
                 actual_return_date=end + datetime.timedelta(days=1),
-                odometer_in=12850,
                 fuel_in="3/4",
                 fuel_fee=500,
                 settlement_amount=5628,
-                settlement_method="maya",
+                settlement_method="gcash",
                 refund_deposit=True,
             ),
             self.staff_id,

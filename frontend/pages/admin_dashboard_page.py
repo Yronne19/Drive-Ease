@@ -13,9 +13,11 @@ from typing import Any
 
 import flet as ft
 
+from utils.notify import close_dialog
+
 from components.browser import CarBrowser
 from components.datetime_fields import DateField, TimeField
-from components.reservation_form import license_error, phone_error
+from components.reservation_form import license_error, phone_error, typed_phone_digits
 from pages.console_page import ConsoleShell
 from services.api_client import ApiError
 from utils.formatters import money_value, parse_money_input
@@ -64,7 +66,8 @@ class AdminDashboard(ConsoleShell):
         reservations = self.reservations
         active = [item for item in reservations if item.get("status") == "on_rent"]
         completed = [item for item in reservations if item.get("status") == "completed"]
-        collected = money_value(summary.get("total_collected") or 0)
+        # Money kept after refunds, so a refunded booking is not counted as revenue.
+        collected = money_value(summary.get("net_revenue", summary.get("total_collected")) or 0)
         available = [car for car in self.cars if car.get("is_available")]
         pickups = [
             item for item in reservations
@@ -87,7 +90,7 @@ class AdminDashboard(ConsoleShell):
                 ("Total bookings", str(len(reservations)), "All reservations in the system", None),
                 ("Active rentals", str(len(active)), "Cars on the road now", c["warning_text"]),
                 ("Fleet available", f"{len(available)} / {len(self.cars)}", "Ready to rent", c["positive_text"]),
-                ("Revenue collected", self._money(collected), f"{len(completed)} completed rentals", c["positive_text"]),
+                ("Revenue collected", self._money(collected), f"After refunds · {len(completed)} completed rentals", c["positive_text"]),
             ]),
             self._columns(
                 self._surface(ft.Column(spacing=10, controls=[
@@ -161,254 +164,6 @@ class AdminDashboard(ConsoleShell):
                 ft.Text(label, size=10, color=self.c["muted"]),
                 ft.Text(str(value), size=13, weight=ft.FontWeight.BOLD, color=color),
             ],
-        )
-
-    def _booking_dropdown(
-        self,
-        label: str,
-        options: list[tuple[str, str]],
-        value: str,
-        on_change: Any = None,
-    ) -> ft.Dropdown:
-        return ft.Dropdown(
-            label=label,
-            value=value,
-            options=[ft.dropdown.Option(key, text) for key, text in options],
-            text_size=12, height=52, border=ft.InputBorder.NONE, border_radius=8,
-            filled=True, fill_color=self.c["soft"], on_select=on_change,
-        )
-
-    def _new_booking_info(self, preselected_car: dict[str, Any] | None = None) -> None:
-        from utils.models import ADD_ONS
-
-        self.load_users(force=True)
-        self.load_cars(force=True)
-        customers = [
-            u for u in self.users
-            if u.get("is_active") and str(u.get("role", "")).lower() == "customer"
-        ]
-        available_cars = [car for car in self.cars if car.get("is_available")]
-        if not available_cars:
-            self.show_message("Need at least one available vehicle.")
-            return
-        default_car_id = int(available_cars[0]["id"])
-        if preselected_car is not None:
-            if not preselected_car.get("is_available"):
-                self.show_message("This vehicle is not available for booking.")
-                return
-            chosen_id = int(preselected_car["id"])
-            if not any(int(car["id"]) == chosen_id for car in available_cars):
-                available_cars.insert(0, preselected_car)
-            default_car_id = chosen_id
-
-        # ----- customer details: existing account or walk-in guest -----
-        first_customer = customers[0] if customers else {}
-        existing_license, existing_license_error = self._license_field(
-            "Driver's license no. (LTO)", str(first_customer.get("license_number") or "")
-        )
-        customer_drop = self._booking_dropdown(
-            "Customer account",
-            [
-                (str(u["id"]), f"{u.get('full_name', '')} ({u.get('email', '')})")
-                for u in customers
-            ],
-            str(first_customer.get("id", "")),
-        )
-
-        def sync_customer_license(e: ft.ControlEvent | None = None) -> None:
-            selected = getattr(e, "data", None) or customer_drop.value
-            chosen = next(
-                (u for u in customers if str(u.get("id")) == str(selected)),
-                first_customer,
-            )
-            customer_drop.value = str(chosen.get("id", ""))
-            existing_license.value = self._display_license(str(chosen.get("license_number") or ""))
-            existing_license_error.value = ""
-            self.page.update()
-
-        customer_drop.on_select = sync_customer_license
-
-        guest_name = self._field("Full name", "")
-        guest_phone, guest_phone_error = self._phone_field("Mobile number")
-        guest_license, guest_license_error = self._license_field("Driver's license no. (LTO)")
-
-        default_mode = "existing" if customers else "walkin"
-        mode_group = ft.RadioGroup(
-            value=default_mode,
-            content=ft.Row(spacing=18, controls=[
-                ft.Radio(value="existing", label="Existing customer", disabled=not customers),
-                ft.Radio(value="walkin", label="Walk-in guest (no account)"),
-            ]),
-        )
-        existing_block = ft.Column(spacing=10, visible=default_mode == "existing", controls=[
-            customer_drop,
-            ft.Column(spacing=3, controls=[existing_license, existing_license_error]),
-        ])
-        guest_block = ft.Column(spacing=10, visible=default_mode == "walkin", controls=[
-            self._form_row(
-                guest_name,
-                ft.Column(spacing=3, controls=[guest_phone, guest_phone_error]),
-            ),
-            ft.Column(spacing=3, controls=[guest_license, guest_license_error]),
-            ft.Container(
-                padding=10,
-                bgcolor=self.c["soft"],
-                border_radius=8,
-                content=ft.Text(
-                    "No account needed now. DriveEase creates a guest customer record "
-                    "for this booking automatically.",
-                    size=9.5,
-                    color=self.c["muted"],
-                ),
-            ),
-        ])
-
-        def mode_changed(_e: ft.ControlEvent | None = None) -> None:
-            mode = mode_group.value if customers else "walkin"
-            existing_block.visible = mode == "existing"
-            guest_block.visible = mode == "walkin"
-            self.page.update()
-
-        mode_group.on_change = mode_changed
-
-        # ----- vehicle and schedule -----
-        car_drop = self._booking_dropdown(
-            "Vehicle",
-            [
-                (
-                    str(car["id"]),
-                    f"{car.get('brand', '')} {car.get('model', '')} ({car.get('plate_number', '')}) · {self._money(car.get('price_per_day'))}/day",
-                )
-                for car in available_cars
-            ],
-            str(default_car_id),
-        )
-        qty_drop = self._booking_dropdown("Quantity", [], "1")
-
-        def sync_qty(event: ft.ControlEvent | None = None) -> None:
-            chosen = getattr(event, "data", None) or car_drop.value
-            chosen_car = next(
-                (car for car in available_cars if str(car.get("id")) == str(chosen)),
-                available_cars[0],
-            )
-            top = max(1, int(chosen_car.get("available_units") or chosen_car.get("quantity") or 1))
-            qty_drop.options = [ft.dropdown.Option(str(n)) for n in range(1, top + 1)]
-            qty_drop.value = "1"
-            self.page.update()
-
-        car_drop.on_select = sync_qty
-        sync_qty()
-        today = datetime.date.today()
-        start_field = DateField(
-            self.c, "Pick-up date", today.isoformat(),
-            date_format="%Y-%m-%d", min_date=today, plain=True,
-        )
-        end_field = DateField(
-            self.c, "Return date", (today + datetime.timedelta(days=2)).isoformat(),
-            date_format="%Y-%m-%d", min_date=today, plain=True,
-        )
-        start_time = TimeField(self.c, "Pick-up time", "09:00 AM", plain=True)
-        end_time = TimeField(self.c, "Return time", "09:00 AM", plain=True)
-        addon_checks = {
-            addon.key: ft.Checkbox(
-                label=f"{addon.label} (+{self._money(addon.daily_price)}/day)", value=False
-            )
-            for addon in ADD_ONS
-        }
-        note_field = self._field("Desk note / special request (optional)", "")
-
-        def submit(_e: ft.ControlEvent) -> None:
-            mode = "existing" if (customers and mode_group.value != "walkin") else "walkin"
-            start = (start_field.value or "").strip()
-            end = (end_field.value or "").strip()
-            if not start or not end:
-                self.show_message("Enter the pick-up and return dates (YYYY-MM-DD).")
-                return
-            try:
-                chosen_quantity = max(1, int(qty_drop.value or 1))
-            except (TypeError, ValueError):
-                chosen_quantity = 1
-            payload: dict[str, Any] = {
-                "car_id": int(car_drop.value or available_cars[0]["id"]),
-                "quantity": chosen_quantity,
-                "start_date": start,
-                "end_date": end,
-                "pickup_time": (start_time.value or "").strip() or None,
-                "dropoff_time": (end_time.value or "").strip() or None,
-                "addons": [k for k, box in addon_checks.items() if box.value],
-                "internal_note": (note_field.value or "").strip() or None,
-            }
-            if mode == "existing":
-                chosen = next(
-                    (u for u in customers if str(u.get("id")) == str(customer_drop.value)),
-                    first_customer,
-                )
-                license_no = (existing_license.value or "").strip().upper()
-                lic_err = license_error(license_no)
-                existing_license_error.value = lic_err or ""
-                if lic_err:
-                    self.page.update()
-                    return
-                payload.update(
-                    customer_id=int(chosen["id"]),
-                    driver_name=str(chosen.get("full_name") or ""),
-                    driver_phone=str(chosen.get("phone") or ""),
-                    driver_license_no=license_no,
-                )
-            else:
-                name = (guest_name.value or "").strip()
-                digits = "".join(ch for ch in (guest_phone.value or "") if ch.isdigit())[:9]
-                phone = f"+639{digits}" if digits else ""
-                license_no = (guest_license.value or "").strip().upper()
-                phone_err = phone_error(phone)
-                lic_err = license_error(license_no)
-                guest_phone_error.value = phone_err or ""
-                guest_license_error.value = lic_err or ""
-                if len(name) < 2:
-                    self.show_message("Enter the walk-in customer's full name.")
-                    self.page.update()
-                    return
-                if phone_err or lic_err:
-                    self.page.update()
-                    return
-                payload.update(
-                    walk_in=True,
-                    driver_name=name,
-                    driver_phone=phone,
-                    driver_license_no=license_no,
-                )
-            try:
-                res = self.api.create_reservation(payload)
-            except ApiError as exc:
-                self.show_message(str(exc))
-                return
-            self.page.pop_dialog()
-            self.load_reservations(force=True)
-            self.refresh()
-            label = "Walk-in booking" if mode == "walkin" else "Booking"
-            self.show_message(f"{label} {res.get('reference', '')} created.")
-            self._receipt_dialog(res)
-
-        self._form_dialog(
-            icon=ft.Icons.ADD_ROAD,
-            title="Create booking",
-            subtitle="Counter booking for an existing customer or a walk-in guest.",
-            sections=[
-                self._form_section("Customer", [mode_group, existing_block, guest_block], ft.Icons.PERSON_OUTLINE),
-                self._form_section("Vehicle & schedule", [
-                    car_drop,
-                    qty_drop,
-                    self._form_row(start_field, end_field),
-                    self._form_row(start_time, end_time),
-                ], ft.Icons.DIRECTIONS_CAR_OUTLINED),
-                self._form_section("Extras & note", [
-                    ft.Row(spacing=14, wrap=True, controls=list(addon_checks.values())),
-                    note_field,
-                ], ft.Icons.LUGGAGE_OUTLINED),
-            ],
-            submit_label="Create booking",
-            submit=submit,
-            width=560,
         )
 
     # ---------- reservations ----------
@@ -570,7 +325,7 @@ class AdminDashboard(ConsoleShell):
         if not existing_plates and car.get("plate_number"):
             existing_plates = [str(car.get("plate_number"))]
         plate_state: dict[str, Any] = {"fields": [], "values": existing_plates}
-        plate_box = ft.Column(spacing=6, controls=[])
+        plate_box = ft.Column(spacing=6, horizontal_alignment=ft.CrossAxisAlignment.STRETCH, controls=[])
         fields = {
             "brand": self._field("Brand", str(car.get("brand", ""))),
             "model": self._field("Model", str(car.get("model", ""))),
@@ -626,6 +381,7 @@ class AdminDashboard(ConsoleShell):
             if item != primary_category
         }
         category = ft.Dropdown(
+            expand=True,
             label="Category",
             value=str(car.get("category", CAR_CATEGORIES[0])),
             options=[ft.dropdown.Option(item) for item in CAR_CATEGORIES],
@@ -638,6 +394,7 @@ class AdminDashboard(ConsoleShell):
             menu_height=220,
         )
         transmission = ft.Dropdown(
+            expand=True,
             label="Transmission",
             value=str(car.get("transmission", TRANSMISSIONS[0])),
             options=[ft.dropdown.Option(item) for item in TRANSMISSIONS],
@@ -854,12 +611,12 @@ class AdminDashboard(ConsoleShell):
                         int(saved["id"]), filename, photo["bytes"], slot_key
                     )
             except ApiError as exc:
-                self.page.pop_dialog()
+                close_dialog(self.page)
                 self.load_cars(force=True)
                 self.refresh()
                 self.show_message(f"Vehicle saved, but one or more photos failed: {exc}")
                 return
-        self.page.pop_dialog()
+        close_dialog(self.page)
         self.load_cars(force=True)
         self.refresh()
         self.show_message(f"{brand} {model} saved.")
@@ -915,7 +672,7 @@ class AdminDashboard(ConsoleShell):
                 color=c["muted"],
             ),
             actions=[
-                ft.TextButton("Keep vehicle", on_click=lambda _e: self.page.pop_dialog()),
+                ft.TextButton("Keep vehicle", on_click=lambda _e: close_dialog(self.page)),
                 ft.FilledButton(
                     "Remove vehicle",
                     on_click=lambda _e: self._delete_car(car),
@@ -928,10 +685,10 @@ class AdminDashboard(ConsoleShell):
         try:
             self.api.delete_car(int(car["id"]))
         except ApiError as exc:
-            self.page.pop_dialog()
+            close_dialog(self.page)
             self.show_message(str(exc))
             return
-        self.page.pop_dialog()
+        close_dialog(self.page)
         self.load_cars(force=True)
         self.refresh()
         self.show_message("Vehicle removed from the fleet.")
@@ -1024,7 +781,7 @@ class AdminDashboard(ConsoleShell):
             except ApiError as exc:
                 fail(str(exc))
                 return
-            self.page.pop_dialog()
+            close_dialog(self.page)
             self.load_cars(force=True)
             self.load_maintenance(force=True)
             self.show_message(f"{units} unit(s) marked as in service.")
@@ -1102,7 +859,7 @@ class AdminDashboard(ConsoleShell):
         self._mount(self._screen("Transactions", [
             self._heading(
                 "Transactions",
-                "Real-time Philippine payment ledger across Cash, GCash, Maya, Bank Transfer, and Card.",
+                "Real-time Philippine payment ledger across Cash, GCash, and Card.",
                 "＋ Record payment",
                 lambda _e: self._record_payment_info(),
             ),
@@ -1150,7 +907,7 @@ class AdminDashboard(ConsoleShell):
             ]),
             self._text(method),
             self._status_pill(str(payment.get("payment_type", "rental"))),
-            self._text(self._date_text(payment.get("paid_at") or payment.get("created_at")), muted=True),
+            self._text(self._date_text(payment.get("created_at") or payment.get("paid_at")), muted=True),
             self._text(self._money(payment.get("amount")), bold=True),
             self._status_pill(str(payment.get("status", "paid"))),
         ]
@@ -1164,24 +921,40 @@ class AdminDashboard(ConsoleShell):
 
         c = self.c
         self.load_reservations(force=True)
-        eligible = [r for r in self._sorted_reservations()]
+        # Bookings with money still due come first; cancelled ones stay last
+        # (they can only be refunded).
+        eligible = sorted(
+            self._sorted_reservations(),
+            key=lambda r: (
+                r.get("status") == "cancelled",
+                money_value(r.get("balance_due") or 0) <= 0,
+            ),
+        )
         if not eligible:
             self.show_message("No reservations available to record a payment against.")
             return
 
         res_drop = ft.Dropdown(
+            expand=True,
+            menu_height=240,
             label="Reservation",
             value=str(eligible[0]["id"]),
             options=[
                 ft.dropdown.Option(
                     str(r["id"]),
-                    f"{r.get('reference', '')} · {self._customer_name(r)} (Bal: {self._money(r.get('balance_due', 0))})",
+                    f"{r.get('reference', '')} · {self._customer_name(r)} "
+                    + (
+                        "(Cancelled)"
+                        if r.get("status") == "cancelled"
+                        else f"(Bal: {self._money(r.get('balance_due', 0))})"
+                    ),
                 )
                 for r in eligible
             ],
             text_size=12, height=52, border=ft.InputBorder.NONE, border_radius=8, filled=True, fill_color=c["soft"],
         )
         type_drop = ft.Dropdown(
+            expand=True,
             label="Transaction type",
             value="rental",
             options=[
@@ -1194,6 +967,7 @@ class AdminDashboard(ConsoleShell):
             text_size=12, height=52, border=ft.InputBorder.NONE, border_radius=8, filled=True, fill_color=c["soft"],
         )
         method_drop = ft.Dropdown(
+            expand=True,
             label="Payment method",
             value="gcash",
             options=[ft.dropdown.Option(k, lbl) for k, lbl in PAYMENT_METHODS],
@@ -1201,6 +975,24 @@ class AdminDashboard(ConsoleShell):
         )
         amount_field = self._field("Amount (PHP)", str(money_value(eligible[0].get("balance_due") or 0)))
         ref_field = self._field("Reference no. (optional, e.g. GCash ref)", "")
+
+        def follow_reservation(_e: ft.ControlEvent | None = None) -> None:
+            chosen = next(
+                (r for r in eligible if str(r["id"]) == str(res_drop.value)), eligible[0]
+            )
+            if chosen.get("status") == "cancelled":
+                type_drop.value = "refund"
+                amount_field.value = str(money_value(chosen.get("amount_paid") or 0))
+            else:
+                if type_drop.value == "refund":
+                    type_drop.value = "rental"
+                amount_field.value = str(money_value(chosen.get("balance_due") or 0))
+            try:
+                self.page.update()
+            except RuntimeError:
+                pass
+
+        res_drop.on_select = follow_reservation
         notes_field = self._field("Notes (optional)", "")
 
         def submit(_e: ft.ControlEvent) -> None:
@@ -1226,7 +1018,7 @@ class AdminDashboard(ConsoleShell):
             except ApiError as exc:
                 self.show_message(str(exc))
                 return
-            self.page.pop_dialog()
+            close_dialog(self.page)
             self.load_payments(force=True)
             self.load_payment_summary(force=True)
             self.load_reservations(force=True)
@@ -1437,6 +1229,7 @@ class AdminDashboard(ConsoleShell):
         phone_field = self._field("Phone", "")
         pw_field = self._field("Password (min 8 chars)", "", password=True, can_reveal_password=True)
         role_drop = ft.Dropdown(
+            expand=True,
             label="Role",
             value="staff",
             options=[
@@ -1462,7 +1255,7 @@ class AdminDashboard(ConsoleShell):
             except ApiError as exc:
                 self.show_message(str(exc))
                 return
-            self.page.pop_dialog()
+            close_dialog(self.page)
             self.load_users(force=True)
             self.show_message("Account created.")
             self.refresh()
@@ -1486,6 +1279,7 @@ class AdminDashboard(ConsoleShell):
     def _edit_user_dialog(self, user: dict[str, Any]) -> None:
         c = self.c
         role_drop = ft.Dropdown(
+            expand=True,
             label="Role",
             value=str(user.get("role", "customer")),
             options=[
@@ -1513,7 +1307,7 @@ class AdminDashboard(ConsoleShell):
             except ApiError as exc:
                 self.show_message(str(exc))
                 return
-            self.page.pop_dialog()
+            close_dialog(self.page)
             self.load_users(force=True)
             self.show_message("Account updated.")
             self.refresh()
@@ -1532,7 +1326,7 @@ class AdminDashboard(ConsoleShell):
                             alignment=ft.MainAxisAlignment.SPACE_BETWEEN,
                             vertical_alignment=ft.CrossAxisAlignment.CENTER,
                             controls=[
-                                ft.Column(spacing=1, controls=[
+                                ft.Column(spacing=1, expand=True, controls=[
                                     ft.Text(user.get("full_name", ""), size=12, weight=ft.FontWeight.W_600, color=c["text"]),
                                     ft.Text("Toggle to deactivate or reactivate this account.", size=9.5, color=c["muted"]),
                                 ]),

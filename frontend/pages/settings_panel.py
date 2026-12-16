@@ -10,6 +10,8 @@ from typing import Any, Callable
 
 import flet as ft
 
+from utils.notify import close_dialog
+
 from services.api_client import ApiError
 from utils.models import PICKUP_CITY
 from utils.formatters import money
@@ -439,6 +441,7 @@ class SettingsPanel:
             self._card_title("Preferences", subtitle="Save changes to keep these settings on your account."),
             ft.ResponsiveRow(spacing=12, controls=[
                 ft.Container(col={"xs": 12, "sm": 6}, content=ft.Dropdown(
+                    expand=True,
                     label="Language",
                     value=self.preferences["language"],
                     options=[ft.dropdown.Option("English (PH)"), ft.dropdown.Option("Filipino / Tagalog")],
@@ -447,6 +450,7 @@ class SettingsPanel:
                     on_select=lambda e: self._set_preference("language", e.data),
                 )),
                 ft.Container(col={"xs": 12, "sm": 6}, content=ft.Dropdown(
+                    expand=True,
                     label="Time zone",
                     value=self.preferences["timezone"],
                     options=[ft.dropdown.Option("Asia/Manila (UTC+08:00)")],
@@ -455,6 +459,7 @@ class SettingsPanel:
                     on_select=lambda e: self._set_preference("timezone", e.data),
                 )),
                 ft.Container(col={"xs": 12, "sm": 6}, content=ft.Dropdown(
+                    expand=True,
                     label="Date format",
                     value=self.preferences["date_format"],
                     options=[ft.dropdown.Option("MM / DD / YYYY"), ft.dropdown.Option("YYYY-MM-DD")],
@@ -463,6 +468,7 @@ class SettingsPanel:
                     on_select=lambda e: self._set_preference("date_format", e.data),
                 )),
                 ft.Container(col={"xs": 12, "sm": 6}, content=ft.Dropdown(
+                    expand=True,
                     label="Currency",
                     value=self.preferences["currency"],
                     options=[ft.dropdown.Option("PHP — Philippine peso (₱)")],
@@ -594,7 +600,7 @@ class SettingsPanel:
                 color=self.c["text"],
             ),
             ft.Text(
-                "Supports Cash, GCash, Maya, InstaPay/PESONet Bank Transfer, and Card.",
+                "Supports Cash, GCash, and Card.",
                 size=10,
                 color=self.c["muted"],
             ),
@@ -634,7 +640,7 @@ class SettingsPanel:
             except ApiError as exc:
                 self.show_message(str(exc))
                 return
-            self.page.pop_dialog()
+            close_dialog(self.page)
             self.show_message("Password updated successfully.")
 
         self.page.show_dialog(ft.AlertDialog(
@@ -644,10 +650,10 @@ class SettingsPanel:
             title=ft.Text("Change password", color=c["text"]),
             content=ft.Container(
                 width=self._dialog_width(400),
-                content=ft.Column(tight=True, spacing=10, controls=[current_pw, new_pw, confirm_pw]),
+                content=ft.Column(tight=True, spacing=10, horizontal_alignment=ft.CrossAxisAlignment.STRETCH, controls=[current_pw, new_pw, confirm_pw]),
             ),
             actions=[
-                ft.TextButton("Cancel", on_click=lambda _e: self.page.pop_dialog()),
+                ft.TextButton("Cancel", on_click=lambda _e: close_dialog(self.page)),
                 ft.FilledButton(
                     "Update password",
                     on_click=submit,

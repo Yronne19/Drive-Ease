@@ -44,28 +44,32 @@ class ReservationUpdate(BaseModel):
 
 class ReservationCheckout(BaseModel):
     driver_license_no: str = Field(..., min_length=4, max_length=50)
-    odometer_out: int = Field(..., ge=0)
     fuel_out: str = Field(default="Full", pattern="^(Full|3/4|1/2|1/4|Empty)$")
     deposit_amount: Money = Field(default=0, ge=0)
-    deposit_method: str = Field(default="cash", pattern="^(cash|gcash|maya|bank_transfer|card)$")
+    deposit_method: str = Field(default="cash", pattern="^(cash|gcash|card)$")
     initial_payment_amount: Money = Field(default=0, ge=0)
-    initial_payment_method: str = Field(default="cash", pattern="^(cash|gcash|maya|bank_transfer|card)$")
+    initial_payment_method: str = Field(default="cash", pattern="^(cash|gcash|card)$")
     transaction_reference: str | None = Field(default=None, max_length=100)
     internal_note: str | None = Field(default=None, max_length=500)
 
 
 class ReservationReturn(BaseModel):
     actual_return_date: datetime.date | None = None
-    odometer_in: int = Field(..., ge=0)
-    fuel_in: str = Field(default="Full", pattern="^(Full|3/4|1/2|1/4|Empty)$")
+    # Eighths come from the return dialog's fuel checklist; quarters stay valid for older clients.
+    fuel_in: str = Field(
+        default="Full",
+        pattern="^(Full|7/8|6/8|5/8|4/8|3/8|2/8|1/8|3/4|1/2|1/4|Empty)$",
+    )
     damage_fee: Money = Field(default=0, ge=0)
     fuel_fee: Money = Field(default=0, ge=0)
     late_return: bool = False
     late_hours: int | None = Field(default=None, ge=0)
     settlement_amount: Money = Field(default=0, ge=0)
-    settlement_method: str = Field(default="cash", pattern="^(cash|gcash|maya|bank_transfer|card)$")
+    settlement_method: str = Field(default="cash", pattern="^(cash|gcash|card)$")
     transaction_reference: str | None = Field(default=None, max_length=100)
     refund_deposit: bool = False
+    # Part of the held security deposit kept to cover the charges on return.
+    deposit_deduction: Money = Field(default=0, ge=0)
     internal_note: str | None = Field(default=None, max_length=500)
 
 
@@ -89,8 +93,6 @@ class ReservationRead(BaseModel):
     driver_name: str | None
     driver_phone: str | None
     driver_license_no: str | None = None
-    odometer_out: int | None = None
-    odometer_in: int | None = None
     fuel_out: str | None = None
     fuel_in: str | None = None
     checked_out_at: datetime.datetime | None = None

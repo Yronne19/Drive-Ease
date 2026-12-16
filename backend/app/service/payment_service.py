@@ -16,7 +16,7 @@ from app.models.reservation import Reservation
 from app.models.user import User
 from app.repositories.payment_repositories import PaymentRepository
 from app.schemas.payment import OnlinePaymentCreate, PaymentCreate, PaymentSummary
-from app.service.reservation_service import ReservationService
+from app.service.reservation_service import DEPOSIT_DEDUCTION_NOTE, ReservationService
 from app.utils.money import to_int_money
 
 log = get_logger("payments")
@@ -99,6 +99,15 @@ class PaymentService:
             0,
         )
         rental_refunds = total_refunded - deposit_refunds
+        # Deposit kept to cover return charges is already counted as rental income.
+        deposit_deductions = sum(
+            (
+                p.amount
+                for p in payments
+                if p.payment_type == "rental" and p.notes == DEPOSIT_DEDUCTION_NOTE
+            ),
+            0,
+        )
         pending_balance = 0
         for res in reservations:
             if res.status == "cancelled":
@@ -112,7 +121,7 @@ class PaymentService:
             total_collected=_money(total_collected),
             pending_balance=_money(pending_balance),
             total_refunded=_money(total_refunded),
-            deposits_held=_money(max(0, deposits_collected - deposit_refunds)),
+            deposits_held=_money(max(0, deposits_collected - deposit_refunds - deposit_deductions)),
             net_revenue=_money(total_collected - rental_refunds),
         )
 
@@ -244,15 +253,19 @@ class PaymentService:
     async def pay_online(
         self, db: AsyncSession, data: OnlinePaymentCreate, current_user: User
     ) -> Payment:
-        """Static online payment (GCash or card). No real gateway is called."""
+        """Counter payment (cash, staff/admin only) or static online payment (GCash or card)."""
         is_staff = current_user.role in {"admin", "staff"}
-        # Validate the demo payment details before touching the database.
-        if data.method == "gcash":
+        # Validate the payment details before touching the database.
+        if data.method == "cash":
+            if not is_staff:
+                raise HTTPException(403, "Cash payments must be recorded at the rental desk")
+            note = "Cash payment recorded at the rental desk"
+        elif data.method == "gcash":
             phone = _digits(data.gcash_phone)
             if not re.fullmatch(r"09\d{9}", phone):
                 raise HTTPException(422, "Enter a valid GCash mobile number (09XXXXXXXXX).")
             note = "Static online payment via GCash (demo, no gateway)"
-        else:
+        elif data.method == "card":
             number = _digits(data.card_number)
             if not (13 <= len(number) <= 19):
                 raise HTTPException(422, "Enter a valid card number (13 to 19 digits).")
@@ -266,6 +279,8 @@ class PaymentService:
                 "Static online payment via credit/debit card "
                 f"(demo, no gateway, card ending {number[-4:]})"
             )
+        else:
+            raise HTTPException(422, "Unsupported payment method")
 
         try:
             reservation = await self._lock_reservation(db, data.reservation_id)

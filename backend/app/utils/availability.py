@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import datetime
 
-from sqlalchemy import func, select
+from sqlalchemy import and_, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.maintenance import MaintenanceRecord
@@ -20,7 +20,8 @@ def car_available_units(car, rented_units: int, maintenance_units: int = 0) -> i
         return 0
     if service >= quantity:
         return 0
-    if not car.is_available and service <= 0:
+    # A stored "rented" flag is only a cache of the live unit count below.
+    if not car.is_available and service <= 0 and status != "rented":
         return 0
     return max(0, quantity - max(0, int(rented_units or 0)) - service)
 
@@ -32,7 +33,9 @@ def effective_car_status(car, rented_units: int, maintenance_units: int = 0) -> 
     service = max(0, int(maintenance_units or 0))
     if service >= quantity:
         return "maintenance"
-    if status == "unavailable" or (not car.is_available and service <= 0):
+    if status == "unavailable" or (
+        not car.is_available and service <= 0 and status != "rented"
+    ):
         return "maintenance" if status == "maintenance" else "unavailable"
     if car_available_units(car, rented_units, service) <= 0:
         return "rented" if int(rented_units or 0) > 0 else "unavailable"
@@ -40,7 +43,12 @@ def effective_car_status(car, rented_units: int, maintenance_units: int = 0) -> 
 
 
 async def active_units_by_car(db: AsyncSession) -> dict[int, int]:
-    """Sum of booked units for every car with a current or upcoming booking."""
+    """Units of every car that are in use today.
+
+    A car is in use while it is out on rent (also when the return is overdue)
+    or when a confirmed booking covers today. Bookings for later dates do not
+    make the car look rented now; date clashes are checked when booking.
+    """
     today = datetime.date.today()
     rows = await db.execute(
         select(
@@ -48,8 +56,14 @@ async def active_units_by_car(db: AsyncSession) -> dict[int, int]:
             func.coalesce(func.sum(Reservation.quantity), 0),
         )
         .where(
-            Reservation.status.in_(["confirmed", "on_rent"]),
-            Reservation.end_date >= today,
+            or_(
+                Reservation.status == "on_rent",
+                and_(
+                    Reservation.status == "confirmed",
+                    Reservation.start_date <= today,
+                    Reservation.end_date >= today,
+                ),
+            )
         )
         .group_by(Reservation.car_id)
     )
@@ -87,14 +101,22 @@ async def booked_units_for_range(
     end_date: datetime.date,
     ignore_id: int | None = None,
 ) -> int:
-    """Units already booked for any date in this range."""
+    """Units already booked for any date in this range.
+
+    Completed rentals no longer hold the car (it may come back early), and a
+    car that is still out after its end date holds it until it is returned.
+    """
+    today = datetime.date.today()
     statement = select(
         func.coalesce(func.sum(Reservation.quantity), 0)
     ).where(
         Reservation.car_id == car_id,
-        Reservation.status != "cancelled",
+        Reservation.status.in_(["confirmed", "on_rent"]),
         Reservation.start_date <= end_date,
-        Reservation.end_date >= start_date,
+        or_(
+            Reservation.end_date >= start_date,
+            and_(Reservation.status == "on_rent", start_date <= today),
+        ),
     )
     if ignore_id is not None:
         statement = statement.where(Reservation.id != ignore_id)

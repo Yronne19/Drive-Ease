@@ -115,7 +115,7 @@ class CarCard(Component):
             photo: ft.Control = ft.Container(
                 expand=True,
                 height=photo_height,
-                bgcolor=p.card_bg,
+                bgcolor=p.soft,
                 border_radius=10,
                 clip_behavior=ft.ClipBehavior.ANTI_ALIAS,
                 alignment=ft.Alignment(0, 0),

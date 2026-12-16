@@ -6,6 +6,8 @@ from typing import Any, Callable
 
 import flet as ft
 
+from utils.notify import show_snack
+
 from assets.styles import Palette
 from components.base import Component
 from components.dialogs import CarDetailsDialog, RatingDialog
@@ -99,9 +101,7 @@ class CarBrowser(Component):
             card = self._cards.get(self.state.car_id(car))
             if card is not None:
                 card.set_rating(self.state.rating(car))
-            self.page.snack_bar = ft.SnackBar(ft.Text(f"Thanks! You rated this car {score}/5."))
-            self.page.snack_bar.open = True
-            self.page.update()
+            show_snack(self.page, f"Thanks! You rated this car {score}/5.")
 
         RatingDialog(
             self.page,

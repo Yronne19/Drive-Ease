@@ -41,7 +41,6 @@ erDiagram
         string image_url
         string color
         string fuel_type
-        int odometer
         bool is_available
         string status "available|rented|maintenance|unavailable"
         datetime created_at
@@ -63,8 +62,6 @@ erDiagram
         string driver_name
         string driver_phone
         string driver_license_no
-        int odometer_out
-        int odometer_in
         string fuel_out
         string fuel_in
         datetime checked_out_at

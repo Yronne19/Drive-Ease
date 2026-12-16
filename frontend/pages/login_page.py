@@ -101,6 +101,7 @@ class LoginPage:
         self._busy = True
         if self.message is not None:
             self.message.value = "Signing in to DriveEase..."
+            self.message.visible = True
             self.message.color = self.MUTED
         self.page.update()
         try:
@@ -109,6 +110,7 @@ class LoginPage:
             self._busy = False
             if self.message is not None:
                 self.message.value = str(exc)
+                self.message.visible = True
                 self.message.color = "#B45D4A"
             self.page.update()
             return
@@ -117,8 +119,8 @@ class LoginPage:
 
     def _brand_panel(self) -> ft.Container:
         highlights = (
-            ("Live fleet availability", "Reserve sedans, SUVs, and vans across Metro Manila & Cebu."),
-            ("Transparent PHP billing", "12% VAT breakdown, GCash, Maya, Bank Transfer, and Cash."),
+            ("Live fleet availability", "Reserve sedans, SUVs, and vans across Tagum City."),
+            ("Transparent PHP billing", "12% VAT breakdown, Cash, GCash, and Card."),
             ("Role-based workspaces", "Dedicated desks for customers, rental staff, and admins."),
         )
         return ft.Container(
@@ -201,7 +203,7 @@ class LoginPage:
     def _card(self) -> ft.Container:
         self.email = self._field("Email address", "you@driveease.ph", ft.Icons.MAIL_OUTLINE)
         self.password = self._field("Password", "Enter your password", ft.Icons.LOCK_OUTLINE, password=True)
-        self.message = ft.Text("", size=12, color=self.MUTED, text_align=ft.TextAlign.CENTER)
+        self.message = ft.Text("", size=12, color=self.MUTED, text_align=ft.TextAlign.CENTER, visible=False)
         is_compact = (self.page.width or 1200) < 900
 
         header_row = ft.Row(
@@ -229,6 +231,18 @@ class LoginPage:
             ],
         )
 
+        login_button = HoverButton(
+            "Log in →",
+            on_click=self._submit,
+            bgcolor=self.ACCENT,
+            hover_bgcolor=self.ACCENT_HOVER,
+            text_color=self.ACCENT_TEXT,
+            radius=10,
+            height=46,
+            font_size=14,
+        ).build()
+        login_button.expand = True
+
         return ft.Container(
             width=max(300, min(430, int(self.page.width or 1200) - 48)),
             padding=32,
@@ -239,22 +253,16 @@ class LoginPage:
             content=ft.Column(
                 tight=True,
                 spacing=14,
+                horizontal_alignment=ft.CrossAxisAlignment.STRETCH,
                 controls=[
                     header_row,
                     ft.Container(height=2),
                     self.email,
                     self.password,
                     self.message,
-                    HoverButton(
-                        "Log in →",
-                        on_click=self._submit,
-                        bgcolor=self.ACCENT,
-                        hover_bgcolor=self.ACCENT_HOVER,
-                        text_color=self.ACCENT_TEXT,
-                        radius=10,
-                        height=46,
-                        font_size=14,
-                    ).build(),
+                    ft.Container(height=2),
+                    ft.Row(controls=[login_button]),
+                    ft.Container(height=2),
                     ft.Divider(height=1, color=self.CARD_BORDER),
                     ft.Row(
                         alignment=ft.MainAxisAlignment.CENTER,

@@ -106,6 +106,7 @@ class RegisterPage:
         self._busy = True
         if self.message is not None:
             self.message.value = "Creating your DriveEase account..."
+            self.message.visible = True
             self.message.color = self.MUTED
         self.page.update()
         try:
@@ -114,6 +115,7 @@ class RegisterPage:
             self._busy = False
             if self.message is not None:
                 self.message.value = str(exc)
+                self.message.visible = True
                 self.message.color = "#B45D4A"
             self.page.update()
             return
@@ -209,7 +211,7 @@ class RegisterPage:
         self._field("phone", "Mobile number (optional)", "0917 123 4567", ft.Icons.PHONE_OUTLINED)
         self._field("password", "Password", "At least 8 characters", ft.Icons.LOCK_OUTLINE, password=True)
         self._field("confirm_password", "Confirm password", "Repeat your password", ft.Icons.LOCK_RESET, password=True)
-        self.message = ft.Text("", size=12, color=self.MUTED, text_align=ft.TextAlign.CENTER)
+        self.message = ft.Text("", size=12, color=self.MUTED, text_align=ft.TextAlign.CENTER, visible=False)
         is_compact = (self.page.width or 1200) < 900
 
         header_row = ft.Row(
@@ -247,20 +249,17 @@ class RegisterPage:
             content=ft.Column(
                 tight=True,
                 spacing=12,
+                horizontal_alignment=ft.CrossAxisAlignment.STRETCH,
                 controls=[
                     header_row,
                     ft.Container(height=2),
                     self.fields["full_name"],
                     self.fields["email"],
                     self.fields["phone"],
-                    ft.ResponsiveRow(
-                        spacing=10,
-                        controls=[
-                            ft.Container(col={"xs": 8.7, "sm": 8.7}, content=self.fields["password"]),
-                            ft.Container(col={"xs": 8.7, "sm": 8.7}, content=self.fields["confirm_password"]),
-                        ],
-                    ),
+                    self.fields["password"],
+                    self.fields["confirm_password"],
                     self.message,
+                    ft.Container(height=2),
                     HoverButton(
                         "Create account →",
                         on_click=self._submit,
@@ -271,6 +270,7 @@ class RegisterPage:
                         height=46,
                         font_size=14,
                     ).build(),
+                    ft.Container(height=2),
                     ft.Divider(height=1, color=self.CARD_BORDER),
                     ft.Row(
                         alignment=ft.MainAxisAlignment.CENTER,

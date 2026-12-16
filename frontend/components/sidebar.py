@@ -16,6 +16,7 @@ NAV_LINKS = (
     ("Create reservation", ft.Icons.ADD_CIRCLE_OUTLINE),
     ("My reservations", ft.Icons.CALENDAR_MONTH),
     ("Browse cars", ft.Icons.DIRECTIONS_CAR_FILLED),
+    ("Transactions", ft.Icons.RECEIPT_LONG_OUTLINED),
     ("Settings", ft.Icons.SETTINGS_OUTLINED),
 )
 
@@ -129,8 +130,8 @@ class Sidebar(Component):
                                     size=10,
                                     weight=ft.FontWeight.W_600,
                                     color=p.sidebar_text,
-                                    no_wrap=True,
-                                    overflow=ft.TextOverflow.ELLIPSIS,
+                                    # Show the whole name; a long one wraps to a second line.
+                                    max_lines=2,
                                 ),
                                 ft.Text(role_label, size=8.5, color=p.sidebar_muted, no_wrap=True),
                             ],

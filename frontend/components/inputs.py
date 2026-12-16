@@ -35,6 +35,8 @@ class StyledDropdown(ft.Dropdown):
     """A dropdown with the DriveEase border and colours."""
 
     def __init__(self, palette: Palette, **kwargs) -> None:
+        if "width" not in kwargs:
+            kwargs.setdefault("expand", True)
         super().__init__(
             border={
                 ft.ControlState.DEFAULT: ft.OutlineInputBorder(

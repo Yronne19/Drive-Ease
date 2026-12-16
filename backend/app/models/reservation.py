@@ -60,8 +60,6 @@ class Reservation(Base):
     driver_name: Mapped[str | None] = mapped_column(String(100), nullable=True)
     driver_phone: Mapped[str | None] = mapped_column(String(30), nullable=True)
     driver_license_no: Mapped[str | None] = mapped_column(String(50), nullable=True)
-    odometer_out: Mapped[int | None] = mapped_column(Integer, nullable=True)
-    odometer_in: Mapped[int | None] = mapped_column(Integer, nullable=True)
     fuel_out: Mapped[str | None] = mapped_column(String(20), nullable=True)
     fuel_in: Mapped[str | None] = mapped_column(String(20), nullable=True)
     checked_out_at: Mapped[datetime.datetime | None] = mapped_column(DateTime, nullable=True)
